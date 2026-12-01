@@ -197,7 +197,7 @@ A pure military build — even one that reaches Super-Major or Red Tide — cann
 
 ### 3.1 Caste Evolution details
 
-The full **Military Tree** and **Unit progression ladder** are in the next sections. The short version: the Nursery only trains a weak, defense-only generic Soldier (plus workers and utility castes). The species **Tier 1 warrior** becomes trainable the moment the **War Chamber** is built, with no research. That T1 warrior evolves up its species line to T2 and T3. Unlocking T2 (10 protein + 6 secretions) also unlocks that line's ranged variant; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and 1 turn. Upkeep is 0.25 / 0.5 (T2 and ranged) / 1 food. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants."
+The full **Military Tree** and **Unit progression ladder** are in the next sections. Under the **Rome model**, every species can unlock all four military roles (Swarm, Heavy, Striker, Ranged), with one **signature** role that is stronger and unique. The Nursery still trains only a weak, defense-only generic Soldier (plus workers and utility castes). The signature **Tier 1 warrior** is trainable the moment the **War Chamber** is built, with no research. Standard-role T1s take a small unlock (proposed 4 protein + 2 secretions). T2 is 10 protein + 6 secretions per line; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and 1 turn. Upkeep is 0.25 / 0.5 / 1 food by tier. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants"; their signature role is still open.
 
 ## Military Tree
 
@@ -207,13 +207,14 @@ This is military *progression* (Caste Evolution), not a victory condition. It mu
 
 | Rule | Detail |
 |---|---|
-| **War Chamber** | Costs **10 material + 4 secretions**. Building it immediately lets you train your species' **Tier 1 basic warrior**, with no research. |
-| **Train Tier 1** | **1 larva + 2 protein + 1 honeydew**. |
-| **Unlock Tier 2** | **10 protein + 6 secretions**, one-time per caste line. This also unlocks that line's **ranged variant**. |
-| **Unlock Tier 3** | **20 protein + 12 secretions**, and Tier 2 already done. |
-| **New fighters** | Hatch at the currently unlocked melee tier (or as the ranged variant, once T2 is unlocked). |
-| **Upgrades** | An existing fighter upgrades **one tier** in the War Chamber for **2 protein + 1 secretion**, and takes **1 turn**. The older veteran / elite upgrades fold into this tree. |
-| **Upkeep** | Per fighter: Tier 1 **0.25 food**, Tier 2 and ranged **0.5 food**, Tier 3 **1 food**. |
+| **War Chamber** | Costs **10 material + 4 secretions**. Building it immediately lets you train your species' **signature Tier 1 warrior**, with no research. |
+| **Train a unit** | **1 larva + 2 protein + 1 honeydew** at Tier 1 (same for signature and standard). |
+| **Unlock a standard role's T1** | Proposed **4 protein + 2 secretions**, so the signature role is the natural opener. |
+| **Unlock Tier 2** | **10 protein + 6 secretions**, one-time per caste line (signature or standard). |
+| **Unlock Tier 3** | **20 protein + 12 secretions**, and Tier 2 already done, one-time per caste line. |
+| **New fighters** | Hatch at the currently unlocked tier of the chosen role line. |
+| **Upgrades** | An existing fighter upgrades **one tier** along its own role line in the War Chamber for **2 protein + 1 secretion**, and takes **1 turn**. The older veteran / elite upgrades fold into this tree. |
+| **Upkeep** | Per fighter, by tier: Tier 1 **0.25 food**, Tier 2 **0.5 food**, Tier 3 **1 food**. (This includes the standard Ranged line.) |
 | **Side rewards** (kept even if you never finish a domination win) | **Tier 2** unlocks **Forager Escort** (safer caravans). **Tier 3** grants **+1 protein from hunts**. These do not grant Knowledge or Genome points. |
 | **Separation** | No tier unlock, tier upgrade, or kill gives Knowledge or Genome points. Speciation techs never buff **combat** units. The two tracks share no currency, building, or tech. |
 | **Before the War Chamber** | The Nursery can train a weak, **defense-only generic Soldier** so you are not defenseless. That Soldier is not a rung on the species ladder and does not evolve into T2/T3. There is no separate "basic warrior" below Tier 1 — that idea was rejected because it would be a dead-end unit. |
@@ -224,26 +225,41 @@ Evolved castes are stronger at **both attacking and defending**. Late-game defen
 
 **This whole ladder is a proposed draft** (names and numbers included) for balance sims.
 
-**Recommendation.** The basic combat unit **is** Tier 1, and it evolves up its **species line**: basic warrior T1 → T2 → T3. **Swarm, Heavy, and Striker** (plus the specialists **Raider** and **Stealth**) are each species' combat **role** in the counter cycle, not tiers.
+**The Rome model.** Every species can unlock and build all **four military roles**: Swarm, Heavy, Striker, and Ranged. Each species has **one signature role** with unique abilities and stat bonuses. Its signature units are stronger in that role than other species' versions. Its **non-signature** roles are **standard** versions — fully buildable, fully usable for countering, normal stats, and no unique abilities. Standard units **count fully** in the counter cycle.
 
-- Tier 1 is trainable the moment the War Chamber is built. No research is required.
-- There is **no combat unit below the tiers**. A pre-ladder warrior was rejected: it becomes a dead-end unit you outgrow and never want to train.
-- The **Nursery** still trains a weak, **defense-only generic Soldier** so a player is not defenseless before the War Chamber. That generic Soldier is not the start of a shared Heavy line (the old Soldier / Major / Super-Major climb is removed). It does not upgrade into the species T1 warrior.
-- **Crumb Scout** stays a Sugar Ant **Nursery scout** (Pantry Raid, infiltration). **Sugar Soldier** is their T1 warrior: a new, big-jawed major that hits first and stays hidden while still.
+This replaces the earlier "one species, one role" structure. The old shared Soldier / Major / Super-Major climb stays removed. There is still **no combat unit below the tiers**. The **Nursery** still trains a weak, **defense-only generic Soldier** so a player is not defenseless before the War Chamber; that Soldier is not a rung on any ladder and does not evolve into a T1 warrior.
 
-**Ranged units are a variant within a tier.** Each species line unlocks **one ranged variant** with its **Tier 2** research, at the **same cost as T2**. A ranged unit attacks from **2 hexes**, has about **−40% HP**, and **cannot capture nests**. In the counter cycle it takes the **Ranged role regardless of species** — a Leaf Slinger is not Heavy, and an Ember Spitter is not Swarm. Their **intended job** is defense: a living turret at home, not an attack force. See the notes below. Sugar Ants really do spray formic acid (*Camponotus*); the other species' ranged attacks are game liberties.
+- The signature **T1** is the basic warrior, trainable the moment the War Chamber is built (no research).
+- Each of the other three roles needs a proposed small unlock of about **4 protein + 2 secretions** for its standard T1, so the signature role is the natural opener.
+- T2 and T3 costs are unchanged and are paid **per caste line**.
+- **Crumb Scout** stays a Sugar Ant **Nursery scout** (Pantry Raid, infiltration), not a combat-line unit.
 
-| Species (role) | Tier 1 basic warrior | Tier 2 | Tier 3 | Ranged variant (T2; living turret) |
+**Signature vs standard.** Signature lines are the named units below, with a proposed **+15% to main stats** plus unique abilities. Standard lines are generic (draft names: **Swarmer**, **Brute**, **Striker**, and **Spitter**, each with T1 / T2 / T3). They have normal stats and no unique abilities.
+
+#### Signature lines
+
+| Species | Signature role | Tier 1 | Tier 2 | Tier 3 | Notes |
+|---|---|---|---|---|---|
+| **Leafcutters** | Heavy | **Atta Major:** big-headed tank that holds tunnels | Shield Major | Colossus Major | Settled. Model Heavy in the counter cycle. |
+| **Sugar Ants** | **Swarm** (changed from Stealth) | **Sugar Soldier** (T1 placeholder): big-jawed major; hits first, hidden while still | TBD | TBD | Stealth and scent tricks become **signature abilities** on this Swarm line, not a fifth role. The T2 and T3 names need redoing; mark as TBD. Model Swarm in the counter cycle. |
+| **Army Ants** | Raider (see open questions) | **Fanged Soldier:** +50% vs nests, raids brood | Raid Column | Hook-Jaw Major | Column marches. Whether Raider is its own specialist or the Army Ant signature version of **Striker** is open. |
+| **Bullet Ants** | Striker | **Bullet Striker:** one big sting, fragile | Venom Striker | Agony Striker | Sting-based abilities. Model Striker in the counter cycle. |
+| **Red Ants** | **Open** | — | — | — | They were the model Swarm; Sugar Ants now hold that role. See open questions (proposal: **Ranged**, stinging venom from a distance). The old Ember Swarm / Sting Brigade / Red Tide names are parked until the signature is chosen. |
+
+#### Standard lines (every species can unlock these)
+
+| Role | Tier 1 | Tier 2 | Tier 3 | Notes |
 |---|---|---|---|---|
-| **Leafcutters** (Heavy) | **Atta Major:** big-headed tank that holds tunnels | Shield Major | Colossus Major | **Leaf Slinger** |
-| **Sugar Ants** (Stealth) | **Sugar Soldier** (new): big-jawed major; hits first, hidden while still | Shadow Forager | Stink Cloud | **Acid Sprayer** (formic acid) |
-| **Army Ants** (Raider) | **Fanged Soldier:** +50% vs nests, raids brood | Raid Column | Hook-Jaw Major | **Bivouac Biter** |
-| **Bullet Ants** (Striker) | **Bullet Striker:** one big sting, fragile | Venom Striker | Agony Striker | **Venom Spitter** |
-| **Red Ants** (Swarm) | **Ember Swarm** | Sting Brigade | Red Tide | **Ember Spitter** |
+| Swarm | Swarmer | Swarmer II | Swarmer III | Used by everyone except as Sugar Ants' signature (they use their named Swarm line instead). |
+| Heavy | Brute | Brute II | Brute III | Used by everyone except as Leafcutters' signature. |
+| Striker | Striker | Striker II | Striker III | Used by everyone except as Bullet Ants' signature. If Army Ant Raider is ruled to be a signature Striker, they use their named Raider line here. |
+| Ranged | Spitter | Spitter II | Spitter III | **One standard Ranged line** for every species. Older species-named ranged units (Leaf Slinger, Acid Sprayer, Bivouac Biter, Venom Spitter, Ember Spitter) are retired as separate units; they become **species-specific looks** on this line (spit or mandible — see the animation note). Ranged stays the fourth element in the counter cycle and the defensive living turret. A ranged unit attacks from **2 hexes**, has about **−40% HP**, and **cannot capture nests**. Sugar Ants' spit look can be formic acid (*Camponotus*); the other tints are game liberties. |
+
+If Red Ants' signature is later set to Ranged, they would get a named signature Ranged line instead of (or on top of) the standard Spitter; that is not decided yet.
 
 #### Ranged units as defense
 
-Thomas's decision: the **intended role** of the Tier 2 ranged variant is defensive. It is a **living turret**, not an attack force. That is consistent with the no-defensive-buildings, units-only defense rule. The numbers below are **proposals for balance sims**.
+Thomas's decision: the **intended role** of the **Ranged** line (the standard Spitter line, or a signature Ranged line if one is later assigned) is defensive. It is a **living turret**, not an attack force. That is consistent with the no-defensive-buildings, units-only defense rule. The numbers below are **proposals for balance sims**.
 
 - **Weak in the open.** Very slow (proposed: about **half** its line's melee move speed). It attacks from 2 hexes, but when a melee unit is **adjacent** it does almost no damage and gets **no counterattack**. Easy prey if caught alone in open terrain.
 - **Strong at home.** Several ranged units stacked on the nest **center hex** all fire on attackers coming up the approach, wearing them down before melee contact. This works with the center-hex choke: every attacker entering the nest must come through that hex. It also works with melee in front: a Heavy or basic warrior absorbs the hits while ranged units fire from behind. The counters are **flanking**, or the **Striker** role punching through.
@@ -251,7 +267,7 @@ Thomas's decision: the **intended role** of the Tier 2 ranged variant is defensi
 
 #### Ranged attack animation (Tier 2, concept, final choice OPEN)
 
-This is visual only. It does **not** change the defensive-role rules above. The final animation is still **open**.
+This is visual only. It does **not** change the defensive-role rules above. These looks sit on the **one standard Ranged line** (Spitter / Spitter II / Spitter III), tinted or animated per species, rather than being separate unit types. The final animation is still **open**.
 
 - **Option A — mandible launch.** The ant snaps off one of its two front mandibles and fires it at the target as a projectile (spinning flight, then an impact hit). The mandible **regrows over time**, and a regrow indicator can double as the **attack cooldown**. Flag this as **fantasy**: adult insects do not regenerate lost mandibles, but the look is distinctive.
 - **Option B — spit.** The ant spits a damaging substance from its mouth (an arc plus a splash), **tinted per species** (clear acid, red venom, sticky resin). This is true to life for Sugar Ants / *Camponotus*, which spray formic acid.
@@ -264,14 +280,14 @@ The main triangle is **Swarm > Heavy > Striker > Swarm**:
 
 | Matchup | Why |
 |---|---|
-| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. Red Ant Ember Swarm / Sting Brigade / Red Tide are the model Swarm. |
-| **Heavy beats Striker** | Armor and hit points absorb the burst. Leafcutter Atta / Shield / Colossus Majors are the model Heavy. |
-| **Striker beats Swarm** | A glass-cannon sting deletes or punishes light stacks (Bullet Strikers already deal bonus damage to stacks with no soldiers). |
+| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. Sugar Ants' signature Swarm line (T1 placeholder: Sugar Soldier) is the model Swarm; other species use the standard Swarmer line. |
+| **Heavy beats Striker** | Armor and hit points absorb the burst. Leafcutter Atta / Shield / Colossus Majors are the model Heavy; other species use the standard Brute line. |
+| **Striker beats Swarm** | A glass-cannon sting deletes or punishes light stacks. Bullet Ants' signature Striker line (Bullet / Venom / Agony Striker) is the model Striker; other species use the standard Striker line. |
 
-Two specialists sit **off** that triangle:
+Two specialist kits sit **off** or **on** that triangle, depending on the open questions:
 
-- **Raiders** (Army Ants): bonus damage to nests and tunnels; they raid economy and chambers rather than winning the open-field triangle.
-- **Stealth** (Sugar Ants): they avoid fair fights, strip pantries, and flip nests from inside.
+- **Raiders** (Army Ants' signature): bonus damage to nests and tunnels; they raid economy and chambers. Open whether this is a fifth specialist type or the Army Ant **signature version of Striker** (recommended: keep the system at four roles).
+- **Stealth and scent** are now **signature abilities** on the Sugar Ant Swarm line, not a separate role. They can still avoid fair fights, strip pantries, and flip nests from inside, but those ants count as **Swarm** in the triangle.
 
 A player who only climbs their own line can still be beaten by the next one in the cycle, or by a specialist who ignores the front line.
 
@@ -285,7 +301,7 @@ A player who only climbs their own line can still be beaten by the next one in t
 | **Striker beats Ranged** | Fast burst units cross the gap in one move, and ranged can't hit back up close. |
 | **Ranged is even with Swarm** | Single-target shots get soaked by cheap swarm bodies while the rest close in; it's a fair trade, which keeps the triangle from breaking. |
 | **Army Ant Raiders beat Ranged** | They come in as a column straight at the nest. |
-| **Sugar Ant Stealth units beat Ranged** | They reach it unseen. |
+| **Sugar Ant stealth abilities beat Ranged** | They reach it unseen. This is an ability on their Swarm signature, not a fifth role. |
 | **Ranged vs Ranged is even** | The defender at the nest center wins ties. |
 
 This keeps the rock-paper-scissors feel because the **triangle still decides open-field fights**. Ranged adds a **defense question** whose answers lead back into the triangle: Heavies get punished, so attackers bring Strikers, and the defender answers with a Heavy in front of the ranged units.
@@ -306,13 +322,12 @@ Thomas's decision. Counter matchups are **statistical advantages**, not hard cou
 
 Winning a matchup gives a **moderate edge** (proposed, for balance sims to tune: about **+25% damage dealt** and **−25% damage taken**). It is never an automatic win. A losing matchup can still win through **positioning** (chokes, flanks, the defender's center hex), **numbers** (3 Heavies can beat 1 Swarm), or **terrain** (tunnel hexes, high ground, cover). No unit type is unbeatable, and none is useless.
 
-**Design goal: skill expression through mixed armies.** The game should reward combining roles (Swarm, Heavy, Striker, Ranged) and switching compositions mid-match. Going all-in on one unit type should be a **readable, beatable plan**, never a dominant strategy. Existing support for that:
+**Design goal: skill expression through mixed armies.** The game should reward a **signature core** plus **standard units** that cover weak spots, and switching compositions mid-match. Going all-in on the signature role is still a **valid, readable plan**, but it should be beatable, never a dominant strategy. Existing support for that:
 
-- The cheap **1-turn upgrade** (2 protein + 1 secretion) lets a player pivot fast.
+- Every species can unlock the other three roles as standard lines.
+- The cheap **1-turn upgrade** (2 protein + 1 secretion) lets a player pivot fast along a line.
 - Scouting and underground stealth make "what's the enemy building?" a real question.
 - Ranged needs melee in front of it, so a pure turret line is incomplete.
-
-How much mixing a **single species** can do is still open (see Open questions).
 
 ### Units-only defense interplay
 
@@ -352,7 +367,7 @@ The original December 1 base-building card listed **eight** core nest structures
 | **Nursery** | 8 material | Once built, this is where the queen lays visible larvae (until then they are laid in the Royal Chamber). You tap a larva underground to pick a **utility or early-defense caste**: workers, scouts (Crumb Scout for Sugar Ants), repletes, Diggers, Doorkeepers, Tremor Sentries, or a weak **defense-only generic Soldier**. Species T1 warriors are trained only after the War Chamber is built. Finished units **pop out instantly in that chamber**. The Nursery also speeds brood development and can still raise the larvae cap (growth effects, not combat buffs). |
 | **Food Chamber** | 10 material, 3 turns | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
 | **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
-| **War Chamber** | 10 material + 4 secretions | Unlocks the species combat ladder: T1 basic warriors are trainable immediately (no research); T2 (and the ranged variant) and T3 unlock with research. Existing fighters upgrade one tier here (2 protein + 1 secretion, 1 turn). New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
+| **War Chamber** | 10 material + 4 secretions | Unlocks the Rome-model combat ladder: the signature T1 warrior is trainable immediately (no research); each standard role's T1 takes a small unlock; T2 and T3 unlock per line. Existing fighters upgrade one tier here (2 protein + 1 secretion, 1 turn). New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
 | **Scent Gallery** | Secretions (exact cost open) | Culture / Supercolony building. |
 | **Living Lab** | Open | Speciation building; leads to the Breakthrough Chamber. |
 | *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
@@ -550,7 +565,9 @@ A long offensive tunnel still costs material and time and makes noise while it i
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
 16. **Side-reward contents still TBD** for the Great Tree milestone *contents* at 10/25/40%, and for the four proposed Speciation worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
 17. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
-18. **Mixing roles inside one species.** Each species' melee line is one role, so a single species can only mix its own role + Ranged + the generic Soldier unless we add another source of roles. Options: (a) one secondary role per species, unlocked in the War Chamber (recommended lean: simple, and it keeps species identity); (b) raise captured brood from raids as other roles; (c) accept narrower mixing within a species, with full mixing only via allies or trade.
+18. *(Settled — see decision log item 22.)* The **Rome model**: every species can unlock all four roles (Swarm, Heavy, Striker, Ranged), with one signature role and standard versions of the rest. This replaces the earlier (a)/(c) lean.
+19. **Red Ants' signature role.** Sugar Ants now hold Swarm, which was the Red Ants' old identity. Proposal: **Ranged**, flavored as stinging venom from a distance. Until this is decided, their Ember Swarm / Sting Brigade / Red Tide names are parked.
+20. **Is Raider a fourth-or-fifth type?** Raider is Army Ants' signature, but it is a specialist, not one of the four roles (Swarm, Heavy, Striker, Ranged). Proposal: treat Raider as the Army Ant **signature version of Striker**, which keeps the system at four roles.
 
 ---
 
@@ -578,5 +595,6 @@ Later rows win when they conflict with earlier ones.
 18. **Ranged units as defense.** The intended role of the Tier 2 ranged variant is a **living turret**, not an attack force, consistent with units-only defense. Weak in the open (proposed half melee move speed; almost no damage and no counterattack when a melee unit is adjacent). Strong at home: stacked on the nest center hex, they fire down the approach before melee contact, with Heavy or basic warriors in front; countered by flanking or Strikers. Attackers must mass or go around (Army Ant raids, Sugar Ant tunnels). Gives defenders a reason to research Tier 2 even if they never attack. Numbers are proposals for balance sims.
 19. **Ranged attack animation (concept, choice open).** Two visual options, neither of which changes the defensive-role rules. Option A: mandible launch — the ant fires one front mandible as a spinning projectile; it regrows over time, and the regrow indicator can be the attack cooldown; distinctive, but fantasy (adult insects do not regenerate). Option B: spit — a tinted arc-plus-splash (clear acid, red venom, sticky resin); true to life for Sugar Ants / *Camponotus* formic acid spray. Still open: one option for all species, or a mix (spit for Sugar Ants, mandible for the rest).
 20. **Ranged in the counter cycle (proposal).** Ranged sits outside the core triangle as a fourth element; Swarm > Heavy > Striker > Swarm is unchanged. Ranged beats Heavy (slow walk through 2 hexes of fire); Striker beats Ranged (closes the gap in one move; ranged is helpless up close); Ranged is even with Swarm (single-target shots soaked by cheap bodies). Army Ant Raiders and Sugar Ant Stealth both beat ranged. Ranged vs ranged is even, with the nest-center defender winning ties. The triangle still decides open-field fights; ranged is a defense question whose answers lead back into the triangle. The ranged variant now takes the **Ranged role** regardless of species, instead of inheriting its species line's melee role.
-21. **Counters are an edge, not a guarantee.** Matchups are statistical advantages, not hard counters. A winning matchup gives a moderate edge (proposed about +25% damage dealt and −25% damage taken, for balance sims to tune), never an automatic win. A losing matchup can still win through positioning, numbers, or terrain. No unit type is unbeatable or useless. The design goal is skill expression through mixed armies and mid-match composition switches; going all-in on one type should be readable and beatable, never dominant. Existing support: the cheap 1-turn upgrade, scouting and underground stealth, and ranged needing melee in front. How a single species mixes roles is still open (open question 18).
+21. **Counters are an edge, not a guarantee.** Matchups are statistical advantages, not hard counters. A winning matchup gives a moderate edge (proposed about +25% damage dealt and −25% damage taken, for balance sims to tune), never an automatic win. A losing matchup can still win through positioning, numbers, or terrain. No unit type is unbeatable or useless. The design goal is skill expression through mixed armies and mid-match composition switches; going all-in on one type should be readable and beatable, never dominant. Existing support: the cheap 1-turn upgrade, scouting and underground stealth, and ranged needing melee in front.
+22. **Rome model.** Every species can unlock and build all four military roles (Swarm, Heavy, Striker, Ranged). Each has one **signature** role (named line, proposed +15% main stats, unique abilities; its T1 is free with the War Chamber) and **standard** versions of the other three (generic Swarmer / Brute / Striker / Spitter lines, normal stats, no unique abilities, fully usable in the counter cycle). A proposed 4 protein + 2 secretions unlocks each standard role's T1, so the signature is the natural opener. T2/T3/upgrade/upkeep costs are unchanged and paid per line. Signature roles: Leafcutters = Heavy; Sugar Ants = Swarm (changed from Stealth; stealth/scent are now signature abilities; T2/T3 names TBD; Sugar Soldier is the T1 placeholder); Army Ants = Raider; Bullet Ants = Striker; Red Ants = open. Species-named ranged variants are retired as separate units and become looks on one standard Ranged line. Mixed-army play is a signature core plus standard units to cover weak spots; all-in on the signature is still a valid, readable plan. Counters remain an edge, not a guarantee. Former open question 18 is closed. New open questions: Red Ants' signature (proposal: Ranged) and whether Raider is the Army Ant signature version of Striker (to keep four roles).
 
