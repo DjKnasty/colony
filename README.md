@@ -173,3 +173,7 @@ building & climate · research tree (~10 M1 techs) · governments/Instincts · c
 (damage types, formations, sieges) & Domination victory · real AI · brood/caste UI ·
 turn report sheet · fog of war · lobby + simultaneous-turn multiplayer via `turn_actions` ·
 realtime reconnect · cloud/local save conflict resolution · art (TileMapLayer or 3D diorama).
+
+## Design docs
+
+Game design doc: [docs/GDD.md](docs/GDD.md). Faction spotlights: [Sugar Ants](docs/faction-sugar-ants.md), [Bullet Ants](docs/faction-bullet-ants.md). Biology brief: [docs/biology-brief.md](docs/biology-brief.md).
