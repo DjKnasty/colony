@@ -36,7 +36,9 @@
     "setup-web": "setup-skia-web public",
     "postinstall": "setup-skia-web public",
     "export:web": "expo export --platform web",
-    "tunnel": "expo start --tunnel"
+    "tunnel": "expo start --tunnel",
+    "bench:sim": "jest --testPathIgnorePatterns /node_modules/ --testMatch '**/bench/*.test.ts'",
+    "bench:render": "node bench/render-bench.mjs"
   },
   "private": true,
   "jest": {
@@ -46,7 +48,8 @@
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "/dist/"
+      "/dist/",
+      "/bench/"
     ]
   }
 }

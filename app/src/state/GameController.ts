@@ -22,7 +22,7 @@ export type GameEvents = {
   victory: [colonyId: string];
 };
 
-export const TICK_RATE = 6; // phases per second while a turn resolves
+export const TICK_RATE = 10; // phases per second while a turn resolves (5 phases = 0.5 s)
 
 export class GameController {
   readonly events = new Emitter<GameEvents>();

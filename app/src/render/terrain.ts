@@ -20,6 +20,7 @@ import { TERRAIN_TEX_PX } from './art';
 import type { Art } from './useArt';
 
 export const HEX_SIZE = 48;
+const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 const DEFAULT_TEX_WORLD = 300;
 /** Bake resolution (pixels per world unit); capped so the image stays phone-sized. */
 const BAKE_SCALE = 2;
@@ -39,22 +40,64 @@ export function mapBounds(world: World, layout: HexLayout, margin = 1.6): Rect {
   return { x: minX - m, y: minY - m, w: maxX - minX + 2 * m, h: maxY - minY + 2 * m };
 }
 
-export function bakeTerrain(world: World, layer: Layer, art: Art, layout: HexLayout): BakedLayer | null {
+/** Pixels per world unit for the full-quality bake of this map. */
+export function bakeScale(world: World, layout: HexLayout): number {
   const rect = mapBounds(world, layout, 2.2);
-  const scale = Math.min(BAKE_SCALE, MAX_BAKE_PX / Math.max(rect.w, rect.h));
-  const W = Math.ceil(rect.w * scale), H = Math.ceil(rect.h * scale);
-  const surface = Platform.OS === 'web' ? Skia.Surface.Make(W, H) : Skia.Surface.MakeOffscreen(W, H) ?? Skia.Surface.Make(W, H);
+  return Math.min(BAKE_SCALE, MAX_BAKE_PX / Math.max(rect.w, rect.h));
+}
+
+/** Quick low-res pass of the whole layer, shown at once while tiles fill in. */
+export const PREVIEW_SCALE = 0.45;
+/** World units per high-res tile side, and overdraw so blurs don't seam at tile edges. */
+export const TILE_WORLD = 560;
+const TILE_PAD = 80;
+
+/**
+ * Bake `region` (world coords) of a layer at `scale` px/unit. The surface is
+ * padded so blurred passes see their neighbors; the padding is cropped off.
+ */
+export function bakeRegion(world: World, layer: Layer, art: Art, layout: HexLayout, region: Rect, scale: number): SkImage | null {
+  const full = mapBounds(world, layout, 2.2);
+  const r = { x: region.x - TILE_PAD, y: region.y - TILE_PAD, w: region.w + 2 * TILE_PAD, h: region.h + 2 * TILE_PAD };
+  const W = Math.ceil(r.w * scale), H = Math.ceil(r.h * scale);
+  const surface = makeSurface(W, H);
   if (!surface) return null;
   const canvas = surface.getCanvas();
   canvas.save();
   canvas.scale(scale, scale);
-  canvas.translate(-rect.x, -rect.y);
-  drawTerrain(canvas, world, layer, art, layout, rect);
+  canvas.translate(-r.x, -r.y);
+  canvas.clipRect(Skia.XYWHRect(r.x, r.y, r.w, r.h), 1, false);
+  BAKE = { rect: r, scale };
+  try {
+    drawTerrain(canvas, world, layer, art, layout, full);
+  } finally {
+    BAKE = null;
+  }
   canvas.restore();
   surface.flush();
-  const snap = surface.makeImageSnapshot();
-  const image = (Platform.OS === 'web' ? snap : snap.makeNonTextureImage()) ?? snap;
-  return { image, rect };
+  const crop = Skia.XYWHRect(Math.round(TILE_PAD * scale), Math.round(TILE_PAD * scale), Math.round(region.w * scale), Math.round(region.h * scale));
+  const snap = surface.makeImageSnapshot(crop);
+  return (Platform.OS === 'web' ? snap : snap.makeNonTextureImage()) ?? snap;
+}
+
+/** The whole layer in one go (preview quality by default). */
+export function bakeTerrain(world: World, layer: Layer, art: Art, layout: HexLayout, scale = PREVIEW_SCALE): BakedLayer | null {
+  const rect = mapBounds(world, layout, 2.2);
+  const image = bakeRegion(world, layer, art, layout, rect, scale);
+  return image ? { image, rect } : null;
+}
+
+/** High-res tile grid over the map, nearest to `center` (world coords) first. */
+export function tileRects(world: World, layout: HexLayout, center: { x: number; y: number }): Rect[] {
+  const full = mapBounds(world, layout, 2.2);
+  const out: Rect[] = [];
+  for (let y = full.y; y < full.y + full.h; y += TILE_WORLD) {
+    for (let x = full.x; x < full.x + full.w; x += TILE_WORLD) {
+      out.push({ x, y, w: Math.min(TILE_WORLD, full.x + full.w - x), h: Math.min(TILE_WORLD, full.y + full.h - y) });
+    }
+  }
+  const d = (r: Rect) => Math.hypot(r.x + r.w / 2 - center.x, r.y + r.h / 2 - center.y);
+  return out.sort((a, b) => d(a) - d(b));
 }
 
 // ---------------------------------------------------------------------------
@@ -85,13 +128,57 @@ function hexPath(layout: HexLayout, tiles: { q: number; r: number }[], k = 1): S
  * one unit when composited. One blur per group instead of per tile keeps the
  * bake fast on phones, and image-filter blur behaves the same on iOS, Android and web.
  */
-function blurredLayer(canvas: SkCanvas, sigma: number, alpha: number, draw: () => void): void {
+function blurredLayer(canvas: SkCanvas, sigma: number, alpha: number, draw: (c: SkCanvas) => void): void {
+  if (BAKE && lowResBlur(canvas, sigma, alpha, draw)) return;
   const p = Skia.Paint();
   p.setImageFilter(Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Decal, null));
   p.setAlphaf(alpha);
   canvas.saveLayer(p);
-  draw();
+  draw(canvas);
   canvas.restore();
+}
+
+/**
+ * Perf: a Gaussian blur over the whole bake is the expensive part (one per
+ * biome + hillshade + water...). Blurred content has no fine detail, so draw it
+ * into a small surface (2-4x smaller per side), blur THERE and upscale with
+ * linear filtering when compositing: 4-16x fewer pixels to blur, same look.
+ */
+let BAKE: { rect: Rect; scale: number } | null = null;
+export const bakeStats = { blurs: 0, lowResPx: 0 };
+
+function makeSurface(w: number, h: number) {
+  return Platform.OS === 'web' ? Skia.Surface.Make(w, h) : Skia.Surface.MakeOffscreen(w, h) ?? Skia.Surface.Make(w, h);
+}
+
+function lowResBlur(canvas: SkCanvas, sigma: number, alpha: number, draw: (c: SkCanvas) => void): boolean {
+  const { rect, scale } = BAKE!;
+  // keep >= ~2.5 low-res pixels of blur so upscaling never shows steps
+  const q = Math.min(1, Math.max(0.25, 2.5 / (sigma * scale)));
+  if (q >= 0.99) return false;
+  const k = scale * q;
+  const w = Math.max(1, Math.ceil(rect.w * k));
+  const h = Math.max(1, Math.ceil(rect.h * k));
+  const surf = makeSurface(w, h);
+  if (!surf) return false;
+  const c = surf.getCanvas();
+  c.save();
+  c.scale(k, k);
+  c.translate(-rect.x, -rect.y);
+  const bp = Skia.Paint();
+  bp.setImageFilter(Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Decal, null));
+  c.saveLayer(bp);
+  draw(c);
+  c.restore();
+  c.restore();
+  surf.flush();
+  const img = surf.makeImageSnapshot();
+  const p = Skia.Paint();
+  p.setAlphaf(alpha);
+  canvas.drawImageRectOptions(img, Skia.XYWHRect(0, 0, w, h), Skia.XYWHRect(rect.x, rect.y, w / k, h / k), FilterMode.Linear, MipmapMode.None, p);
+  bakeStats.blurs += 1;
+  bakeStats.lowResPx += w * h;
+  return true;
 }
 
 function fill(color: string): SkPaint {
@@ -109,6 +196,11 @@ function jitter(t: HexTile, salt: number): number {
 }
 
 function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, layout: HexLayout, rect: Rect): void {
+  let tp = Date.now();
+  const mark = (n: string) => {
+    if (PERF) console.log('perf step', n, Date.now() - tp);
+    tp = Date.now();
+  };
   const s = layout.size;
   const underground = layer === Layer.UNDERGROUND;
   const brightness = underground ? 0.8 : 1.0;
@@ -132,26 +224,28 @@ function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
 
   // crisp base
   for (const b of land) canvas.drawPath(hexPath(layout, groups.get(b)!, 1.02), paintFor(b));
+  mark('base');
   // feathered transitions: every biome bleeds softly into its neighbors
   // (texture stays sharp; only the alpha mask is blurred, so edges feather into neighbors)
-  const full = Skia.XYWHRect(rect.x, rect.y, rect.w, rect.h);
   const white = fill('white');
   for (const b of land) {
     canvas.saveLayer();
-    blurredLayer(canvas, s * 0.17, 1, () => canvas.drawPath(hexPath(layout, groups.get(b)!, 1.06), white));
+    blurredLayer(canvas, s * 0.17, 1, (canvas) => canvas.drawPath(hexPath(layout, groups.get(b)!, 1.06), white));
     const tex = paintFor(b);
     tex.setBlendMode(BlendMode.SrcIn);
-    canvas.drawRect(full, tex);
+    // perf: only around this biome's hexes (the blurred mask never reaches further)
+    canvas.drawPath(hexPath(layout, groups.get(b)!, 1.7), tex);
     canvas.restore();
   }
 
+  mark('feather');
   // 3) water with a dark wet shore
   const water = groups.get('puddle');
   if (water) {
-    blurredLayer(canvas, s * 0.14, 1, () => canvas.drawPath(hexPath(layout, water, 1.1), fill('rgba(34,24,14,0.7)')));
-    blurredLayer(canvas, s * 0.07, 1, () => canvas.drawPath(hexPath(layout, water, 0.95), paintFor('puddle')));
+    blurredLayer(canvas, s * 0.14, 1, (canvas) => canvas.drawPath(hexPath(layout, water, 1.1), fill('rgba(34,24,14,0.7)')));
+    blurredLayer(canvas, s * 0.07, 1, (canvas) => canvas.drawPath(hexPath(layout, water, 0.95), paintFor('puddle')));
     // depth: darker toward the middle, light sheen top-left
-    blurredLayer(canvas, s * 0.25, 1, () => {
+    blurredLayer(canvas, s * 0.25, 1, (canvas) => {
       canvas.drawPath(hexPath(layout, water, 0.55), fill('rgba(0,20,40,0.28)'));
       for (const t of water) {
         const c = layout.toPixel(t);
@@ -160,8 +254,9 @@ function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
     });
   }
 
+  mark('water');
   // 4) elevation + hillshade (light from the top-left), blurred per tile
-  blurredLayer(canvas, s * 0.32, 1, () => {
+  blurredLayer(canvas, s * 0.32, 1, (canvas) => {
     for (const t of tiles) {
       const up = world.map.get(add(t, DIRECTIONS[2]), layer);
       const slope = up ? t.h - up.h : 0;
@@ -171,8 +266,9 @@ function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
       canvas.drawPath(hexPath(layout, [t], 1.0), fill(v > 0 ? `rgba(255,246,220,${a})` : `rgba(0,0,0,${a})`));
     }
   });
+  mark('hillshade');
   // warm/cool color variation so big same-biome areas don't read as flat tiles
-  blurredLayer(canvas, s * 0.45, 1, () => {
+  blurredLayer(canvas, s * 0.45, 1, (canvas) => {
     for (const t of tiles) {
       const j = jitter(t, 7 + layer);
       if (Math.abs(j - 0.5) < 0.18) continue;
@@ -180,9 +276,11 @@ function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
     }
   });
 
+  mark('variation');
   // 5) underground: tunnels + chambers carved into the soil
   if (underground) drawTunnels(canvas, world, art, layout);
 
+  mark('tunnels');
   // 6) faint grid
   const grid = Skia.Paint();
   grid.setAntiAlias(true);
@@ -191,6 +289,7 @@ function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
   grid.setColor(Skia.Color(underground ? 'rgba(255,230,180,0.06)' : 'rgba(0,0,0,0.14)'));
   canvas.drawPath(hexPath(layout, tiles, 1), grid);
 
+  mark('grid');
   // 7) map edge fades into darkness
   const R = (world.map.radius + 0.5) * s * 1.75;
   const fade = Skia.Paint();
@@ -200,6 +299,7 @@ function drawTerrain(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
     [0, 0.72, 0.9, 1], TileMode.Clamp,
   ));
   canvas.drawRect(Skia.XYWHRect(rect.x, rect.y, rect.w, rect.h), fade);
+  mark('fade');
 }
 
 function drawTunnels(canvas: SkCanvas, world: World, art: Art, layout: HexLayout): void {
@@ -233,7 +333,7 @@ function drawTunnels(canvas: SkCanvas, world: World, art: Art, layout: HexLayout
   rim.setStyle(PaintStyle.Stroke);
   rim.setStrokeWidth(s * 0.6);
   rim.setStrokeCap(StrokeCap.Round);
-  blurredLayer(canvas, s * 0.09, 1, () => {
+  blurredLayer(canvas, s * 0.09, 1, (canvas) => {
     canvas.drawPath(links, rim);
     canvas.drawPath(chamberRim, fill('rgba(14,8,4,0.92)'));
   });

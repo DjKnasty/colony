@@ -4,7 +4,7 @@
  * only change a Reanimated transform on the UI thread (smooth on phones).
  * Gestures: one-finger drag pans, pinch zooms around the fingers, tap selects a hex / moves a group.
  */
-import { Canvas, Fill, Group, Image, Picture } from '@shopify/react-native-skia';
+import { Canvas, Fill, Group, Image, Picture, SkImage } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
@@ -14,7 +14,17 @@ import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
 import { Highlight, buildOverlay } from './overlay';
-import { BakedLayer, HEX_SIZE, bakeTerrain, mapBounds } from './terrain';
+import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
+
+interface LayerBake {
+  rev: number;
+  preview: BakedLayer | null;
+  tiles: Map<string, { image: SkImage; rect: Rect }>;
+  queue: Rect[];
+  /** tiles baked for the current rev */
+  fresh: Set<string>;
+}
+const tileKey = (r: Rect) => `${Math.round(r.x)},${Math.round(r.y)}`;
 import type { Art } from './useArt';
 
 export const MIN_ZOOM = 0.35;
@@ -39,22 +49,24 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
-  // Terrain: baked once per (world, layer); cached so the layer toggle is instant.
-  // Re-baked when tiles are dug/built (map.rev) so new tunnels and chambers show up.
-  const cache = useRef<{ world: World | null; layers: (BakedLayer | null)[]; revs: number[] }>({ world: null, layers: [], revs: [] });
+  // Terrain (perf): a fast low-res preview of the whole layer appears at once,
+  // then full-res tiles are baked one per frame, nearest to the camera first,
+  // so the UI never freezes on a long bake. Underground re-bakes when tunnels
+  // are dug (map.rev); the old tiles stay up until their replacements land.
+  const cache = useRef<{ world: World | null; layers: (LayerBake | undefined)[] }>({ world: null, layers: [] });
+  const [, setTilesTick] = useState(0);
   const rev = world.map.rev;
-  const terrain = useMemo(() => {
-    if (cache.current.world !== world) cache.current = { world, layers: [], revs: [] };
-    const stale = layer === Layer.UNDERGROUND && cache.current.revs[layer] !== rev;
-    if (cache.current.layers[layer] === undefined || stale) {
-      const t0 = Date.now();
-      cache.current.layers[layer] = bakeTerrain(world, layer, art, layout);
-      if (PERF) console.log('perf bake', layer, Date.now() - t0);
-      cache.current.revs[layer] = rev;
-    }
-    return cache.current.layers[layer];
-  }, [world, layer, art, layout, rev]);
-
+  if (cache.current.world !== world) cache.current = { world, layers: [] };
+  const want = layer === Layer.UNDERGROUND ? rev : 0;
+  let lb = cache.current.layers[layer];
+  if (!lb || lb.rev !== want) {
+    const t0 = Date.now();
+    const preview = bakeTerrain(world, layer, art, layout);
+    if (PERF) console.log('perf preview', layer, Date.now() - t0);
+    lb = { rev: want, preview, tiles: lb?.tiles ?? new Map(), queue: [], fresh: new Set() };
+    cache.current.layers[layer] = lb;
+  }
+  const terrain = lb.preview;
   const overlay = useMemo(
     () => {
       const t0 = Date.now();
@@ -70,6 +82,44 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const zoom = useSharedValue(1);
+  useEffect(() => {
+    const entry = cache.current.layers[layer];
+    if (!entry || size.w === 0) return;
+    const scale = bakeScale(world, layout);
+    // world point at the screen centre, so visible tiles bake first
+    const z = zoom.value || 1;
+    const center = { x: (size.w / 2 - tx.value) / z, y: (size.h / 2 - ty.value) / z };
+    entry.queue = tileRects(world, layout, center).filter((r) => !entry.fresh.has(tileKey(r)));
+    let cancelled = false;
+    let handle: ReturnType<typeof setTimeout> | null = null;
+    const t0 = Date.now();
+    const step = () => {
+      if (cancelled) return;
+      const r = entry.queue.shift();
+      if (!r) {
+        if (PERF) {
+          console.log('perf tiles done', layer, Date.now() - t0);
+          (window as unknown as Record<string, boolean>)[`__tilesDone${layer}`] = true;
+        }
+        return;
+      }
+      const img = bakeRegion(world, layer, art, layout, r, scale);
+      if (img) {
+        entry.tiles.set(tileKey(r), { image: img, rect: r });
+        entry.fresh.add(tileKey(r));
+        setTilesTick((n) => n + 1);
+      }
+      handle = setTimeout(step, 16);
+    };
+    handle = setTimeout(step, 50);
+    return () => {
+      cancelled = true;
+      if (handle) clearTimeout(handle);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [world, layer, want, art, layout, size.w, size.h]);
+  const tiles = [...lb.tiles.values()];
+
   // Web automation hook (screenshot scripts): hex -> screen point.
   if (PERF) {
     (window as unknown as { __hexToScreen?: unknown }).__hexToScreen = (q: number, r: number) => {
@@ -178,6 +228,9 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
             {terrain && (
               <Image image={terrain.image} x={terrain.rect.x} y={terrain.rect.y} width={terrain.rect.w} height={terrain.rect.h} fit="fill" />
             )}
+            {tiles.map((t) => (
+              <Image key={tileKey(t.rect)} image={t.image} x={t.rect.x} y={t.rect.y} width={t.rect.w} height={t.rect.h} fit="fill" />
+            ))}
             <Picture picture={overlay} />
           </Group>
         </Canvas>
