@@ -96,6 +96,33 @@ app/
 | Unit panel / brood / tech UI | `src/ui/Hud.tsx` (`describeHex` + BottomBar info area) |
 | Multiplayer turns | `GameController.endTurn()` (submit `end_turn` to `turn_actions` instead of resolving locally); `net/supabase.ts` `submitAction/fetchActions/subscribeGame`; `net/lobby.ts` |
 
+## Gameplay (M1 slice)
+
+Single-player, 2-5 colonies (you + AI rivals), picked on the New Game screen (default 4).
+Win by capturing every rival Royal Chamber (kill each queen; her killer takes the nest). Lose if
+your queen dies. Turn 80 falls back to a score victory.
+
+- **Orders** (plain JSON through `ORDER_HANDLERS`): `move_group`, `attack`, `set_job` (forage / guard),
+  `set_trail`, `queue_brood`, `dig`, `build_chamber`, `set_research`. The AI uses the same orders.
+- **Nest**: chambers (Royal, Granary, Nursery, Guard Post + faction chambers), digging, brood.
+- **Combat**: deterministic pool-soak, exact preview, frontline order, tunnel width 8, Queen's Court.
+- **Research**: 12 Founding/Expansion techs (`data/techs.json`), knowledge income, prerequisites.
+- **Events**: rain, floods (Raft Chamber / Living Structures immune), parasitic flies (minim escorts), blight.
+- **Factions** (`data/factions.json`, rule-bends in `sim/systems/traits.ts`, AI playbook in each faction's `ai` block):
+
+| Faction | Signature |
+|---|---|
+| Red Ants | Ember Swarm +1 attack per adjacent friendly group; Raft Chamber |
+| Leafcutters | Fungus Garden economy (blight risk); Atta major heavy wall; minim escorts vs flies |
+| Sugar Ants | Persistent Trail (half decay, trails known at start); Crumb Scouts raid rival pantries; Pantry Satellite |
+| Army Ants | No chambers; kills give protein (plunder); Fanged Soldier +50% vs nests; 5-turn Statary/Nomadic cycle |
+| Bullet Ants | Bullet Striker (needs Venom Gallery): +50% vs light stacks, -30% per consecutive attack turn |
+
+New faction sprites are recolors of the Red Ant art (`scripts/recolor_units.py`).
+
+Tests: `npx jest` (rules, saves, AI-vs-AI match length for 2-5 colonies). Web screenshots:
+`/workspace/colony-tools/m1d.mjs` against `npx expo export --platform web` served on :8099.
+
 ## Differences from the Godot prototype
 
 - Same rules, data, and checks. The 20-turn run ends with the same populations (Red Ants 10 to 19,
