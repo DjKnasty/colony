@@ -132,7 +132,7 @@ export class GameController {
     const g = this.movers(at, castes);
     const mp = groupMP(g, this.localColony);
     if (!g.length || mp <= 0) return [];
-    return [...reachable(this.world, this.localColony, at, mp).values()].map((v) => v.at);
+    return [...reachable(this.world, this.localColony, at, mp, g).values()].map((v) => v.at);
   }
 
   targetsFrom(at: HexOnLayer, castes?: string[]): HexOnLayer[] {

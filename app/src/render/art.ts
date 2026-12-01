@@ -84,7 +84,7 @@ export const CASTE_PRIORITY: Record<string, number> = {
   queen: 0, bullet_striker: 1, fanged_soldier: 1, soldier: 1, ember_swarm: 2, media_cutter: 3, worker: 4, crumb_scout: 5, scout: 5, minim: 6,
 };
 export const CASTE_LABEL: Record<string, string> = {
-  queen: 'Queen', worker: 'Forager', minim: 'Minim', soldier: 'Major',
+  queen: 'Queen', worker: 'Forager', replete: 'Replete', minim: 'Minim', soldier: 'Major',
   scout: 'Scout', ember_swarm: 'Ember', media_cutter: 'Cutter',
   crumb_scout: 'Crumb', fanged_soldier: 'Fanged', bullet_striker: 'Striker',
 };

@@ -6,18 +6,18 @@
  * Turn = the player's planning (instant orders, full MP) + End Turn, which runs:
  *  DAWN     upkeep, brood hatch, eggs, healing, gardens, scent decay, events
  *  COLONY   queued orders, AI planning (orders), research
- *  FORAGE   job autopilot (forage/muster/explore) + harvest
+ *  FORAGE   haul, muster, explore, then convert food at enabled nests
  *  CONFLICT siege status, victory check
  *  DUSK     report, victory, MP reset
  */
-import { harvest, runAutopilot } from './autopilot';
+import { runAutopilot } from './autopilot';
 import { runMemberPhase } from './behaviors';
 import { Colony, regenNode } from './entities';
 import { Emitter } from './events';
 import { techSum } from './effects';
 import { Amounts, LARVAE, TurnFlow } from './ledger';
 import { resetMovement } from './movement';
-import { healMembers, isBesieged, layEggs, tendGardens } from './nest';
+import { convertFood, healMembers, isBesieged, layEggs, tendGardens } from './nest';
 import { applyPendingOrders } from './orders';
 import { Phase } from './phases';
 import { advanceResearch } from './research';
@@ -178,8 +178,8 @@ export class Simulation {
   }
 
   private phaseForage(): void {
-    runAutopilot(this.world);
-    const got = harvest(this.world);
+    const got = runAutopilot(this.world);
+    for (const colony of this.world.colonyList()) if (!colony.eliminated) convertFood(this.world, colony);
     for (const id in got) if (this.report.colonies[id]) this.report.colonies[id].gathered = got[id];
     this.membersPhase(Phase.FORAGE);
   }

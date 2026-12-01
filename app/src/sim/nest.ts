@@ -17,6 +17,30 @@ export const BASE_MATERIAL_CAP = 40;
 export const BASE_LARVAE_CAP = 6;
 export const HARD_SOIL = ['clay', 'root_tangle'];
 
+/** Conversion is a property of each owned surface entrance, including captured nests. */
+export function nestEntrances(world: World, colony: Colony) {
+  return world.map.tiles(Layer.SURFACE).filter(t => t.entrance && t.owner === colony.id);
+}
+
+registerOrder('set_conversion', (world, colony, payload) => {
+  const at = payload.at as Hex | undefined;
+  const tile = at && world.map.get(at, Layer.SURFACE);
+  if (!tile?.entrance || tile.owner !== colony.id || typeof payload.enabled !== 'boolean') {
+    return { ok: false, error: 'select an owned nest' };
+  }
+  if (payload.enabled) tile.convertFood = true;
+  else delete tile.convertFood;
+  return { ok: true };
+});
+
+export function convertFood(world: World, colony: Colony) {
+  for (const nest of nestEntrances(world, colony)) {
+    if (!nest.convertFood || colony.ledger.get(PROTEIN) < 1 || colony.ledger.get(SUGAR) < 1) continue;
+    colony.ledger.spend({ protein: 1, sugar: 1 }, 'conversion');
+    colony.ledger.add('secretions', 1, 'conversion');
+  }
+}
+
 export function foodCap(c: Colony): number {
   return BASE_FOOD_CAP + bonus(c, 'food_cap');
 }

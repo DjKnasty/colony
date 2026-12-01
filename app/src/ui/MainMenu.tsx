@@ -59,7 +59,7 @@ const HELP: [string, string][] = [
   ['Rivals.', 'Leafcutters farm fungus, Sugar Ants raid pantries with Crumb Scouts, Army Ants march and plunder, Bullet Ants strike hard and tire fast.'],
   ['Map.', 'Drag to pan, pinch to zoom. "⬇ Nest" flips to the underground layer, where tunnels and chambers are.'],
   ['Ants.', 'Tap a group to select it. Lit hexes = move, red hexes = attack (you get an exact preview first). Tap caste chips to leave some behind.'],
-  ['Jobs.', 'Foragers gather food on their own. Forage / Guard set what a group does when you leave it alone. Trail lays scent (after Pheromone Trails): moving on your trail costs half.'],
+  ['Jobs.', 'Foragers load at a source and deliver to your nest. Forage / Guard set what a group does when you leave it alone. Trail lays scent (after Pheromone Trails): workers move up to three hexes on their own trail.'],
   ['Nest.', 'Raise larvae into castes, build chambers (Granary, Nursery, Raft Chamber), and dig tunnels. Nurses at home do the work.'],
   ['Food.', 'Everyone eats sugar/protein every turn. Run dry and ants starve. Enemies on your entrance block food from getting in.'],
   ['Combat.', 'Ember Swarms get +1 attack per other friendly group next to the target, so surround! Atta Majors are a heavy wall. In tunnels only 8 ants per side fit.'],

@@ -17,7 +17,7 @@ import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
 import { Layer, distance } from '../hex';
 import { stepToward } from '../autopilot';
 import { HexOnLayer, hkey, mpLeft, onLayer } from '../movement';
-import { broodOptions, buildableChambers, chamberSites, diggable } from '../nest';
+import { broodOptions, buildableChambers, chamberSites, eggsPerTurn, diggable } from '../nest';
 import { executeInstantOrder } from '../orders';
 import { techList } from '../research';
 import type { World } from '../world';
@@ -184,6 +184,21 @@ function brood(world: World, c: Colony) {
   const nurse = c.faction.castes.find((id) => hasTag(caste(id), 'nurse'));
   const scout = c.faction.castes.find((id) => caste(id).role === 'scout' && !hasTag(caste(id), 'infiltrator'));
   for (let i = 0; i < 3 && c.brood.length < 4; i++) {
+    // Budget the full return trip, including the hatchlings already in the queue.
+    const upkeep = c.upkeepPerTurn();
+    const hatchlingUpkeep = c.brood.reduce((sum, item) => {
+      const u = caste(item.caste).upkeep;
+      return sum + (u.sugar ?? 0) + (u.protein ?? 0);
+    }, 0);
+    const dailyFood = (upkeep.sugar ?? 0) + (upkeep.protein ?? 0) + hatchlingUpkeep;
+    const incoming = c.living().reduce((sum, m) => {
+      const load = m.data.cargo;
+      return sum + (load && load.resource !== 'material' ? load.amount : 0);
+    }, 0);
+    // Before the first trips finish, even laden workers may be several turns out.
+    const turnsToCover = c.stats.food_gathered < 4 * dailyFood ? 4 : 2;
+    const reserve = Math.max(2 * dailyFood, turnsToCover * (dailyFood + eggsPerTurn(c)) - incoming);
+    if (c.ledger.foodTotal() < reserve) break;
     const counts = c.countByCaste();
     const queued = (id: string) => c.brood.filter((b) => b.caste === id).length;
     const n = (id: string) => (counts[id] ?? 0) + queued(id);
@@ -192,13 +207,15 @@ function brood(world: World, c: Colony) {
     const threat = strength(threats(world, c));
     const myArmy = strength(c.living().filter(isSoldier));
     let pick: string;
-    const fed = c.ledger.get('sugar') > 8 && c.ledger.get('protein') > 6;
     if (nurse && n(nurse) < 2) pick = nurse;
+    else if (n('replete') < Math.min(4, Math.ceil(gatherers / 3))) pick = 'replete';
     else if (threat > myArmy) pick = soldierCaste(c, soldiers);
     else if (gatherers < Math.min(AI_KEEP_GATHERERS + 2, 6 + Math.floor(world.turn / 3))) pick = gatherer;
     else if (ai?.infiltrator && n(ai.infiltrator) < (world.turn > 6 ? ai.infiltrators ?? 1 : 1)) pick = ai.infiltrator;
     else if (scout && n(scout) < (world.turn > 12 ? 2 : 1)) pick = scout;
-    else pick = fed ? soldierCaste(c, soldiers) : gatherer;
+    else pick = soldierCaste(c, soldiers);
+    const cost = caste(pick).cost;
+    if (c.ledger.foodTotal() - (cost.sugar ?? 0) - (cost.protein ?? 0) < reserve) break;
     let r = run(world, c, 'queue_brood', { caste: pick });
     if (!r.ok && pick !== gatherer && pick !== nurse) r = run(world, c, 'queue_brood', { caste: gatherer });
     if (!r.ok) break;
@@ -265,8 +282,9 @@ function army(world: World, c: Colony, foe: Colony) {
   const near = threats(world, c);
   let attacking = (c.flags.attacking ?? 0) > 0;
   // draft surplus gatherers that fight (Media Cutters, Foragers with attack >= 1)
-  const gatherers = c.living().filter((m) => memberRole(m) === 'worker' && memberDef(m).attack >= 1 && !m.data.draft);
+  const gatherers = c.living().filter((m) => memberRole(m) === 'worker' && m.caste !== 'replete' && memberDef(m).attack >= 1 && !m.data.draft);
   for (const m of gatherers.slice(AI_KEEP_GATHERERS)) {
+    if (m.data.cargo) continue; // finish the last delivery before mobilizing
     m.data.draft = 1;
     m.data.job = 'muster';
   }
