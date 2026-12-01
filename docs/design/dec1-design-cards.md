@@ -25,7 +25,7 @@ The playable Expo slice on `agent/expo-port` does **not** match this design. In 
 | Pantry Satellite | Just a Sugar Ant chamber: +20 food cap and +1 sugar a turn. | The GDD/faction design is a hidden satellite stash and Crumb Scout launch point, not a generic storeroom. |
 | Nest founding | Nuptial Flight is a tech in `techs.json`. Founding rules in the slice are still thin. | Only a **Young Queen** founds a new nest, via **Nuptial Flight**. Diggers cannot found nests. Sugar Ants found by **budding minor queens**. |
 | Resources | Ledger is sugar, protein, material, larvae, knowledge. Scent lives on tiles. | Design also uses **secretions** (caste evolution, some abilities, Scent Gallery, War Chamber) and **Genome points** (speciation only). Neither exists in code. |
-| Training | Brood is raised from the nest panel; there is no War Chamber and no rally-point deployment. | Nursery and War Chamber train units and deploy them to a player-set rally point. |
+| Training / larvae | Silent Dawn egg tick; larvae are only a ledger number; new ants appear in the Royal Chamber. One static decorative brood-pile prop. No War Chamber. | The queen lays **visible larvae underground** in the Royal Chamber, or the Nursery once built. You tap a larva to pick its caste; it grows in place and pops out instantly in that chamber. There is no top-bar larvae counter and no decorative brood pile. |
 | Defense | Soldiers plus the Guard Post armor bonus. Chambers.json also has Venom Gallery (trains/refills Bullet Strikers) and Raft Chamber (flood immunity). | Defense is units and unit abilities only. No defensive buildings. |
 
 ---
@@ -193,42 +193,43 @@ This was a hard requirement from the later call. Capture it as a rule, not a sug
 4. Speciation techs **never** buff **combat** units. Worker-only lab side rewards (Efficient Foragers, Skilled Diggers, Lean Metabolism, Hardy Brood) are allowed; they must not improve soldiers or other fighting castes. See the side-rewards principle above.
 5. The two tracks share **no** currency, **no** building, and **no** tech.
 
-A pure military build — even one that reaches Super-Major or Inferno Swarm — cannot accidentally or deliberately complete the Speciation victory. A player may invest in both, but progress never crosses the line.
+A pure military build — even one that reaches Super-Major or Red Tide — cannot accidentally or deliberately complete the Speciation victory. A player may invest in both, but progress never crosses the line.
 
 ### 3.1 Caste Evolution details
 
-The full **Military Tree** — unlocks, costs, upkeep, upgrades, side rewards, the per-species tier table, the counter cycle, and how this plays with units-only defense — is in the next section. The short version: three caste tiers, unlocked in the **War Chamber**; Tier 2 costs 10 protein + 6 secretions; Tier 3 costs 20 protein + 12 secretions and requires Tier 2; veteran/elite upgrades fold into this tree. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants."
+The full **Military Tree** — unlocks, costs, upkeep, upgrades, side rewards, the per-species tier table, the counter cycle, and how this plays with units-only defense — is in the next section. The short version: without a War Chamber you only get Tier 1 from the Nursery; Tier 2 is a one-time 10 protein + 6 secretions per caste line; Tier 3 is 20 protein + 12 secretions plus Tier 2; new fighters hatch at the unlocked tier; existing fighters upgrade in the War Chamber for 2 protein + 1 secretion and 1 turn; upkeep is 0.25 / 0.5 / 1 food per fighter. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants."
 
 ## Military Tree
 
-Draft section from the December 1, 2026, 3:47 PM ET (America/New_York) design card. **Numbers are pending balance sims.** This is military *progression* (Caste Evolution), not a victory condition. It must stay separate from Speciation (section 3).
+This is military *progression* (Caste Evolution), not a victory condition. It must stay separate from Speciation (section 3). **Names and numbers in this section are a first draft for balance sims.**
 
 ### Unlock, costs, upkeep, upgrades, side rewards, separation
 
 | Rule | Detail |
 |---|---|
-| **Unlock** | Caste tiers unlock in the **War Chamber** (10 material + 4 secretions). Nursery still trains Tier 1 Soldiers, Doorkeepers, and Tremor Sentries. |
-| **Tier 2 cost** | 10 protein + 6 secretions. |
+| **Unlock** | The **War Chamber** costs 10 material + 4 secretions. Without it, you can only train **Tier 1** from the Nursery. |
+| **Tier 2 cost** | 10 protein + 6 secretions, **one-time per caste line**. |
 | **Tier 3 cost** | 20 protein + 12 secretions, and Tier 2 already done. |
-| **Upkeep** | Higher tiers cost more upkeep (sugar and protein). Exact per-caste amounts are pending balance sims; today's slice already has per-unit upkeep on each caste (for example Ember Swarm is 0.25 sugar + 0.20 protein). Upgraded units pay the new tier's upkeep. |
-| **Upgrades** | Existing units can be upgraded to the new tier. The older veteran / elite upgrades **fold into** this tree rather than sitting beside it. |
-| **Side rewards** (kept even if you never finish a domination win) | **Tier 2:** unlocks **Forager Escort** (safer caravans). **Tier 3:** **+1 protein from hunts**. These do not grant Genome points or Speciation progress. |
-| **Separation** | Caste tiers give zero Genome points. Kills give zero Knowledge / Genome toward Speciation. Speciation techs never buff **combat** units. The two tracks share no currency, building, or tech. |
+| **New fighters** | Hatch at the currently unlocked tier. |
+| **Upgrades** | Existing fighters upgrade in the War Chamber for **2 protein + 1 secretion** each, and take **1 turn**. The older veteran / elite upgrades fold into this tree. |
+| **Upkeep** | Per fighter: Tier 1 **0.25 food**, Tier 2 **0.5 food**, Tier 3 **1 food**. |
+| **Side rewards** (kept even if you never finish a domination win) | **Tier 2** unlocks **Forager Escort** (safer caravans). **Tier 3** grants **+1 protein from hunts**. These do not grant Knowledge or Genome points. |
+| **Separation** | No tier unlock, tier upgrade, or kill gives Knowledge or Genome points. Speciation techs never buff **combat** units. The two tracks share no currency, building, or tech. |
 
 Evolved castes are stronger at **both attacking and defending**. Late-game defense is these units, not buildings.
 
 ### Per-species tier table
 
-The shared Soldier line is the baseline **Heavy** infantry any colony can climb. Each faction also has a signature line. Tier 1 names below match `app/src/data/castes.json` and `factions.json` where those units already exist. Tier 2–3 names for the Red Ants swarm line and the shared Soldier line were already on earlier Dec 1 cards; other Tier 2–3 names are draft labels for review (numbers and names pending balance sims).
+The shared Soldier line is the baseline **Heavy** infantry. Each faction also has a signature line.
 
-| Faction | Role in the cycle | Tier 1 | Tier 2 | Tier 3 | Signature behavior |
+| Faction | Role | Tier 1 | Tier 2 | Tier 3 | Biology |
 |---|---|---|---|---|---|
-| **Shared Soldier line** | Heavy | Soldier (in data: "Major Worker") | Major | Super-Major | Solid frontline. The baseline heavy infantry. |
-| **Red Ants** (`red_ants`) | Swarm | Ember Swarm | Venom Brood | Inferno Swarm | Cheap stinging infantry; attack bonuses stack with nearby friends (`swarm_sting_bonus`). Raft Chamber lets them raft brood out of floods. |
-| **Leafcutter Ants** | Heavy | Atta Major | Atta Elite (draft name) | Fortress Major (draft name) | Huge-headed defenders; +armor when defending. Majors can also act as attacking Doorkeepers. Media Cutters stay a worker/harvest caste, not a combat tier. |
-| **Sugar Ants** | Stealth (specialist) | Light soldiers + Crumb Scout | Veteran infiltrators (draft) | Hidden elite (draft) | Weakest fair-fight army. They specialize in stealth, Pantry Raid, and Quiet Takeover rather than climbing a heavy combat tree. |
-| **Army Ants** | Raiders (specialist) | Fanged Soldier | Column Major (draft name) | Raid Elite (draft name) | +50% attack against nests. No permanent nest defenses; the bivouac is a living fortress, and soldiers can count as a phalanx wherever the column stops. |
-| **Bullet Ants** | Striker | Bullet Striker | Veteran Striker (draft name) | Apex Striker (draft name) | Glass cannon. Bonus vs light stacks; dug-in Strikers sting anything that moves next to them. Needs a Venom Gallery (trains / refills venom; no defensive bonus). |
+| **Shared Soldier line** | Heavy | Soldier | Major (more HP and armor) | Super-Major (heavy frontline, slow) | Worker size castes. |
+| **Red Ants** (`red_ants`) | Swarm | Ember Swarm (+attack per friendly group adjacent to the target) | Sting Brigade (swarm bonus also counts allies 2 hexes away) | Red Tide (stings stack a 2-turn poison, plus Acid Spray) | Stinging ants overwhelm prey. |
+| **Leafcutter Ants** | Heavy | Atta Major (absorbs hits, +2 armor defending) | Shield Major (acts as a Doorkeeper while still attacking) | Colossus Major (takes hits aimed at adjacent allies when defending) | Atta majors defend against large intruders. |
+| **Sugar Ants** | Stealth | Crumb Scout (steals sugar) | Shadow Forager (invisible to Tremor Sentries for 2 turns after moving) | Stink Cloud (odor makes enemies on a hex lose their turn) | Odorous house ants' defensive smell. |
+| **Army Ants** | Raiders | Fanged Soldier (+50% vs nests) | Raid Column (move and attack the same turn) | Hook-Jaw Major (ignores the 2-attacker tunnel limit) | *Eciton* hook-mandibled majors and raid columns. |
+| **Bullet Ants** | Strikers | Bullet Striker (huge sting, tires fast) | Venom Striker (tires half as fast) | Agony Striker (sting stuns 1 turn) | Among the most painful insect stings. |
 
 ### Counter cycle
 
@@ -236,7 +237,7 @@ The main triangle is **Swarm > Heavy > Striker > Swarm**:
 
 | Matchup | Why |
 |---|---|
-| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. Red Ant Ember / Inferno lines are the model Swarm. |
+| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. Red Ant Ember Swarm / Sting Brigade / Red Tide are the model Swarm. |
 | **Heavy beats Striker** | Armor and hit points absorb the burst. Shared Super-Majors and Leafcutter Atta Majors are the model Heavy. |
 | **Striker beats Swarm** | A glass-cannon sting deletes or punishes light stacks (Bullet Strikers already deal bonus damage to stacks with no soldiers). |
 
@@ -251,7 +252,7 @@ A player who only climbs their own line can still be beaten by the next one in t
 
 Nothing in this tree is a building that attacks or grants a passive armor buff. Defense at every stage is units:
 
-- **Early:** Nursery Soldiers, Doorkeepers, Alarm Pheromone, rally points at a threatened entrance, the 2-attackers-per-tunnel-hex terrain rule.
+- **Early:** Nursery Soldiers, Doorkeepers, Alarm Pheromone, units popped out in the brood chamber and moved up through the center-hex exit, the 2-attackers-per-tunnel-hex terrain rule.
 - **Mid:** Phalanx, Trap-Jaw Pickets, Acid Spray, Sticky Venom, Tremor Sentries, first Tier 2 castes (and Forager Escort on the trade routes you are defending).
 - **Late:** Tier 3 fighters, Burst Guards, Digger Cave-Ins, and the same unit abilities — paid for with larvae, protein, and secretions.
 
@@ -282,21 +283,21 @@ The original December 1 base-building card listed **eight** core nest structures
 | Structure | Cost | Role |
 |---|---|---|
 | **Royal Chamber** | Starting (not built) | The queen's home. Losing it eliminates the colony (Sugar Ants remain the exception: many minor queens / no single knockout capital). |
-| **Nursery** | 8 material | Trains **workers, scouts, repletes, Diggers, basic Soldiers, Doorkeepers, and Tremor Sentries**. Deploys to a **player-set rally point** (the nest entrance, or any tunnel hex you own). Also keeps its current brood role: +1 egg a turn, +4 larvae cap, brood hatch 1 turn faster — these are growth effects, not combat buffs. |
+| **Nursery** | 8 material | Once built, this is where the queen lays visible larvae (until then they are laid in the Royal Chamber). You tap a larva underground to pick its caste — workers, scouts, repletes, Diggers, basic Soldiers, Doorkeepers, or Tremor Sentries. Finished units **pop out instantly in that chamber**. The Nursery also speeds brood development and can still raise the larvae cap (growth effects, not combat buffs). |
 | **Food Chamber** | 10 material, 3 turns | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
 | **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
-| **War Chamber** | 10 material + 4 secretions | Trains **evolved military castes** (Caste Evolution tiers). Deploys to the same kind of player-set rally point as the Nursery. |
+| **War Chamber** | 10 material + 4 secretions | Unlocks Caste Evolution tiers and is where existing fighters are upgraded (2 protein + 1 secretion, 1 turn). New units still appear in the brood chamber (Royal Chamber or Nursery), not at a rally hex. Whether the War Chamber also has a rally point is an open question. |
 | **Scent Gallery** | Secretions (exact cost open) | Culture / Supercolony building. |
 | **Living Lab** | Open | Speciation building; leads to the Breakthrough Chamber. |
 | *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
 
-**Deployment:** Nursery and War Chamber do not dump units on the queen's tile only. The player sets a rally point at the entrance or on any owned tunnel hex, so new ants can be produced and sent to a border or a threatened doorway — "archers behind the wall," except the wall is ants.
+**Where new ants appear:** On the turn a larva finishes, the unit **pops out instantly in the chamber where it grew** (the Royal Chamber, or the Nursery once built). The player may keep it underground (surface enemies cannot see what you are building) or move it up via the route to the nest's **center hex**, which is the nest's exit point to the surface. That center hex is a natural choke. A standing **rally point** on the War Chamber is an open question; new units do not auto-appear at a rally hex.
 
 Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Red Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
 
 ### 5.2 Suggested build order
 
-1. **Nursery** first (eggs, cap, faster hatching, and early unit training).
+1. **Nursery** first (larvae are laid there, development is faster, and you can start choosing castes underground).
 2. **Food Chamber** (10 material, 3 turns, +2 main food / turn) so growth can accelerate.
 3. **Granary** so stores (and sieges) do not cap out.
 4. **One victory or military building**, depending on the path: War Chamber, Scent Gallery, Living Lab, or Great Tree infrastructure.
@@ -305,10 +306,10 @@ Species-unique production buildings already in data (Venom Gallery for Bullet St
 
 ### 5.3 Food-driven growth
 
-- **Today:** the queen lays a mostly flat ~1 egg a turn, up to a cap of 6 (Nursery: +1 egg a turn, +4 cap, hatch a turn faster). If the queen dies, eggs stop.
-- **Design:** growth should be **food-driven**. A better-fed nest (more of its main food) supports a higher egg rate, so the Food Chamber and foraging/trade actually change how fast you add larvae, rather than only filling a stockpile under a flat drip.
+- **Today:** the queen lays a mostly flat ~1 egg a turn, up to a cap of 6 (Nursery: +1 egg a turn, +4 cap, hatch a turn faster). If the queen dies, eggs stop. Larvae are only a ledger number.
+- **Design:** growth should be **food-driven**. A better-fed nest (more of its main food) fills a **brood meter**; each fill is one visible larva laid underground (see the larvae section below). The Food Chamber and foraging/trade change how fast you add larvae, rather than only filling a stockpile under a flat drip.
 
-Exact food-to-egg numbers are an open question. The Nursery's cap and hatch-speed bonuses can stay as they are.
+Exact food-to-egg numbers are an open question.
 
 ### 5.4 Diggers
 
@@ -328,6 +329,24 @@ Diggers are a trained caste (from the Nursery), not a way to found cities.
 
 Real basis: new ant colonies are started by queens after a nuptial flight, or in some species by budding with a queen present.
 
+### 5.6 Visible larvae and the queen's laying turn
+
+Thomas's decision. Larvae are on-map things you can see and tap underground, not a silent number.
+
+1. **Laying.** On the queen's turn she lays **visible larvae underground** in a chamber: the **Royal Chamber**, or the **Nursery** once it is built. How many come from the food-driven brood meter (each fill = 1 larva). None if the queen is dead. The larvae cap still applies.
+2. **Choosing a caste.** Each larva is a clickable entity on the underground map. Tapping it (while you are underground) lets you pick the unit it becomes and pays the cost. Example: a Soldier costs **1 larva + 2 protein + 1 honeydew**.
+3. **Growing in place.** The larva stays in that chamber and develops for the required turns, with a turns-left countdown shown on it. A Nursery speeds development (it subtracts a turn, as today).
+4. **Pop-out.** On the turn it finishes, the unit **pops out instantly in that same chamber**.
+5. **Stay hidden or go up.** The player may **keep it underground** — surface enemies cannot see what you are building — or **move it up** via the route to the nest's **center hex**, which is the nest's exit point to the surface.
+
+There is **no top-bar larvae counter** and **no decorative brood-pile prop** (including no x4 badges). Those are removed from the design.
+
+**Implications.** Because new units are built underground, **counter-scouting matters**: a Tremor Sentry or a digging scout can reveal that a rival is raising troops. The **center hex** is the only way out to the surface, so it is a choke point you can hold or that a raider can camp.
+
+**Brood raiding.** An enemy unit that reaches the underground brood chamber (Royal Chamber or Nursery) can carry off 1 larva per turn, which then hatches for them. (Tschinkel 1992 brood raiding; see the biology brief.)
+
+**What today's code does instead:** eggs are a silent Dawn tick, larvae exist only as a ledger number, new ants appear in the Royal Chamber, and a single static decorative brood-pile prop sits in the nest. None of the visible-larva loop above is implemented.
+
 ---
 
 ## 6. Defense is units only
@@ -336,7 +355,7 @@ Real basis: new ant colonies are started by queens after a nuptial flight, or in
 
 Defense is:
 
-1. **More units** (Nursery production, Alarm Pheromone, rally points).
+1. **More units** (Nursery production, Alarm Pheromone, and moving fresh ants up through the center-hex exit).
 2. **Stronger units** (Caste Evolution in the War Chamber).
 3. **Unit abilities and one terrain rule.**
 
@@ -346,7 +365,7 @@ Defense is:
 |---|---|---|
 | Doorkeeper | **Keep** | Unit (Nursery). Armored head blocks one tunnel or entrance hex. Allies can pass; enemies must kill it. High defense, no attack. *Phragmosis / Colobopsis.* Cost: 1 larva + 2 protein + 1 material. |
 | Tremor Sentry | **Keep** | Unit (Nursery). Detection only; see section 7. Cost: 1 larva + 2 protein + 1 secretion. |
-| Alarm Pheromone | **Keep** | Always on, free. When a fight starts at the nest, every one of your ants within 3 hexes gets +1 movement toward the fight next turn (surface and underground). **Newly hatched ants that turn emerge at the threatened entrance.** *Real alarm pheromones recruit nestmates.* |
+| Alarm Pheromone | **Keep** | Always on, free. When a fight starts at the nest, every one of your ants within 3 hexes gets +1 movement toward the fight next turn (surface and underground). New units still pop out in the brood chamber; the pheromone helps them (and everyone already out) close the distance, including up through the center-hex exit. *Real alarm pheromones recruit nestmates.* |
 | Sticky Venom | **Keep** | Soldier or Burst Guard **ability** (also usable by a Digger in earlier wording). Costs 2 secretions. A coated tunnel hex makes enemies who enter it lose the rest of their move. Lasts 5 turns. Burst Guard (late-game caste, 1 larva + 2 secretions) can sacrifice itself to fill 1 hex with toxic glue, trapping and damaging everything there for 2 turns. *Crematogaster-style sticky venom; exploding carpenter ants.* |
 | Acid Galleries (chamber or sprayed "gallery" structure) | **Convert** | **Acid Spray**, a **soldier ability**. The soldier spends its turn spraying a hex. The acid lingers **3 turns**, deals 1 damage per turn, and lowers attack. There is no Acid Gallery chamber. *Formicine formic acid spray.* |
 | Collapse Sections (pre-rigged trap you trigger later) | **Convert** | **Cave-In**, a **Digger action**. An adjacent Digger collapses a tunnel hex **on its turn**. No pre-built trap and no prepared charge. The hex takes heavy damage (units on it are crushed), the passage is sealed, and it takes about 2 turns to dig back through. Can hurt your own ants if you misjudge it. *Leafcutters already use stridulation when buried in a cave-in.* |
@@ -426,8 +445,8 @@ There is no Guard Gallery, Collapse Section structure, Flood Gate, Soil Plug, Am
 
 You stop a breach with **units and actions**:
 
-- Station **Soldiers** and **Doorkeepers** on the path and at the entrance (rally the Nursery there).
-- **Alarm Pheromone** pulls nearby ants in; new hatchlings that turn come out at the threatened entrance.
+- Station **Soldiers** and **Doorkeepers** on the path, at the center-hex exit, and at the entrance. New ants pop out in the brood chamber and must be moved up.
+- **Alarm Pheromone** pulls nearby ants in, including fresh units moving up from the brood chamber through the center hex.
 - **Acid Spray** and **Sticky Venom** on the approach hexes.
 - A **Digger Cave-In** on the invading tunnel hex to crush units and seal the passage.
 - The terrain rule: **only 2 attackers may enter a tunnel hex** at a time.
@@ -459,11 +478,10 @@ A long offensive tunnel still costs material and time and makes noise while it i
 11. **Pantry Satellite.** Rebuild the hidden launch-point design, or keep the current simple chamber until after this review?
 12. **Breakthrough raid:** confirm pause (not reset, not reduced) when the chamber is attacked, and what "held" means if units are fighting on its hex.
 13. **Fog of war priority.** Almost all of section 7 depends on it.
-14. **Rally-point UI** on a phone-first map: how you set and change the Nursery / War Chamber rally hex.
+14. **War Chamber rally point.** New units pop out in the brood chamber (Royal Chamber or Nursery), not at a rally hex. Does the War Chamber still have a rally point, for example for fighters that finish an upgrade?
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
-16. **Side-reward contents still TBD.** Great Tree milestone *contents* at 10/25/40%; the proposed Caste Evolution perks (Forager Escort at Tier 2, +1 protein from hunts at Tier 3); and the four proposed Speciation worker-only lab steps. Confirm, replace, or cost them.
-17. **Military Tree numbers and some Tier 2–3 names** are drafted but pending balance sims (upkeep amounts; Leafcutter / Sugar Ant / Army Ant / Bullet Ant Tier 2–3 names are draft labels).
-18. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
+16. **Side-reward contents still TBD** for the Great Tree milestone *contents* at 10/25/40%, and for the four proposed Speciation worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
+17. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
 
 ---
 
@@ -483,6 +501,7 @@ Later rows win when they conflict with earlier ones.
 10. **Final override:** **no defensive structures at all.** Guard Gallery cut; Nursery trains the basic defense units and (with the War Chamber) deploys to a rally point. Acid Galleries become Acid Spray; Collapse Sections become a Digger Cave-In action. Flood Gate, Soil Plug, Ambush Gallery, Listening Post, Royal Retreat, and Guard Post stay cut. Terrain choke of 2 attackers per tunnel hex remains.
 11. **Side rewards on every track.** Every victory path grants small ongoing bonuses along the way; early steps are cheap and strong, later steps expensive and victory-focused; earned bonuses are kept if you abandon the win; side rewards never add progress to another track's victory. Pheromone rewards already specified; Great Tree milestones (10/25/40%, contents TBD) plus Tree quest perks and +1 favor per trade route; proposed Caste Evolution perks (Forager Escort, +1 hunt protein); proposed Speciation worker-only lab steps. Separation rule clarified: Speciation never buffs **combat** units (worker bonuses are allowed).
 12. **"Specialization" is Speciation.** Thomas confirmed that "Specialization track" was a mispronunciation of **Speciation**, the same evolution victory track, not a fifth path. Former open question 16 is settled.
-13. **Military Tree drafted.** Added the December 1, 3:47 PM ET Military Tree section (unlock, costs, upkeep, upgrades, side rewards, separation; per-species tier table; counter cycle Swarm > Heavy > Striker > Swarm, plus Raiders and Stealth specialists; units-only defense interplay). Former open question 17 is settled as **drafted, numbers pending balance sims**. The Ember Swarm / sting-stack / raft faction is named **Red Ants** (`red_ants`) everywhere in this doc, not "Fire Ants."
+13. **Military Tree first-draft numbers.** The posted card's exact caste names, costs, upkeep, and upgrade rules are in the Military Tree section: War Chamber 10 material + 4 secretions; without it only Tier 1 from the Nursery; Tier 2 = 10 protein + 6 secretions (one-time per caste line); Tier 3 = 20 protein + 12 secretions + Tier 2; new fighters hatch at the unlocked tier; existing fighters upgrade in the War Chamber for 2 protein + 1 secretion and 1 turn; upkeep per fighter is 0.25 / 0.5 / 1 food; Tier 2 unlocks Forager Escort; Tier 3 grants +1 protein from hunts; no tier or kill gives Knowledge or Genome. Lines: Soldier / Major / Super-Major; Red Ants Ember Swarm / Sting Brigade / Red Tide; Leafcutters Atta Major / Shield Major / Colossus Major; Sugar Ants Crumb Scout / Shadow Forager / Stink Cloud; Army Ants Fanged Soldier / Raid Column / Hook-Jaw Major; Bullet Ants Bullet Striker / Venom Striker / Agony Striker. Names and numbers are a first draft for balance sims. The Ember Swarm / raft faction is named **Red Ants** (`red_ants`).
 14. **Match pacing.** One match is one continuous age with **no era transitions**, modeled on a single Civ 6 era at standard speed. Length 50–80 turns: turn 50 is the earliest expected victories (tracks tuned to complete from here; Great Tree fruits at 50), turn 80 is the hard cap and a score win (`TURN_LIMIT` 80 in code). Rhythm table (1–15 / 15–35 / 35–50 / 50–80) is a target feel, not phases. Founding and Expansion are research groupings, not eras. Balance target: most matches end turns 50–80; current 5-colony sims median turn 57.
+15. **Visible larvae underground.** On the queen's turn she lays visible larvae in the Royal Chamber, or the Nursery once built (rate from the food-driven brood meter). The player taps a larva while underground, picks its unit, and pays the cost (Soldier = 1 larva + 2 protein + 1 honeydew). It grows in place with turns-left shown, then pops out instantly in that chamber. The player may keep it underground (surface enemies cannot see what is being built) or move it up via the route to the nest's center hex, the exit to the surface. The top-bar larvae counter and decorative brood pile are removed. Counter-scouting can reveal underground building; the center hex is a choke. Phalanx and the 2-attackers-per-tunnel-hex terrain rule are unchanged. A War Chamber rally point is an open question; new units appear in the brood chamber, not at a rally hex.
 
