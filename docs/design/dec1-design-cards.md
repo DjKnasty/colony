@@ -197,7 +197,7 @@ A pure military build — even one that reaches Super-Major or Red Tide — cann
 
 ### 3.1 Caste Evolution details
 
-The full **Military Tree** — unlocks, costs, upkeep, upgrades, side rewards, the per-species tier table, the counter cycle, and how this plays with units-only defense — is in the next section. The short version: without a War Chamber you only get Tier 1 from the Nursery; Tier 2 is a one-time 10 protein + 6 secretions per caste line; Tier 3 is 20 protein + 12 secretions plus Tier 2; new fighters hatch at the unlocked tier; existing fighters upgrade in the War Chamber for 2 protein + 1 secretion and 1 turn; upkeep is 0.25 / 0.5 / 1 food per fighter. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants."
+The full **Military Tree** and **Unit progression ladder** are in the next sections. The short version: the Nursery only trains a weak, defense-only generic Soldier (plus workers and utility castes). The species **Tier 1 warrior** becomes trainable the moment the **War Chamber** is built, with no research. That T1 warrior evolves up its species line to T2 and T3. Unlocking T2 (10 protein + 6 secretions) also unlocks that line's ranged variant; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and 1 turn. Upkeep is 0.25 / 0.5 (T2 and ranged) / 1 food. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants."
 
 ## Military Tree
 
@@ -207,29 +207,39 @@ This is military *progression* (Caste Evolution), not a victory condition. It mu
 
 | Rule | Detail |
 |---|---|
-| **Unlock** | The **War Chamber** costs 10 material + 4 secretions. Without it, you can only train **Tier 1** from the Nursery. |
-| **Tier 2 cost** | 10 protein + 6 secretions, **one-time per caste line**. |
-| **Tier 3 cost** | 20 protein + 12 secretions, and Tier 2 already done. |
-| **New fighters** | Hatch at the currently unlocked tier. |
-| **Upgrades** | Existing fighters upgrade in the War Chamber for **2 protein + 1 secretion** each, and take **1 turn**. The older veteran / elite upgrades fold into this tree. |
-| **Upkeep** | Per fighter: Tier 1 **0.25 food**, Tier 2 **0.5 food**, Tier 3 **1 food**. |
+| **War Chamber** | Costs **10 material + 4 secretions**. Building it immediately lets you train your species' **Tier 1 basic warrior**, with no research. |
+| **Train Tier 1** | **1 larva + 2 protein + 1 honeydew**. |
+| **Unlock Tier 2** | **10 protein + 6 secretions**, one-time per caste line. This also unlocks that line's **ranged variant**. |
+| **Unlock Tier 3** | **20 protein + 12 secretions**, and Tier 2 already done. |
+| **New fighters** | Hatch at the currently unlocked melee tier (or as the ranged variant, once T2 is unlocked). |
+| **Upgrades** | An existing fighter upgrades **one tier** in the War Chamber for **2 protein + 1 secretion**, and takes **1 turn**. The older veteran / elite upgrades fold into this tree. |
+| **Upkeep** | Per fighter: Tier 1 **0.25 food**, Tier 2 and ranged **0.5 food**, Tier 3 **1 food**. |
 | **Side rewards** (kept even if you never finish a domination win) | **Tier 2** unlocks **Forager Escort** (safer caravans). **Tier 3** grants **+1 protein from hunts**. These do not grant Knowledge or Genome points. |
 | **Separation** | No tier unlock, tier upgrade, or kill gives Knowledge or Genome points. Speciation techs never buff **combat** units. The two tracks share no currency, building, or tech. |
+| **Before the War Chamber** | The Nursery can train a weak, **defense-only generic Soldier** so you are not defenseless. That Soldier is not a rung on the species ladder and does not evolve into T2/T3. There is no separate "basic warrior" below Tier 1 — that idea was rejected because it would be a dead-end unit. |
 
 Evolved castes are stronger at **both attacking and defending**. Late-game defense is these units, not buildings.
 
-### Per-species tier table
+### Unit progression ladder (draft)
 
-The shared Soldier line is the baseline **Heavy** infantry. Each faction also has a signature line.
+**This whole ladder is a proposed draft** (names and numbers included) for balance sims.
 
-| Faction | Role | Tier 1 | Tier 2 | Tier 3 | Biology |
-|---|---|---|---|---|---|
-| **Shared Soldier line** | Heavy | Soldier | Major (more HP and armor) | Super-Major (heavy frontline, slow) | Worker size castes. |
-| **Red Ants** (`red_ants`) | Swarm | Ember Swarm (+attack per friendly group adjacent to the target) | Sting Brigade (swarm bonus also counts allies 2 hexes away) | Red Tide (stings stack a 2-turn poison, plus Acid Spray) | Stinging ants overwhelm prey. |
-| **Leafcutter Ants** | Heavy | Atta Major (absorbs hits, +2 armor defending) | Shield Major (acts as a Doorkeeper while still attacking) | Colossus Major (takes hits aimed at adjacent allies when defending) | Atta majors defend against large intruders. |
-| **Sugar Ants** | Stealth | Crumb Scout (steals sugar) | Shadow Forager (invisible to Tremor Sentries for 2 turns after moving) | Stink Cloud (odor makes enemies on a hex lose their turn) | Odorous house ants' defensive smell. |
-| **Army Ants** | Raiders | Fanged Soldier (+50% vs nests) | Raid Column (move and attack the same turn) | Hook-Jaw Major (ignores the 2-attacker tunnel limit) | *Eciton* hook-mandibled majors and raid columns. |
-| **Bullet Ants** | Strikers | Bullet Striker (huge sting, tires fast) | Venom Striker (tires half as fast) | Agony Striker (sting stuns 1 turn) | Among the most painful insect stings. |
+**Recommendation.** The basic combat unit **is** Tier 1, and it evolves up its **species line**: basic warrior T1 → T2 → T3. **Swarm, Heavy, and Striker** (plus the specialists **Raider** and **Stealth**) are each species' combat **role** in the counter cycle, not tiers.
+
+- Tier 1 is trainable the moment the War Chamber is built. No research is required.
+- There is **no combat unit below the tiers**. A pre-ladder warrior was rejected: it becomes a dead-end unit you outgrow and never want to train.
+- The **Nursery** still trains a weak, **defense-only generic Soldier** so a player is not defenseless before the War Chamber. That generic Soldier is not the start of a shared Heavy line (the old Soldier / Major / Super-Major climb is removed). It does not upgrade into the species T1 warrior.
+- **Crumb Scout** stays a Sugar Ant **Nursery scout** (Pantry Raid, infiltration). **Sugar Soldier** is their T1 warrior: a new, big-jawed major that hits first and stays hidden while still.
+
+**Ranged units are a variant within a tier, not a fourth role.** Each species line unlocks **one ranged variant** with its **Tier 2** research, at the **same cost as T2**. A ranged unit attacks from **2 hexes**, has about **−40% HP**, **cannot capture nests**, and **keeps its line's role** in the counter cycle (a Leaf Slinger is still Heavy, an Ember Spitter is still Swarm, and so on). Sugar Ants really do spray formic acid (*Camponotus*); the other species' ranged attacks are game liberties.
+
+| Species (role) | Tier 1 basic warrior | Tier 2 | Tier 3 | Ranged variant (unlocks with T2) |
+|---|---|---|---|---|
+| **Leafcutters** (Heavy) | **Atta Major:** big-headed tank that holds tunnels | Shield Major | Colossus Major | **Leaf Slinger** |
+| **Sugar Ants** (Stealth) | **Sugar Soldier** (new): big-jawed major; hits first, hidden while still | Shadow Forager | Stink Cloud | **Acid Sprayer** (formic acid) |
+| **Army Ants** (Raider) | **Fanged Soldier:** +50% vs nests, raids brood | Raid Column | Hook-Jaw Major | **Bivouac Biter** |
+| **Bullet Ants** (Striker) | **Bullet Striker:** one big sting, fragile | Venom Striker | Agony Striker | **Venom Spitter** |
+| **Red Ants** (Swarm) | **Ember Swarm** | Sting Brigade | Red Tide | **Ember Spitter** |
 
 ### Counter cycle
 
@@ -238,7 +248,7 @@ The main triangle is **Swarm > Heavy > Striker > Swarm**:
 | Matchup | Why |
 |---|---|
 | **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. Red Ant Ember Swarm / Sting Brigade / Red Tide are the model Swarm. |
-| **Heavy beats Striker** | Armor and hit points absorb the burst. Shared Super-Majors and Leafcutter Atta Majors are the model Heavy. |
+| **Heavy beats Striker** | Armor and hit points absorb the burst. Leafcutter Atta / Shield / Colossus Majors are the model Heavy. |
 | **Striker beats Swarm** | A glass-cannon sting deletes or punishes light stacks (Bullet Strikers already deal bonus damage to stacks with no soldiers). |
 
 Two specialists sit **off** that triangle:
@@ -283,15 +293,17 @@ The original December 1 base-building card listed **eight** core nest structures
 | Structure | Cost | Role |
 |---|---|---|
 | **Royal Chamber** | Starting (not built) | The queen's home. Losing it eliminates the colony (Sugar Ants remain the exception: many minor queens / no single knockout capital). |
-| **Nursery** | 8 material | Once built, this is where the queen lays visible larvae (until then they are laid in the Royal Chamber). You tap a larva underground to pick its caste — workers, scouts, repletes, Diggers, basic Soldiers, Doorkeepers, or Tremor Sentries. Finished units **pop out instantly in that chamber**. The Nursery also speeds brood development and can still raise the larvae cap (growth effects, not combat buffs). |
+| **Nursery** | 8 material | Once built, this is where the queen lays visible larvae (until then they are laid in the Royal Chamber). You tap a larva underground to pick a **utility or early-defense caste**: workers, scouts (Crumb Scout for Sugar Ants), repletes, Diggers, Doorkeepers, Tremor Sentries, or a weak **defense-only generic Soldier**. Species T1 warriors are trained only after the War Chamber is built. Finished units **pop out instantly in that chamber**. The Nursery also speeds brood development and can still raise the larvae cap (growth effects, not combat buffs). |
 | **Food Chamber** | 10 material, 3 turns | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
 | **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
-| **War Chamber** | 10 material + 4 secretions | Unlocks Caste Evolution tiers and is where existing fighters are upgraded (2 protein + 1 secretion, 1 turn). New units still appear in the brood chamber (Royal Chamber or Nursery), not at a rally hex. Whether the War Chamber also has a rally point is an open question. |
+| **War Chamber** | 10 material + 4 secretions | Unlocks the species combat ladder: T1 basic warriors are trainable immediately (no research); T2 (and the ranged variant) and T3 unlock with research. Existing fighters upgrade one tier here (2 protein + 1 secretion, 1 turn). New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
 | **Scent Gallery** | Secretions (exact cost open) | Culture / Supercolony building. |
 | **Living Lab** | Open | Speciation building; leads to the Breakthrough Chamber. |
 | *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
 
-**Where new ants appear:** On the turn a larva finishes, the unit **pops out instantly in the chamber where it grew** (the Royal Chamber, or the Nursery once built). The player may keep it underground (surface enemies cannot see what you are building) or move it up via the route to the nest's **center hex**, which is the nest's exit point to the surface. That center hex is a natural choke. A standing **rally point** on the War Chamber is an open question; new units do not auto-appear at a rally hex.
+**Where new ants appear, and the War Chamber rally point:** On the turn a larva finishes, the unit **pops out instantly in the chamber where it grew** (the Royal Chamber, or the Nursery once built). It never appears already standing on a rally hex.
+
+The War Chamber **does** have a rally point, as an **optional auto-move** (this closes the old open question). If a rally point is set, newly popped-out units **march there automatically**. If it is unset, they **stay hidden underground**. That preserves the stealth choice (surface enemies cannot see what you are building) without forcing micromanagement. From there, the route up to the nest's **center hex** is the exit to the surface, and a natural choke.
 
 Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Red Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
 
@@ -334,10 +346,10 @@ Real basis: new ant colonies are started by queens after a nuptial flight, or in
 Thomas's decision. Larvae are on-map things you can see and tap underground, not a silent number.
 
 1. **Laying.** On the queen's turn she lays **visible larvae underground** in a chamber: the **Royal Chamber**, or the **Nursery** once it is built. How many come from the food-driven brood meter (each fill = 1 larva). None if the queen is dead. The larvae cap still applies.
-2. **Choosing a caste.** Each larva is a clickable entity on the underground map. Tapping it (while you are underground) lets you pick the unit it becomes and pays the cost. Example: a Soldier costs **1 larva + 2 protein + 1 honeydew**.
+2. **Choosing a caste.** Each larva is a clickable entity on the underground map. Tapping it (while you are underground) lets you pick the unit it becomes and pays the cost. Example: a species Tier 1 warrior (or the Nursery's generic Soldier) costs **1 larva + 2 protein + 1 honeydew**.
 3. **Growing in place.** The larva stays in that chamber and develops for the required turns, with a turns-left countdown shown on it. A Nursery speeds development (it subtracts a turn, as today).
 4. **Pop-out.** On the turn it finishes, the unit **pops out instantly in that same chamber**.
-5. **Stay hidden or go up.** The player may **keep it underground** — surface enemies cannot see what you are building — or **move it up** via the route to the nest's **center hex**, which is the nest's exit point to the surface.
+5. **Stay hidden or go up.** The player may **keep it underground** — surface enemies cannot see what you are building — or **move it up** via the route to the nest's **center hex**, which is the nest's exit point to the surface. If a War Chamber **rally point** is set, the new unit marches there automatically after it pops out; if the rally is unset, it stays hidden in the chamber.
 
 There is **no top-bar larvae counter** and **no decorative brood-pile prop** (including no x4 badges). Those are removed from the design.
 
@@ -478,7 +490,7 @@ A long offensive tunnel still costs material and time and makes noise while it i
 11. **Pantry Satellite.** Rebuild the hidden launch-point design, or keep the current simple chamber until after this review?
 12. **Breakthrough raid:** confirm pause (not reset, not reduced) when the chamber is attacked, and what "held" means if units are fighting on its hex.
 13. **Fog of war priority.** Almost all of section 7 depends on it.
-14. **War Chamber rally point.** New units pop out in the brood chamber (Royal Chamber or Nursery), not at a rally hex. Does the War Chamber still have a rally point, for example for fighters that finish an upgrade?
+14. *(Settled — see decision log item 16.)* The War Chamber has an **optional rally point**: units still pop out in their chamber; if a rally is set they march there automatically; if it is unset they stay hidden underground.
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
 16. **Side-reward contents still TBD** for the Great Tree milestone *contents* at 10/25/40%, and for the four proposed Speciation worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
 17. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
@@ -503,5 +515,7 @@ Later rows win when they conflict with earlier ones.
 12. **"Specialization" is Speciation.** Thomas confirmed that "Specialization track" was a mispronunciation of **Speciation**, the same evolution victory track, not a fifth path. Former open question 16 is settled.
 13. **Military Tree first-draft numbers.** The posted card's exact caste names, costs, upkeep, and upgrade rules are in the Military Tree section: War Chamber 10 material + 4 secretions; without it only Tier 1 from the Nursery; Tier 2 = 10 protein + 6 secretions (one-time per caste line); Tier 3 = 20 protein + 12 secretions + Tier 2; new fighters hatch at the unlocked tier; existing fighters upgrade in the War Chamber for 2 protein + 1 secretion and 1 turn; upkeep per fighter is 0.25 / 0.5 / 1 food; Tier 2 unlocks Forager Escort; Tier 3 grants +1 protein from hunts; no tier or kill gives Knowledge or Genome. Lines: Soldier / Major / Super-Major; Red Ants Ember Swarm / Sting Brigade / Red Tide; Leafcutters Atta Major / Shield Major / Colossus Major; Sugar Ants Crumb Scout / Shadow Forager / Stink Cloud; Army Ants Fanged Soldier / Raid Column / Hook-Jaw Major; Bullet Ants Bullet Striker / Venom Striker / Agony Striker. Names and numbers are a first draft for balance sims. The Ember Swarm / raft faction is named **Red Ants** (`red_ants`).
 14. **Match pacing.** One match is one continuous age with **no era transitions**, modeled on a single Civ 6 era at standard speed. Length 50–80 turns: turn 50 is the earliest expected victories (tracks tuned to complete from here; Great Tree fruits at 50), turn 80 is the hard cap and a score win (`TURN_LIMIT` 80 in code). Rhythm table (1–15 / 15–35 / 35–50 / 50–80) is a target feel, not phases. Founding and Expansion are research groupings, not eras. Balance target: most matches end turns 50–80; current 5-colony sims median turn 57.
-15. **Visible larvae underground.** On the queen's turn she lays visible larvae in the Royal Chamber, or the Nursery once built (rate from the food-driven brood meter). The player taps a larva while underground, picks its unit, and pays the cost (Soldier = 1 larva + 2 protein + 1 honeydew). It grows in place with turns-left shown, then pops out instantly in that chamber. The player may keep it underground (surface enemies cannot see what is being built) or move it up via the route to the nest's center hex, the exit to the surface. The top-bar larvae counter and decorative brood pile are removed. Counter-scouting can reveal underground building; the center hex is a choke. Phalanx and the 2-attackers-per-tunnel-hex terrain rule are unchanged. A War Chamber rally point is an open question; new units appear in the brood chamber, not at a rally hex.
+15. **Visible larvae underground.** On the queen's turn she lays visible larvae in the Royal Chamber, or the Nursery once built (rate from the food-driven brood meter). The player taps a larva while underground, picks its unit, and pays the cost (a T1 warrior or generic Soldier = 1 larva + 2 protein + 1 honeydew). It grows in place with turns-left shown, then pops out instantly in that chamber. The player may keep it underground (surface enemies cannot see what is being built) or move it up via the route to the nest's center hex, the exit to the surface. The top-bar larvae counter and decorative brood pile are removed. Counter-scouting can reveal underground building; the center hex is a choke. Phalanx and the 2-attackers-per-tunnel-hex terrain rule are unchanged.
+16. **War Chamber rally point, settled.** Units still pop out in the chamber where they grew. The War Chamber has an **optional rally point** used as an auto-move: if it is set, new units march there automatically; if it is unset, they stay hidden underground. That keeps the stealth choice without micromanagement. Former open question 14 is closed.
+17. **Unit progression ladder (draft).** The basic warrior **is** Tier 1 and evolves up its species line (T1 → T2 → T3). Swarm / Heavy / Striker (plus Raider and Stealth) are combat **roles**, not tiers. T1 is trainable as soon as the War Chamber is built, with no research. A unit below the tiers was rejected as a dead-end. The Nursery keeps a weak, defense-only generic Soldier for the time before the War Chamber; that Soldier is not a shared Heavy line and does not climb to T2/T3. The old shared Soldier / Major / Super-Major climb is removed. Ranged units are a variant unlocked with T2 (same cost as T2, 2-hex attack, about −40% HP, cannot capture nests, keep their line's role). Sugar Ants get a new T1 **Sugar Soldier**; Crumb Scout stays their Nursery scout. Ranged names: Leaf Slinger, Acid Sprayer (formic acid; *Camponotus* is real, the other ranged attacks are game liberties), Bivouac Biter, Venom Spitter, Ember Spitter. Train T1 = 1 larva + 2 protein + 1 honeydew; T2/ranged unlock 10 protein + 6 secretions; T3 unlock 20 protein + 12 secretions; upgrade one tier 2 protein + 1 secretion and 1 turn; upkeep 0.25 / 0.5 (T2 and ranged) / 1. Proposed draft for balance sims.
 
