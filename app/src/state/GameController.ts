@@ -10,11 +10,11 @@
 import { Emitter } from '../sim/events';
 import {
   BattleResult, Hex, HexOnLayer, Layer, OrderResult, Simulation, TickMode, TickSystem, TurnReport, World,
-  DEFAULT_COLONIES, attackTargets, checkVictory, makeSeats, executeInstantOrder, groupAt, groupMP, moversAt, newMatch, reachable, resolveAttack,
+  AILevel, AI_LEVELS, DEFAULT_COLONIES, attackTargets, checkVictory, makeSeats, executeInstantOrder, groupAt, groupMP, moversAt, newMatch, reachable, resolveAttack,
 } from '../sim';
 import { deleteLocal, loadLocal, saveAll, saveLocal } from '../net/saveService';
 
-export interface NewGameOptions { faction?: string; colonies?: number }
+export interface NewGameOptions { faction?: string; colonies?: number; aiLevel?: AILevel }
 
 export type GameEvents = {
   changed: [version: number];
@@ -68,8 +68,17 @@ export class GameController {
   /** New single-player match: you + (colonies-1) AI rivals from the roster. */
   newGame(opts: NewGameOptions = {}, seed = (Date.now() % 100000) + 1): void {
     const seats = makeSeats(opts.faction ?? 'red_ants', opts.colonies ?? DEFAULT_COLONIES);
-    this.start(newMatch(seed, undefined, seats));
+    const w = newMatch(seed, undefined, seats);
+    w.flags.ai_level = Math.max(0, AI_LEVELS.indexOf(opts.aiLevel ?? 'normal'));
+    this.start(w);
     saveLocal(this.world).catch(() => {});
+  }
+
+  /** UI-only preference stored with the match (no sim effect), e.g. hints_off */
+  setUiFlag(key: string, value: number): void {
+    this.world.flags[key] = value;
+    saveLocal(this.world).catch(() => {});
+    this.bump();
   }
 
   get localColony() {

@@ -1,7 +1,7 @@
 /** Balance-critical rules (tuned with bench/balance.sh; see docs/PLAYTEST.md). */
 import {
   ColonyMember, Layer, PANTRY_FLOOR, PANTRY_RAID, SPOILS_SHARE, World, applyTraitsDawn, besiegedByOther, caste,
-  checkVictory, makeSeats, newMatch, pickTarget, strength,
+  Simulation, aiLevel, checkVictory, makeSeats, newMatch, pickTarget, strength,
 } from '../src/sim';
 
 function place(w: World, id: string, castes: string[], at: { q: number; r: number }): ColonyMember[] {
@@ -83,3 +83,30 @@ describe('unit costs (glass cannon stays affordable)', () => {
     expect(strength([sol])).toBeGreaterThan(strength([wk]));
   });
 });
+
+describe('AI aggression setting', () => {
+  function firstAttack(level: number, seed: number) {
+    const w = newMatch(seed, undefined, makeSeats('red_ants', 4).map((s, i) => ({ ...s, owner: `ai:${i}` })));
+    w.flags.ai_level = level;
+    const sim = new Simulation(w);
+    while (!w.winner && w.turn <= 60) {
+      sim.runTurn();
+      if (w.colonyList().some((c) => c.flags.attacking)) return w.turn - 1;
+    }
+    return 99;
+  }
+  test('easy AIs go to war later than hard ones', () => {
+    const seeds = [3, 4, 5, 6];
+    const avg = (l: number) => seeds.reduce((t, s) => t + firstAttack(l, s), 0) / seeds.length;
+    const [easy, normal, hard] = [avg(0), avg(1), avg(2)];
+    expect(easy).toBeGreaterThan(normal);
+    expect(normal).toBeGreaterThanOrEqual(hard);
+    expect(aiLevelName(0)).toBe('easy');
+  });
+});
+
+function aiLevelName(n: number) {
+  const w = newMatch(1);
+  w.flags.ai_level = n;
+  return aiLevel(w);
+}

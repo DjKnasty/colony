@@ -28,6 +28,18 @@ export const AI_LATE_GAME = 28;
 /** Endgame: with several colonies left, break stalemates by attacking at worse odds. */
 export const AI_ENDGAME = 45;
 
+/** AI aggression ("difficulty"): world.flags.ai_level 0 easy / 1 normal (default) / 2 hard. */
+export const AI_LEVELS = ['easy', 'normal', 'hard'] as const;
+export type AILevel = (typeof AI_LEVELS)[number];
+const AGGRESSION = {
+  easy: { earliest: 22, late: 36, endgame: 55, ratio: 1.25, rushFrom: 14 },
+  normal: { earliest: AI_EARLIEST_ATTACK, late: AI_LATE_GAME, endgame: AI_ENDGAME, ratio: 1, rushFrom: 0 },
+  hard: { earliest: 10, late: 22, endgame: 38, ratio: 0.85, rushFrom: 0 },
+};
+export function aiLevel(world: World): AILevel {
+  return AI_LEVELS[world.flags.ai_level ?? 1] ?? 'normal';
+}
+
 export function planAI(world: World): void {
   for (const c of world.colonyList()) {
     if (c.eliminated || world.winner) continue;
@@ -261,18 +273,20 @@ function army(world: World, c: Colony, foe: Colony) {
   // With several rivals alive, keep a small garrison home so nobody walks in behind us.
   const rivalsAlive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length;
   const all = c.living().filter(isSoldier).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const garrisonN = rivalsAlive > 1 && world.turn < AI_ENDGAME ? Math.min(2, Math.floor(all.length / 4)) : 0;
+  const garrisonN = rivalsAlive > 1 && world.turn < AGGRESSION[aiLevel(world)].endgame ? Math.min(2, Math.floor(all.length / 4)) : 0;
   for (const m of all) delete m.data.garrison;
   for (const m of all.slice(0, garrisonN)) m.data.garrison = 1;
   mine = all.slice(garrisonN);
   myStr = strength(mine);
   const foeSoldiers = foe.living().filter((m) => memberRole(m) === 'soldier').length;
+  const g = AGGRESSION[aiLevel(world)];
+  const vs = foeStr * g.ratio;
   const ready =
-    (foeSoldiers === 0 && mine.length >= 3 && myStr >= foeStr * 1.5) ||
-    (world.turn >= AI_EARLIEST_ATTACK && mine.length >= 6 && myStr >= foeStr * 1.5) ||
-    (world.turn >= AI_LATE_GAME && mine.length >= 5 && myStr >= foeStr * 0.95) ||
-    (world.turn >= AI_ENDGAME && mine.length >= 4 && myStr >= foeStr * 0.7) ||
-    (mine.length >= 4 && myStr >= foeStr * 3);
+    (foeSoldiers === 0 && mine.length >= 3 && myStr >= vs * 1.5 && world.turn >= g.rushFrom) ||
+    (world.turn >= g.earliest && mine.length >= 6 && myStr >= vs * 1.5) ||
+    (world.turn >= g.late && mine.length >= 5 && myStr >= vs * 0.95) ||
+    (world.turn >= g.endgame && mine.length >= 4 && myStr >= vs * 0.7) ||
+    (mine.length >= 4 && myStr >= vs * 3 && world.turn >= g.rushFrom);
   if (!attacking && ready) {
     attacking = true;
     c.flags.attack_str = Math.round(myStr);

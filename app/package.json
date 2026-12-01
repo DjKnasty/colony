@@ -40,7 +40,7 @@
     "tunnel": "expo start --tunnel",
     "bench:sim": "jest --testPathIgnorePatterns /node_modules/ --testMatch '**/bench/*.test.ts'",
     "bench:render": "node bench/render-bench.mjs",
-    "publish:playtest": "eas update --channel playtest --environment preview --platform all --message",
+    "publish:playtest": "EXPO_PUBLIC_BUILD=$(git rev-parse --short HEAD) eas update --channel playtest --environment preview --platform all --message",
     "bench:balance": "bash bench/balance.sh"
   },
   "private": true,

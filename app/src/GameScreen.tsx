@@ -5,13 +5,15 @@
  */
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { BUILD } from './build';
+import { Hints } from './ui/Hints';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapView } from './render/MapView';
 import { Highlight } from './render/overlay';
 import { useArt } from './render/useArt';
 import {
-  BattleResult, Hex, HexOnLayer, Layer, TurnReport, chamberSites, chambers, diggable, digsLeft, groupMP, hkey, techList,
+  BattleResult, Hex, HexOnLayer, Layer, TurnReport, aiLevel, chamberSites, chambers, diggable, digsLeft, groupMP, hkey, techList,
 } from './sim';
 import { GameController } from './state/GameController';
 import { useGameVersion } from './state/useGame';
@@ -164,6 +166,8 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   else if (mode.kind === 'build') info = `Tap a gold tunnel to build the ${chambers[mode.chamber].name}.`;
   else if (!selected) info = layer === Layer.SURFACE ? 'Tap your ants to command them. ⬇ Nest shows your tunnels.' : 'Your nest: Royal Chamber, tunnels and chambers.';
 
+  const bugInfo = `build ${BUILD} · seed ${world.seed} · turn ${world.turn} · ${world.colonyList().length} colonies · AI ${aiLevel(world)} · ${me.faction.name} · ${Platform.OS}${world.gameId ? ` · game ${world.gameId}` : ''}`;
+
   const toggleCaste = (id: string) => {
     const all = [...new Set(members.filter((m) => m.caste !== 'queen').map((m) => m.caste))];
     const cur = castes ?? all;
@@ -176,6 +180,9 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       <StatusBar style="light" />
       <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={() => setPanel({ kind: 'menu' })} onTech={() => setPanel({ kind: 'tech' })} />
+      {panel.kind === 'none' && !game.over && mode.kind === 'normal' && !group && (
+        <Hints turn={world.turn} off={!!world.flags.hints_off} onHide={() => game.setUiFlag('hints_off', 1)} />
+      )}
       <Toast text={toast.text} stamp={toast.stamp} bottom={insets.bottom + 200} />
       <View style={styles.bottomCol} pointerEvents="box-none">
         <View style={styles.fabs} pointerEvents="box-none">
@@ -270,6 +277,12 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
           <Pressable onPress={() => setPanel({ kind: 'none' })} style={({ pressed }) => [ui.btn, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Resume</Text></Pressable>
           <Pressable onPress={onExit} style={({ pressed }) => [ui.btn, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Save & main menu</Text></Pressable>
           <Pressable onPress={onNewGame} style={({ pressed }) => [ui.btn, ui.btnPrimary, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Abandon & new game</Text></Pressable>
+          {world.flags.hints_off ? (
+            <Pressable onPress={() => game.setUiFlag('hints_off', 0)} style={({ pressed }) => [ui.btn, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Show tips again</Text></Pressable>
+          ) : null}
+          <Text style={[ui.small, { marginTop: 10, fontWeight: '700' }]}>Report a bug: send this line + what you did</Text>
+          <Text selectable style={styles.bugInfo}>{bugInfo}</Text>
+          <Pressable onPress={() => Share.share({ message: `Colony bug report\n${bugInfo}\nWhat happened: ` }).catch(() => {})} style={({ pressed }) => [ui.btn, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Share bug info</Text></Pressable>
         </Sheet>
       )}
       {game.over && !endHidden && (
@@ -286,4 +299,5 @@ const styles = StyleSheet.create({
   bottomCol: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fabs: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12, marginBottom: 8 },
   menuBtn: { marginVertical: 5, minHeight: 50 },
+  bugInfo: { color: '#e6dccb', fontSize: 12, padding: 8, borderRadius: 8, backgroundColor: '#1a140d', marginTop: 4, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
 });

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UNIT_SOURCES, unitSpriteKey } from '../render/art';
-import { DEFAULT_COLONIES, MAX_COLONIES, MIN_COLONIES, ROSTER, factions, makeSeats } from '../sim';
+import { AILevel, AI_LEVELS, DEFAULT_COLONIES, MAX_COLONIES, MIN_COLONIES, ROSTER, factions, makeSeats } from '../sim';
 import type { NewGameOptions } from '../state/GameController';
 import { useArmed } from './Sheet';
 import { GOLD, INK, MUTED, PANEL, ui } from './theme';
@@ -13,6 +13,7 @@ export function NewGameSetup({ onStart, onClose }: { onStart: (o: NewGameOptions
   const armed = useArmed();
   const [faction, setFaction] = useState('red_ants');
   const [colonies, setColonies] = useState(DEFAULT_COLONIES);
+  const [aiLevel, setAiLevel] = useState<AILevel>('normal');
   const rivals = makeSeats(faction, colonies).slice(1).map((s) => factions[s.faction]);
   const counts: number[] = [];
   for (let n = MIN_COLONIES; n <= MAX_COLONIES; n++) counts.push(n);
@@ -33,6 +34,15 @@ export function NewGameSetup({ onStart, onClose }: { onStart: (o: NewGameOptions
             </Pressable>
           ))}
         </View>
+        <Text style={styles.label}>AI aggression</Text>
+        <View style={[ui.row, { gap: 8 }]}>
+          {AI_LEVELS.map((l) => (
+            <Pressable key={l} onPress={() => setAiLevel(l)} style={({ pressed }) => [ui.btn, styles.count, l === aiLevel && styles.on, pressed && ui.pressed]}>
+              <Text style={ui.btnTxt}>{l[0].toUpperCase() + l.slice(1)}</Text>
+              <Text style={styles.countSub}>{AI_BLURB[l]}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={styles.label}>Your colony</Text>
         <ScrollView style={{ flexShrink: 1 }}>
           {ROSTER.map((id) => {
@@ -50,13 +60,15 @@ export function NewGameSetup({ onStart, onClose }: { onStart: (o: NewGameOptions
           })}
         </ScrollView>
         <Text style={[ui.small, { marginTop: 8 }]}>Rivals (AI): {rivals.map((r) => r.name).join(', ')}</Text>
-        <Pressable onPress={() => onStart({ faction, colonies })} style={({ pressed }) => [ui.btn, ui.btnPrimary, styles.start, pressed && ui.pressed]}>
+        <Pressable onPress={() => onStart({ faction, colonies, aiLevel })} style={({ pressed }) => [ui.btn, ui.btnPrimary, styles.start, pressed && ui.pressed]}>
           <Text style={ui.btnTxt}>Start as {factions[faction].name}</Text>
         </Pressable>
       </View>
     </View>
   );
 }
+
+const AI_BLURB: Record<AILevel, string> = { easy: 'attacks late', normal: 'standard', hard: 'early raids' };
 
 const styles = StyleSheet.create({
   wrap: { backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: 10, justifyContent: 'center' },
