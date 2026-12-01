@@ -494,29 +494,33 @@ A War Chamber is a *trainer*, not a turret. If it is empty, it does nothing in a
 
 ### 4.1 One fixed, hand-crafted map
 
-Thomas's decision. There is **one fixed, hand-crafted map** for every match. The v1 asset is built and checked in (this closes the earlier "no map asset / size is OPEN" gap):
+Thomas's decision. There is **one fixed, hand-crafted map** for every match. **v2 is the documented map.** v1 is kept in the same folder for history.
 
-- `docs/design/map/colony_map_v1.json` — size, coordinate system, per-hex terrain, 12 start slots, starts per player count, Great Tree hex, resource-seeding zones, lane rules, and the measured fairness distances.
-- `docs/design/map/generate_colony_map_v1.py` — deterministic generator + validator. It asserts equal unweighted BFS from every start to the Tree, full passable connectivity, and even 3- and 4-colony nearest-rival distances, and it prints those distances (plus the 5-colony imbalance).
-- `docs/design/map/colony_map_v1.png` — preview (hexes colored by terrain; Tree; starts labeled 0–11 with a 3·4·5-use badge; rivers, fords, and leaf-bridges).
+- `docs/design/map/colony_map_v2.json` — size, coordinate system, per-hex terrain (including `wet`), 12 start slots, starts per player count, Great Tree hex, resource-seeding zones, lane rules, `water_features` (springs, ponds, fords, leaf-bridges), and the measured fairness distances.
+- `docs/design/map/generate_colony_map_v2.py` — deterministic generator + validator. It asserts equal unweighted BFS from every start to the Tree, full passable connectivity, and even 3- and 4-colony nearest-rival distances, and it prints those distances (plus the 5-colony imbalance).
+- `docs/design/map/colony_map_v2.png` — preview (terrain colors, wet-bank tint, Tree, starts labeled 0–11 with a 3·4·5-use badge, meandering rivers, springs, ponds, fords, and leaf-bridges).
 
-**Size and coordinates.** The playable board is a **41×37** rectangle of **pointy-top odd-q** hexes (around the requested ~40×32; the extra rows give the north/south starts the same pad room as east/west). Column 0, row 0 is the north-west corner. The **Great Tree** is the exact center hex `(col 20, row 18)`. Axial conversion: `q = col`; `r = row - (col - (col & 1)) // 2`. The live sim (`app/src/sim/hex.ts`) already uses axial; a loader MUST convert. Fairness BFS is **unweighted** on passable tiles (a leaf-litter or ford hex still counts as one step for start-distance checks); in play, movement cost is 1 on open/tree and 2 on leaf litter, roots, fords, and leaf-bridges.
+v1 (`colony_map_v1.json` / `.py` / `.png`) remains as the earlier straight-radial draft. Do not load v1 in a coding pass.
 
-**Identical every match:** landform, rivers, rock, movement-cost terrain, the 12 start slots, the Tree, and the seeding *zones*. Pre-placed starter chamber shells and exact material-node hexes are **not in v1** (OPEN; they stay "identical every match" once placed, on this same landform).
+**Size and coordinates.** The playable board is a **41×37** rectangle of **pointy-top odd-q** hexes (around the requested ~40×32; the extra rows give the north/south starts the same pad room as east/west). Column 0, row 0 is the north-west corner. The **Great Tree** is the exact center hex `(col 20, row 18)`. Axial conversion: `q = col`; `r = row - (col - (col & 1)) // 2`. The live sim (`app/src/sim/hex.ts`) already uses axial; a loader MUST convert. Fairness BFS is **unweighted** on passable tiles; in play, movement cost is 1 on open/tree and 2 on leaf litter, roots, fords, leaf-bridges, and springs.
 
-**Varies each match:** protein and honeydew nodes (prey, aphid herds, nectar flowers) and the Knowledge lab-input nodes that are not fixed sap are **randomly seeded** from the **match seed** into the zones below. Richness is randomized, but the totals are fair.
+**What v2 adds over v1.** Six 6-fold **meandering** river arms, mostly **1–2 hexes wide**, with **tributaries** joining larger channels; a few **springs** (passable sources) and **ponds** (impassable pools); more **rock** and **root** clusters; **narrow** ford and leaf-bridge chokepoints (1–2 hexes). Rivers stay on the landform every match. Water-control rules are in §5.9.
 
-**Starts (3 / 4 / 5 colonies).** Twelve slots sit on the cube ring of radius 14 around the Tree, every 30°, labeled S0–S11. Unused slots stay empty.
+**Identical every match:** landform, rivers, springs, ponds, rock, movement-cost terrain, the 12 start slots, the Tree, the seeding *zones*, and the listed water-control sites. Pre-placed starter chamber shells and exact material-node hexes are **not in v2** (OPEN; they stay "identical every match" once placed, on this same landform).
+
+**Varies each match:** protein and honeydew nodes (prey, aphid herds, nectar flowers) and the Knowledge lab-input nodes that are not fixed sap are **randomly seeded** from the **match seed** into the zones below. Richness is randomized, but the totals are fair. Wet hexes make a seeded node richer (§5.9).
+
+**Starts (3 / 4 / 5 colonies).** Twelve slots sit on the cube ring of radius 14 around the Tree, every 30°, labeled S0–S11. Unused slots stay empty. Validator-measured distances on v2 (unweighted BFS):
 
 | Colonies | Slots used | Tree BFS (all equal) | Nearest-rival BFS |
 |---|---|---|---|
-| 3 | S0, S4, S8 (every 120°) | 14 | 21 for every start |
+| 3 | S0, S4, S8 (every 120°) | 14 | 23 for every start (both rivals) |
 | 4 | S0, S3, S6, S9 (every 90°, the four cardinals) | 14 | 21 for every start (both adjacent rivals) |
 | 5 | S0, S2, S5, S7, S10 (slot steps 2,3,2,3,2) | 14 | 14 for every start |
 
-**5-colony imbalance (documented, accepted):** 72° spacing cannot land on this 12-slot / 6-fold ring. Tree BFS and *nearest*-rival BFS are equal, but **S0 sits between two 60° gaps** and therefore has **two** rivals at distance 14; the other four have one rival at 14 and a second at 21. Layout is 6-fold around the Tree, so every start has a comparable river (six arms at 15°+k·60°, with fords and leaf-bridges as chokes) and comparable rocks / litter.
+**5-colony imbalance (documented, accepted):** 72° spacing cannot land on this 12-slot / 6-fold ring. Tree BFS and *nearest*-rival BFS are equal, but **S0 sits between two 60° gaps** and therefore has **two** rivals at distance 14; the other four have one rival at 14 and a second at 21. Layout is 6-fold around the Tree, so every start has a comparable meandering river, comparable springs/ponds, and comparable rocks / roots / litter.
 
-**Terrain.** `open` (cost 1), `leaf_litter` (2), `roots` (2), `ford` (2), `leaf_bridge` (2), `tree` (1, walkable landmark), `rock` (impassable), `water` (impassable except at fords / leaf-bridges).
+**Terrain.** `open` (cost 1), `leaf_litter` (2), `roots` (2), `ford` (2), `leaf_bridge` (2), `spring` (2, passable source), `tree` (1, walkable landmark), `pond` (impassable pool), `rock` (impassable), `water` (impassable except at fords / leaf-bridges). A passable hex is **wet** if it is a spring or is adjacent to water, spring, pond, ford, or leaf-bridge (tagged on each hex in the JSON).
 
 #### Resource lanes (seeding rule)
 
@@ -525,12 +529,12 @@ Resources are **spread evenly but randomized in richness**. Seeding is fair: **e
 - Every start gets **at least one RICH** resource nearby, in its `rich_S*` zone, but **not all types**. Trade covers what you lack (§2.7, §5.9).
 - That richness **nudges a strategy lane**. Pairings are **PROPOSED:**
   - **Rich protein** leans **military** / Caste Evolution.
-  - **Rich honeydew** leans **economy, trade, and Pheromone**.
-  - **Rich fungus / sap / other lab inputs** lean **Knowledge / Evolution**.
-- Zones in the JSON: `rich_S*` (the RICH pocket), `near_S*` (lesser nearby mix; leave at least one type out), `mid_belt` (shared mid-map nodes, even spread, randomized richness), `tree_sap` (fixed Great Tree sap; shared, not a start-lane RICH pocket). Material stays on the fixed map once those hexes are placed.
-- **OPEN (lane numbers, not the rule):** exact unit values (how rich is RICH); the 3 / 4 / 5 lane-assignment table. Proposed default: 3 colonies get one of each lane; 4 and 5 repeat a lane but keep equal total value (the repeated RICH pocket is slightly smaller, or a second lane is split).
+  - **Rich honeydew** leans **economy, trade, and Pheromone** (helped by water control and wet aphids).
+  - **Rich fungus / sap / other lab inputs** lean **Knowledge / Evolution** (helped by wet fungus and irrigation).
+- Zones in the JSON: `rich_S*` (the RICH pocket), `near_S*` (lesser nearby mix; leave at least one type out), `mid_belt` (shared mid-map nodes, even spread, randomized richness), `tree_sap` (fixed Great Tree sap; shared, not a start-lane RICH pocket). Material stays on the fixed map once those hexes are placed. Prefer a wet cell in a pocket when one is available.
+- **OPEN (lane numbers, not the rule):** exact unit values (how rich is RICH, and the wet +50% bump); the 3 / 4 / 5 lane-assignment table. Proposed default: 3 colonies get one of each lane; 4 and 5 repeat a lane but keep equal total value (the repeated RICH pocket is slightly smaller, or a second lane is split).
 
-**Where today's code differs (`app/src/sim/map.ts`, `worldFactory.ts`) — docs only, no code change in this pass:** there is no hand-crafted map and no Great Tree. `HexMap.generate(radius, seed)` builds both layers from simplex noise. Radius is `radiusFor(n) = 5 + max(2, n)` (4 colonies → radius 9). Starts are computed on a ring each match; each nest is dug procedurally (`digNest`); nearby puddles become grass. Resource nodes are generated every match (`Rng(seed + 1)`): a **fair set of every type near each nest**, the rest scattered, amounts ~25–50, regenerating in place — this **conflicts** with essential trade and with the lane rule. **What would change (when a coding pass picks this up):** load `docs/design/map/colony_map_v1.json` (convert odd-q to axial), place the Tree at the converted center, use the listed starts for the match's player count, paint per-hex terrain (map today's biome set onto `open` / `leaf_litter` / `roots` / `rock` / `water` / `ford` / `leaf_bridge` / `tree`, or add those terrain ids). Stop calling `HexMap.generate` and stop using `radiusFor` to size a new landform. Keep `digNest` (or a later fixed shell) on the chosen start hexes. Seed protein / honeydew / lab-input nodes from the match seed **into the JSON zones**, under the lane rule (same total value, one RICH nearby, not all types). Do not plant every type next to every nest.
+**Where today's code differs (`app/src/sim/map.ts`, `worldFactory.ts`) — docs only, no code change in this pass:** there is no hand-crafted map and no Great Tree. `HexMap.generate(radius, seed)` builds both layers from simplex noise. Radius is `radiusFor(n) = 5 + max(2, n)` (4 colonies → radius 9). Starts are computed on a ring each match; each nest is dug procedurally (`digNest`); nearby puddles become grass. Resource nodes are generated every match (`Rng(seed + 1)`): a **fair set of every type near each nest**, the rest scattered, amounts ~25–50, regenerating in place — this **conflicts** with essential trade and with the lane rule. **What would change (when a coding pass picks this up):** load `docs/design/map/colony_map_v2.json` (convert odd-q to axial), place the Tree at the converted center, use the listed starts for the match's player count, paint per-hex terrain (map today's biome set onto `open` / `leaf_litter` / `roots` / `rock` / `water` / `ford` / `leaf_bridge` / `spring` / `pond` / `tree`, or add those terrain ids), and honor `wet` plus `water_features`. Stop calling `HexMap.generate` and stop using `radiusFor` to size a new landform. Keep `digNest` (or a later fixed shell) on the chosen start hexes. Seed protein / honeydew / lab-input nodes from the match seed **into the JSON zones**, under the lane rule (same total value, one RICH nearby, not all types; wet nodes take the moisture bonus). Do not plant every type next to every nest.
 
 ### 4.2 Fog of war
 
@@ -742,7 +746,7 @@ Honeydew is the same ledger resource as **sugar** in today's code unless a split
 
 #### Placement on the fixed map
 
-The landform is fixed (§4.1, `docs/design/map/colony_map_v1.json`). **Protein and honeydew nodes** (prey, aphid herds, nectar flowers) and non-fixed lab-input nodes are **seeded each match** from the match seed into the map's seeding zones. Material nodes and Great Tree sap stay on the hand-crafted map. Seeding **MUST** follow the **resource-lane** rule in §4.1: even spread, randomized richness, **the same total value at every used start** with a **different mix**, at least one **RICH** nearby, **not all types** (trade covers the rest). Lane pairings (protein → military, honeydew → economy/trade/Pheromone, fungus/sap → Knowledge) are **PROPOSED**. Exact unit values and the 3/4/5 lane-assignment table are **OPEN**.
+The landform is fixed (§4.1, `docs/design/map/colony_map_v2.json`; v1 is history only). **Protein and honeydew nodes** (prey, aphid herds, nectar flowers) and non-fixed lab-input nodes are **seeded each match** from the match seed into the map's seeding zones. Material nodes and Great Tree sap stay on the hand-crafted map. Seeding **MUST** follow the **resource-lane** rule in §4.1: even spread, randomized richness, **the same total value at every used start** with a **different mix**, at least one **RICH** nearby, **not all types** (trade covers the rest). Lane pairings (protein → military, honeydew → economy/trade/Pheromone, fungus/sap → Knowledge) are **PROPOSED**. Wet hexes make a node richer (below). Exact unit values and the 3/4/5 lane-assignment table are **OPEN**.
 
 #### Sources
 
@@ -793,7 +797,48 @@ The landform is fixed (§4.1, `docs/design/map/colony_map_v1.json`). **Protein a
 
 #### Trade routes (essential)
 
-See also §2.7. A route between two nests opens only on a **fully explored** connecting path (no fogged gap). Trail Runners and repletes carry the goods. Raiding or blocking the line interrupts or steals cargo and **cuts route income while blocked**. **+1 favor per open trade route** remains a side reward. Trade feeds Pheromone and Knowledge and hub bonuses; it is not a win path.
+See also §2.7. A route between two nests opens only on a **fully explored** connecting path (no fogged gap). Trail Runners and repletes carry the goods. Raiding or blocking the line interrupts or steals cargo and **cuts route income while blocked**. Whoever holds a ford or leaf-bridge on the path can **tax or block** the crossing (PROPOSED, Water control below). **+1 favor per open trade route** remains a side reward. Trade feeds Pheromone and Knowledge and hub bonuses; it is not a win path.
+
+#### Water control (PROPOSED; every number is a PLACEHOLDER)
+
+Water is a **control resource**, not something you stockpile and carry. Colonies fight over springs, ponds, and fords, and can **bring water toward the nest** with an irrigation channel. Keep the implementation simple for the coder: hex flags, a short list of control sites, one Labor project, and a hook on trade routes.
+
+**Moisture.** A passable hex is **wet** if it is a spring or it is adjacent to a river (`water`), spring, pond, ford, or leaf-bridge. The v2 JSON already tags `wet` on each hex. Nodes on wet hexes are richer: **PROPOSED PLACEHOLDER +50%** for **aphid herds** and **fungus**. Other node types MAY get a smaller bump later (OPEN).
+
+**Control sites.** Springs, ponds, fords, and leaf-bridges are listed under `water_features` in the JSON.
+
+- A **spring** is passable (cost 2). Control it by holding a unit on the hex, **or** by a Scent majority on that hex (PROPOSED; same style of tile control as §2.2).
+- A **pond** is impassable. Control it by holding adjacent passable hexes, or by a Scent majority on those hexes.
+- A **ford** or **leaf-bridge** is passable (cost 2). Control it like a spring (unit on the hex, or Scent majority).
+- The controller gets a per-turn bonus, **PROPOSED PLACEHOLDER: +1 honeydew**, or **+1 Labor** at a nest that is linked to that water (via an Irrigation Tunnel; OPEN: or any nest within N hexes). Losing the site ends the bonus at the end of the turn. Contested sites grant nothing.
+
+**Irrigation Tunnel (bringing water around).** A nest **Labor project** (Diggers do the work): dig a channel from a river or spring you control to your nest, **PLACEHOLDER Labor cost per hex** along the path. When the channel is complete, the nest is **watered** and gets a bonus — **PROPOSED PLACEHOLDER: +1 Labor per turn**, and/or a small **fungus / Knowledge lab input**, and/or a **brood-meter boost** (pick one default in the coding pass and keep the others flagged). Enemies can **cut** the channel (destroy or occupy a hex of it); the watered bonus stops until repaired. **OPEN:** surface ditch vs underground tunnel; default a surface ditch on open/litter hexes, cost 2 to cross.
+
+**Ford tolls.** Whoever holds a ford or leaf-bridge **MAY tax or block** a trade route that crosses it. **PROPOSED PLACEHOLDER:** the holder can set the crossing to *open*, *toll* (a small cut of the goods or a flat honeydew fee; OPEN which), or *closed* (the route is blocked at that hex, same as a blocked supply line). Own / allied routes SHOULD stay open.
+
+**Flooding (limited, OPEN).** Breaching an Irrigation Tunnel **MAY** flood an **adjacent enemy underground tunnel section** for a few turns (PLACEHOLDER: 2–3 turns, a short run only). Flooded hexes are unusable or costly for that time. This is a **big effect** and **MUST** stay limited: once per channel, not a map-wide flood, and not through the Great Tree or a capital Royal Chamber until decided. **OPEN:** whether flooding ships in the first water slice at all; default **SHOULD** be to ship moisture, control bonuses, irrigation, and ford tolls first, and leave flooding for a later pass.
+
+**Lanes and victories.** Water supports two lanes, not a fourth win path. Wet fungus and a watered-nest lab input feed **Knowledge / Evolution**. Wet aphids and the honeydew control bonus feed **economy, trade, and Pheromone**. Ford tolls are a trade-map lever (and a military choke). Water **MUST NOT** itself complete a victory.
+
+**Species tie-ins (PROPOSED, biology-grounded, flagged):**
+
+- **Fire Ants** (*Solenopsis invicta*): **raft across water**. This is real biology (flood rafting). **PROPOSED PLACEHOLDER:** a Fire Ant stack may enter a water hex and cross at movement cost 2 (one hex of open water, not a swim across the whole river). They still prefer fords for trade and long crossings.
+- **Leafcutters:** watered nests and wet fungus **SHOULD** grant a slightly larger Knowledge / fungus input (their gardens need moisture).
+- **Sugar Ants:** wet aphid herds **SHOULD** grant their extra honeydew more clearly (already aphid-tenders; helps the economy / Pheromone lane).
+- **Army Ants:** some army ants form living bridges. **PROPOSED / OPEN:** a temporary body-bridge across 1 water hex, only if it does not collide with their bivouac kit.
+- Other species use the shared rules until a kit says otherwise.
+
+**Coder build order (docs only; no game-code change in this pass):**
+
+1. Load `colony_map_v2.json` (M2): odd-q → axial, terrain including `spring` / `pond`, `wet` flags, `water_features` sites, 3/4/5 starts.
+2. Seed nodes into zones; apply the wet richness bonus when a node sits on a wet hex.
+3. Control check (unit on site, or adjacent for ponds; Scent majority can wait until Pheromone) and the per-turn honeydew or Labor bonus.
+4. Irrigation Tunnel as a Digger Labor project (with M3+): path, per-hex Labor, watered-nest flag, cut/repair.
+5. Ford tolls on trade routes (with the essential-trade slice).
+6. Fire Ant raft as a species special.
+7. Flooding last, only if the OPEN is approved, and keep it limited.
+
+Code today: no wet flags, no water control, no irrigation, no ford tolls, no rafting. `map.ts` / `worldFactory.ts` still generate a noise landform.
 
 ---
 
@@ -945,9 +990,10 @@ A long offensive tunnel still costs material and time and makes noise while it i
 30. **Ranged attack animation** (mandible launch vs spit vs a mix) is still OPEN for the standard line.
 31. **Army Ants — buildings and the proposed once-per-match queen move** under threat. How do Nursery / War Chamber / Living Lab map onto a bivouac, if at all?
 32. Bullet Ant kit numbers, the Crazy Ants hard-counter magnitude, the +25%/−25% soft-counter edge, signature +15%, and all other numeric proposals remain balance-sim placeholders.
-33. *(Settled in the main — see §4.1 and decision log item 41.)* The v1 map is **41×37** odd-q hexes with the Tree at `(20, 18)` and published 3/4/5 start seats. Remaining map follow-ups: pre-placed starter chamber shells and exact material-node hexes are not in the v1 asset yet.
-34. **Lane numbers and trade income.** The lane *rule* is decided (§4.1): same total value, one RICH nearby, not all types, trade covers the rest. Still OPEN: exact richness values; the 3/4/5 lane-assignment table (proposed: 3 players get one of each lane; 4 and 5 repeat a lane but keep equal totals). Also still OPEN: what "route income" is, and how "fully explored path" works once fog exists / in the current no-fog slice.
+33. *(Settled in the main — see §4.1 and decision log items 41–42.)* The documented map is **v2**: **41×37** odd-q hexes, Tree at `(20, 18)`, published 3/4/5 start seats, meandering rivers, springs, and ponds. v1 is kept for history. Remaining map follow-ups: pre-placed starter chamber shells and exact material-node hexes are not in the v2 asset yet.
+34. **Lane numbers and trade income.** The lane *rule* is decided (§4.1): same total value, one RICH nearby, not all types, trade covers the rest. Still OPEN: exact richness values (including the wet +50% bump); the 3/4/5 lane-assignment table (proposed: 3 players get one of each lane; 4 and 5 repeat a lane but keep equal totals). Also still OPEN: what "route income" is, and how "fully explored path" works once fog exists / in the current no-fog slice.
 35. Underground defender +10% already in `combat.ts` — keep as a position bonus under simultaneous resolution, or drop it with the 80% counter multiplier?
+36. **Water numbers and flooding.** The water-control *model* is in §5.9 (PROPOSED). Still OPEN: exact moisture bonus; control bonus (+1 honeydew vs Labor, and the link range); Irrigation Tunnel Labor per hex; watered-nest bonus (Labor vs lab input vs brood meter); toll (cut of goods vs flat fee); surface ditch vs underground tunnel; whether **flooding** ships in the first water slice, and its limits; Army Ant body-bridge vs their bivouac kit.
 
 ---
 
@@ -991,6 +1037,9 @@ Later rows win when they conflict with earlier ones.
 40. **Pheromone influence is Civ 6 religion.** A dedicated unit, **Scent Bearer** (PROPOSED name; absorbs the older Emissary), is trained in the Scent Gallery, travels the map, and lays pheromones on tiles and other colonies' nests, converting influence toward you. Influence share is weighted tile control, with extra weight on the Great Tree and on converted nests (conversion is identity, not ownership). Nests and the Tree emit passive pressure in a radius. Counterplay: rival Bearers, killing Bearers, Scent Masking (free and stronger as incoming-pressure reduction for Sugar Ants), and a **Scent Warden** (PROPOSED inquisitor-like purge on your own tiles). The 10-turn fuse pauses (does not reset) if share falls to 50% or below, or if a rival takes majority on the Tree hex. Quiet Takeover keeps a converted nest's original look until victory; double-weight is proposed but not the default. All numbers are placeholders. This closes the influence-is-undefined gap except for those numbers.
 
 41. **Resource lanes and the v1 map asset.** Resources are spread evenly but randomized in richness. Every start gets the **same total resource value** and a **different mix**: at least one **RICH** resource nearby, but not all types; trade covers the rest. Richness nudges a strategy lane (pairings **PROPOSED**: rich protein → military; rich honeydew → economy, trade, and Pheromone; rich fungus/sap/lab inputs → Knowledge). The fixed map is now actually built as `docs/design/map/colony_map_v1.json` (plus a deterministic generator/validator and a PNG preview): a **41×37** odd-q pointy-top rectangle, Great Tree at `(20, 18)`, 12 start slots on the cube ring of radius 14 at equal BFS 14 from the Tree, six symmetric river arms with fords and leaf-bridges. 3 colonies use S0/S4/S8 (nearest rival 21); 4 use S0/S3/S6/S9 (nearest rival 21); 5 use S0/S2/S5/S7/S10 (nearest rival 14, with S0 having two rivals at 14 — the documented 5-player imbalance, because 72° will not land on this 12-slot ring). This closes the "no map asset," map-size, and 3/4/5-start-seat questions. Still OPEN: exact richness values, the 3/4/5 lane-assignment table, starter chamber shells, and exact material-node hexes. Game code is unchanged in this pass; a later coding pass would load the JSON in `map.ts` / `worldFactory.ts` instead of generating a new landform.
+
+42. **Map v2 and water as a control resource.** The documented map is now `docs/design/map/colony_map_v2.json` (v1 kept for history): the same 41×37 odd-q board and 12-slot start ring, but with meandering 1–2-hex rivers, tributaries, a few springs and ponds, more rock and root clusters, and narrow ford / leaf-bridge chokepoints. Validator (unweighted BFS): every start is 14 from the Tree; 3 colonies nearest-rival 23; 4 colonies 21; 5 colonies 14, with S0 having two rivals at 14. Water is a **control** resource, not a carried stockpile (all of this PROPOSED; every number a PLACEHOLDER): wet hexes next to rivers, springs, and ponds make aphid and fungus nodes richer (+50%); holding a spring, pond, or ford (a unit, or a Scent majority) grants a per-turn bonus (+1 honeydew, or Labor at a nest linked to that water); Diggers can dig an **Irrigation Tunnel** (Labor per hex) from a river or spring to the nest so the nest is watered (+1 Labor / a fungus-Knowledge input / a brood-meter boost — pick a default later); enemies can cut the channel; whoever holds a ford can tax or block a trade route that crosses it; breaching a channel might flood an adjacent enemy tunnel for a few turns (OPEN, limited, not in the first slice by default). Fire Ants can raft across one water hex (real *Solenopsis invicta* biology); Leafcutters and Sugar Ants get mild wet-fungus / wet-aphid leans; an Army Ant body-bridge is flagged OPEN. Water feeds the Knowledge and Pheromone lanes and is not a fourth win path. Game code is unchanged in this pass.
+
 
 
 
