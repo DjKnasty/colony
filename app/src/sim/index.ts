@@ -24,3 +24,4 @@ export * from './rng';
 export { planAI, threats } from './systems/ai';
 export { checkVictory, score, TURN_LIMIT } from './systems/victory';
 export { rollWorldEvents, flood, flies, rain } from './systems/events';
+export { applyTraitsDawn, marchPhase, trait, PANTRY_RAID, MARCH_PHASE_TURNS } from './systems/traits';
