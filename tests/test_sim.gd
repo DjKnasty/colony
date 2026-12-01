@@ -107,7 +107,12 @@ func _test_serialization(world: World) -> void:
 	for i in 3:
 		s1.run_turn()
 		s2.run_turn()
-	check(WorldSerializer.to_json(world) == WorldSerializer.to_json(w2), "loaded save continues deterministically")
+	var ja := WorldSerializer.to_json(world)
+	var jb := WorldSerializer.to_json(w2)
+	if ja != jb and OS.has_environment("COLONY_DUMP"):
+		FileAccess.open("/tmp/ja.json", FileAccess.WRITE).store_string(ja)
+		FileAccess.open("/tmp/jb.json", FileAccess.WRITE).store_string(jb)
+	check(ja == jb, "loaded save continues deterministically")
 	var path := "user://test_saves/test.json"
 	check(WorldSerializer.write_file(world, path), "write user:// save")
 	check(WorldSerializer.read_file(path) != null, "read user:// save")

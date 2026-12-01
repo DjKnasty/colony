@@ -19,6 +19,8 @@ func on_phase(phase: int, ctx: Dictionary) -> void:
 		return
 	state = State.FORAGING
 	target_node_id = node.id
+	coord = node.coord          # visual stand-in for a forage trip (no pathing yet)
+	layer = node.layer
 	var rate := float(get_def().extra("gather_per_turn", 1))
 	var got := node.harvest(rate)
 	colony.ledger.add(node.type, got, "forage")

@@ -4,7 +4,9 @@
 ##   - two-finger pinch: zoom    - mouse wheel: zoom (desktop testing)
 ## Mouse clicks/drags arrive as touch events via
 ## input_devices/pointing/emulate_touch_from_mouse=true.
-## TODO(art): replace _draw with TileMapLayer / 3D diorama; fog of war; units.
+## Rendering lives in children: TerrainLayer (baked textured terrain, one per
+## layer) and MapOverlay (props, nests, unit formations, selection). Pan/zoom
+## only moves the Camera2D, so nothing is re-baked while dragging.
 extends Node2D
 
 const TAP_SLOP_PX := 14.0
@@ -26,59 +28,60 @@ var _pinch_start_dist := 0.0
 var _pinch_start_zoom := 1.0
 var _dragged := false
 
+var terrain_layers: Dictionary = {}   ## layer id -> TerrainLayer (baked once)
+var overlay: MapOverlay
+
 func _ready() -> void:
 	grid = HexGrid.new(hex_size)
+	for l in [HexGrid.Layer.SURFACE, HexGrid.Layer.UNDERGROUND]:
+		var tl := TerrainLayer.new()
+		tl.name = "Terrain%d" % l
+		add_child(tl)
+		terrain_layers[l] = tl
+	overlay = MapOverlay.new()
+	overlay.name = "Overlay"
+	add_child(overlay)
 	camera = Camera2D.new()
 	camera.name = "Camera"
 	add_child(camera)
 	camera.make_current()
 	EventBus.world_loaded.connect(_on_world_loaded)
 	EventBus.layer_toggle_requested.connect(toggle_layer)
-	EventBus.phase_changed.connect(func(_t: int, _p: int) -> void: queue_redraw())
+	EventBus.phase_changed.connect(func(_t: int, _p: int) -> void: overlay.queue_redraw())
 
 func _on_world_loaded(w: World) -> void:
 	world = w
-	queue_redraw()
+	for l in terrain_layers:
+		(terrain_layers[l] as TerrainLayer).build(world, grid, l)
+	overlay.setup(world, grid)
+	_apply_layer()
+	# Start framed on the local nest. TODO: read local colony id from GameManager.
+	var home: Colony = world.colonies.get("col1")
+	if home:
+		camera.position = grid.hex_to_pixel(home.entrance) + Vector2(0, -hex_size * 1.5)
 
 func toggle_layer() -> void:
 	layer = HexGrid.Layer.UNDERGROUND if layer == HexGrid.Layer.SURFACE else HexGrid.Layer.SURFACE
+	_apply_layer()
 	EventBus.layer_changed.emit(layer)
 	if has_selection:
 		EventBus.hex_selected.emit(selected, layer)
-	queue_redraw()
 
-# --- Drawing (placeholder shapes) ----------------------------------------------
-func _draw() -> void:
-	if world == null:
-		return
-	var dim := 1.0 if layer == HexGrid.Layer.SURFACE else 0.85
-	for t: HexTile in world.map.tiles(layer):
-		var pts := grid.corners(t.coord)
-		draw_colored_polygon(pts, DefRegistry.biome_color(t.biome) * Color(dim, dim, dim, 1.0))
-		var outline := pts.duplicate()
-		outline.append(pts[0])
-		draw_polyline(outline, Color(0, 0, 0, 0.35), 2.0)
-		if t.is_entrance:
-			var c: Colony = world.colonies.get(t.owner_colony_id)
-			var col := c.get_faction().color if c else Color.WHITE
-			draw_circle(grid.hex_to_pixel(t.coord), hex_size * 0.45, col)
-			draw_arc(grid.hex_to_pixel(t.coord), hex_size * 0.45, 0, TAU, 24, Color.BLACK, 3.0)
-	for n: ResourceNode in world.resource_nodes.values():
-		if n.layer != layer or n.amount <= 0.0:
-			continue
-		var p := grid.hex_to_pixel(n.coord)
-		var r := hex_size * (0.15 + 0.2 * n.amount / maxf(n.max_amount, 1.0))
-		draw_circle(p, r, _node_color(n.type))
-	if has_selection:
-		var sel := grid.corners(selected)
-		sel.append(sel[0])
-		draw_polyline(sel, Color(1, 0.9, 0.2), 5.0)
+func _apply_layer() -> void:
+	for l in terrain_layers:
+		terrain_layers[l].visible = (l == layer)
+	overlay.layer_id = layer
+	overlay.queue_redraw()
 
-func _node_color(t: String) -> Color:
-	match t:
-		ResourceLedger.SUGAR: return Color(1.0, 0.85, 0.3)
-		ResourceLedger.PROTEIN: return Color(0.85, 0.3, 0.3)
-		_: return Color(0.55, 0.45, 0.35)
+## Rebuild baked terrain (call after digging / terrain edits).
+func rebuild_terrain() -> void:
+	for l in terrain_layers:
+		(terrain_layers[l] as TerrainLayer).build(world, grid, l)
+
+func focus(coord: Vector2i, zoom: float = -1.0) -> void:
+	camera.position = grid.hex_to_pixel(coord)
+	if zoom > 0.0:
+		camera.zoom = Vector2(zoom, zoom)
 
 # --- Input -------------------------------------------------------------------
 func _unhandled_input(event: InputEvent) -> void:
@@ -156,5 +159,7 @@ func _select_at_screen(screen_pos: Vector2) -> void:
 		return
 	selected = h
 	has_selection = true
+	overlay.selected = h
+	overlay.has_selection = true
+	overlay.queue_redraw()
 	EventBus.hex_selected.emit(h, layer)
-	queue_redraw()

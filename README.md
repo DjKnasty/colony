@@ -61,6 +61,35 @@ Desktop testing: mouse click/drag act as touch (`emulate_touch_from_mouse`), whe
 - **Deterministic.** Seeded worldgen; tests check that a reloaded save continues identically.
 - **Everything serializes.** `to_dict()/from_dict()` on every entity; `World.SCHEMA_VERSION` for migrations.
 
+## Rendering & art (Civ-style pass)
+
+- **Map.** `MapView` = two `TerrainLayer`s (surface/underground) + `MapOverlay` + `Camera2D`.
+  - `TerrainLayer` bakes each layer once into a few `ArrayMesh`es (one per texture): textured
+    ground, noise-edged biome "blobs" that merge across same-biome neighbours, puddle shorelines,
+    tunnels as curved concave channels, chambers as lit bowls, faded map edge, faint grid.
+    Pan/zoom only moves the camera, nothing re-bakes. Call `MapView.rebuild_terrain()` after the map changes.
+  - `MapOverlay` redraws only on phase/selection/layer change: food nodes (props sized by amount),
+    nest mound/brood pile + Civ-style city banner (population badge), and **ant formations** —
+    one column per colony per hex (GDD §6.2), 1-5 caste sprites in a wedge with shadows, a
+    faction-colored unit flag (`Major 3`, `+` = mixed column) and a health pip bar.
+- **HUD** (`scenes/ui/hud.gd`): dark panels trimmed in the player's faction color, turn/phase,
+  4 resource chips with prop icons, layer toggle, End Turn in faction color.
+- **Art** (`art/`, loaded through `scenes/map/art_library.gd`, mipmaps generated at runtime):
+  - `art/terrain/*.jpg` — 11 seamless 512px painterly textures (grass, meadow, leaf litter, pebbles,
+    water, soil, clay, sand, bedrock, roots, tunnel). Biome → texture/tint/scale lives in `data/biomes.json`.
+  - `art/units/<faction>_<caste>.png` — 256px transparent 3/4 top-down sprites, worker/soldier/scout/queen
+    for `red_ants` and `leafcutters` (Leafcutter worker carries a leaf). Missing faction → falls back to red_ants;
+    caste→sprite+scale map in `ArtLibrary.CASTE_SPRITES`.
+  - `art/props/*.png` — food nodes (sugar/protein/material), nest mound, brood pile.
+  - `art/_source/` — raw generated images (`.gdignore`d, not imported). Re-process with
+    `/home/box/venvs/art/bin/python tools/process_art.py` (seamless cross-fade tiling for terrain;
+    rembg `isnet-general-use` + alpha matting cutouts for sprites). `tools/contact_sheet.py` builds the sprite sheet.
+- **Phone budget.** ~1.9 MB of runtime art, textures ≤512px, sprites 256px, ~15 terrain draw calls per layer.
+  TODO: pack units/props into one atlas, ETC2/ASTC VRAM compression per export preset, LOD flags at low zoom.
+- **Screenshots.** `xvfb-run -a -s "-screen 0 720x1280x24" godot --path . --rendering-driver opengl3 --resolution 720x1280 --script res://tests/render_shots.gd`
+  writes to `/workspace/colony-shots/`. They use the Compatibility/OpenGL driver because the box has no Vulkan;
+  the project still targets the Mobile renderer (only 2D canvas features are used, so output matches).
+
 ## Layout
 
 | Path | Purpose |

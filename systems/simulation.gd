@@ -55,6 +55,7 @@ func submit_order(order: Dictionary) -> void:
 func _begin_turn() -> void:
 	_report = {"turn": world.turn, "colonies": {}}
 	for c: Colony in world.colony_list():
+		c.ledger.quantize()
 		c.ledger.reset_turn_flow()
 		_report.colonies[c.id] = {"hatched": [], "died": [], "laid": 0}
 	turn_started.emit(world.turn)

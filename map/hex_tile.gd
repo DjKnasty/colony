@@ -6,6 +6,9 @@ var coord: Vector2i
 var layer: int = HexGrid.Layer.SURFACE
 var biome: String = "grass"          ## id into data/biomes.json
 var is_entrance: bool = false        ## tunnel entrance linking both layers (GDD §3.2)
+var height: float = 0.5              ## 0..1 terrain elevation from worldgen noise (drives shading)
+## Underground excavation: "" | "tunnel" | "chamber" (chambers hold Colony.chambers later).
+var feature: String = ""
 var owner_colony_id: String = ""     ## territory owner ("" = none)
 ## Scent strength per colony id. Spread/decay is TODO in systems/scent_system.gd.
 var scent: Dictionary = {}
@@ -20,6 +23,7 @@ func to_dict() -> Dictionary:
 	return {
 		"q": coord.x, "r": coord.y, "layer": layer, "biome": biome,
 		"entrance": is_entrance, "owner": owner_colony_id, "scent": scent.duplicate(),
+		"h": snappedf(height, 0.001), "f": feature,
 	}
 
 static func from_dict(d: Dictionary) -> HexTile:
@@ -27,4 +31,6 @@ static func from_dict(d: Dictionary) -> HexTile:
 	t.is_entrance = bool(d.get("entrance", false))
 	t.owner_colony_id = str(d.get("owner", ""))
 	t.scent = d.get("scent", {}).duplicate()
+	t.height = float(d.get("h", 0.5))
+	t.feature = str(d.get("f", ""))
 	return t

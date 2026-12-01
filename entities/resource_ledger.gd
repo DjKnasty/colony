@@ -84,6 +84,13 @@ func turns_of_food(upkeep_per_turn: float) -> float:
 func totals() -> Dictionary:
 	return amounts.duplicate()
 
+## Snap balances to a fixed grid so JSON round-trips (saves, MP replays) and
+## in-memory state stay bit-identical. Called once per turn by Simulation.
+const QUANTUM := 0.0001
+func quantize() -> void:
+	for r in amounts:
+		amounts[r] = snappedf(float(amounts[r]), QUANTUM)
+
 func reset_turn_flow() -> void:
 	turn_flow = {"income": {}, "expense": {}}
 
