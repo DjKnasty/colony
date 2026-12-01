@@ -2,24 +2,14 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { GameController } from './GameController';
 
-/** Boots (or continues) the match and re-renders on every world change. */
-export function useGame(): { game: GameController | null; version: number } {
-  const [game, setGame] = useState<GameController | null>(null);
-  const [version, setVersion] = useState(0);
+/** Subscribes to a running match: re-renders on every world change, saves on background. */
+export function useGameVersion(game: GameController | null): number {
+  const [version, setVersion] = useState(game?.version ?? 0);
   useEffect(() => {
-    let off: (() => void) | undefined;
-    let alive = true;
-    GameController.boot().then((g) => {
-      if (!alive) return;
-      setGame(g);
-      setVersion(g.version);
-      off = g.events.on('changed', setVersion);
-    });
-    return () => {
-      alive = false;
-      off?.();
-    };
-  }, []);
+    if (!game) return;
+    setVersion(game.version);
+    return game.events.on('changed', setVersion);
+  }, [game]);
   useEffect(() => {
     if (!game) return;
     const sub = AppState.addEventListener('change', (s) => {
@@ -27,5 +17,5 @@ export function useGame(): { game: GameController | null; version: number } {
     });
     return () => sub.remove();
   }, [game]);
-  return { game, version };
+  return version;
 }

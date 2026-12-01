@@ -3,7 +3,7 @@
  * Plain data + small helpers; role behavior lives in behaviors.ts and the
  * per-phase rules in systems/. Everything round-trips through toJSON/fromJSON.
  */
-import { CasteDef, FactionDef, caste, faction } from './defs';
+import { CasteDef, FactionDef, caste, castes, faction } from './defs';
 import { Hex, Layer } from './hex';
 import { Amounts, ResourceLedger } from './ledger';
 
@@ -77,6 +77,15 @@ export interface BroodItem {
   turns_left: number;
 }
 
+export interface ColonyStats {
+  kills: number;
+  losses: number;
+  battles: number;
+  food_gathered: number;
+  chambers_built: number;
+  techs: number;
+}
+
 /** One player's (or AI's) superorganism: ledger, members, brood queue, nest. */
 export class Colony {
   id = '';
@@ -86,16 +95,24 @@ export class Colony {
   ledger = new ResourceLedger();
   members: ColonyMember[] = [];
   brood: BroodItem[] = [];
-  larvaeCap = 12;
+  larvaeCap = 8;
   starvingTurns = 0;
   seq = 0;
+  /** surface mound / tunnel entrance (links both layers) */
   entrance: Hex = { q: 0, r: 0 };
-  /** Built chamber ids (GDD 3.4). Extension point: nest system. */
+  /** underground hex of the Royal Chamber (queen's home, hatchery) */
+  royal: Hex = { q: 0, r: 0 };
+  /** Built chamber ids (GDD 3.4), one entry per chamber; positions live on map tiles. */
   chambers: string[] = ['royal_chamber'];
   /** Extension points, persisted so saves stay forward-compatible. */
   government = '';
   research: { current: string; progress: number; known: string[] } = { current: '', progress: 0, known: [] };
   diplomacy: Record<string, unknown> = {};
+  /** set when the queen dies / the Royal Chamber falls */
+  eliminated = false;
+  stats: ColonyStats = { kills: 0, losses: 0, battles: 0, food_gathered: 0, chambers_built: 0, techs: 0 };
+  /** small persisted counters: blight turns, AI memory, event cooldowns */
+  flags: Record<string, number> = {};
 
   get faction(): FactionDef {
     return faction(this.factionId);
@@ -110,15 +127,21 @@ export class Colony {
     return `${this.id}-m${this.seq}`;
   }
 
+  /** New members hatch in the Royal Chamber. */
   addMember(casteId: string): ColonyMember {
     const m = makeMember(this.nextMemberId(), casteId);
-    placeMember(m, this.entrance, Layer.UNDERGROUND);
+    placeMember(m, this.royal, Layer.UNDERGROUND);
     this.members.push(m);
     return m;
   }
 
   living(): ColonyMember[] {
     return this.members.filter(isAlive);
+  }
+
+  /** Drop dead members (keeps saves small). */
+  prune(): void {
+    this.members = this.members.filter(isAlive);
   }
 
   countByCaste(): Record<string, number> {
@@ -131,6 +154,14 @@ export class Colony {
     return this.living().find((m) => memberRole(m) === 'royal');
   }
 
+  knows(tech: string): boolean {
+    return this.research.known.includes(tech);
+  }
+
+  chamberCount(id: string): number {
+    return this.chambers.filter((c) => c === id).length;
+  }
+
   upkeepPerTurn(): Amounts {
     const total: Amounts = {};
     for (const m of this.living()) {
@@ -140,18 +171,12 @@ export class Colony {
     return total;
   }
 
-  /** Raise one larva into `casteId`. Spends cost now, hatches later. */
-  queueBrood(casteId: string): boolean {
-    const def = (() => {
-      try {
-        return caste(casteId);
-      } catch {
-        return undefined;
-      }
-    })();
+  /** Raise one larva into `casteId` (cost paid now). Prefer nest.raiseBrood, which applies bonuses + checks. */
+  queueBrood(casteId: string, speedBonus = 0): boolean {
+    const def = castes[casteId];
     if (!def || !this.faction.castes.includes(casteId)) return false;
     if (!this.ledger.spend(def.cost as Amounts, `brood:${casteId}`)) return false;
-    this.brood.push({ caste: casteId, turns_left: Math.max(def.mature_turns, 1) });
+    this.brood.push({ caste: casteId, turns_left: Math.max(def.mature_turns - speedBonus, 1) });
     return true;
   }
 
@@ -177,9 +202,11 @@ export class Colony {
       members: this.members.filter(isAlive).map((m) => ({ ...m, data: structuredCloneJSON(m.data) })),
       brood_queue: this.brood.map((b) => ({ ...b })),
       larvae_cap: this.larvaeCap, starving_turns: this.starvingTurns, seq: this.seq,
-      entrance: { q: this.entrance.q, r: this.entrance.r }, chambers: [...this.chambers],
+      entrance: { q: this.entrance.q, r: this.entrance.r }, royal: { q: this.royal.q, r: this.royal.r },
+      chambers: [...this.chambers],
       government_id: this.government, research: structuredCloneJSON(this.research),
       diplomacy: structuredCloneJSON(this.diplomacy),
+      eliminated: this.eliminated, stats: { ...this.stats }, flags: { ...this.flags },
     };
   }
 
@@ -191,14 +218,18 @@ export class Colony {
     c.ledger = ResourceLedger.fromJSON(d.ledger);
     c.members = (d.members ?? []).map((m) => ({ ...m, data: structuredCloneJSON(m.data ?? {}) }));
     c.brood = (d.brood_queue ?? []).map((b) => ({ ...b }));
-    c.larvaeCap = d.larvae_cap ?? 12;
+    c.larvaeCap = d.larvae_cap ?? 8;
     c.starvingTurns = d.starving_turns ?? 0;
     c.seq = d.seq ?? 0;
     c.entrance = { q: d.entrance.q, r: d.entrance.r };
+    c.royal = d.royal ? { q: d.royal.q, r: d.royal.r } : { ...c.entrance };
     c.chambers = [...(d.chambers ?? ['royal_chamber'])];
     c.government = d.government_id ?? '';
     c.research = structuredCloneJSON(d.research ?? c.research);
     c.diplomacy = structuredCloneJSON(d.diplomacy ?? {});
+    c.eliminated = !!d.eliminated;
+    c.stats = { ...c.stats, ...(d.stats ?? {}) };
+    c.flags = { ...(d.flags ?? {}) };
     return c;
   }
 }

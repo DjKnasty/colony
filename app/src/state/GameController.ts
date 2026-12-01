@@ -1,19 +1,18 @@
 /**
  * GameController: owns the World, Simulation and TickSystem for the running
- * match (port of core/game_manager.gd). Drives the clock from
- * requestAnimationFrame while a turn resolves, autosaves every turn, and
- * exposes a version counter the UI subscribes to. UI never mutates the world:
- * it calls submitOrder() / endTurn().
+ * match. Drives the clock from requestAnimationFrame while a turn resolves,
+ * autosaves every turn, and exposes a version counter the UI subscribes to.
+ * UI never mutates the world: it runs orders (plain data) through order().
  *
- * EXTENSION POINT (multiplayer): instead of resolving locally in endTurn(),
- * submit 'end_turn' to Supabase turn_actions and resolve once every seat has ended.
+ * EXTENSION POINT (multiplayer): log each order to Supabase turn_actions and
+ * resolve once every seat has ended the turn.
  */
 import { Emitter } from '../sim/events';
 import {
-  Hex, HexOnLayer, Layer, MoveResult, Simulation, TickMode, TickSystem, TurnReport, World,
-  executeInstantOrder, groupAt, groupMP, moveOrder, newMatch, reachable,
+  BattleResult, Hex, HexOnLayer, Layer, OrderResult, Simulation, TickMode, TickSystem, TurnReport, World,
+  attackTargets, checkVictory, executeInstantOrder, groupAt, groupMP, moversAt, newMatch, reachable, resolveAttack,
 } from '../sim';
-import { loadLocal, saveAll, saveLocal } from '../net/saveService';
+import { deleteLocal, loadLocal, saveAll, saveLocal } from '../net/saveService';
 
 export type GameEvents = {
   changed: [version: number];
@@ -36,16 +35,20 @@ export class GameController {
   private raf: number | null = null;
   private lastT = 0;
 
-  static async boot(): Promise<GameController> {
+  static async loadSaved(): Promise<World | null> {
+    return loadLocal();
+  }
+
+  static fresh(): GameController {
     const g = new GameController();
-    const saved = await loadLocal();
-    g.start(saved ?? newMatch(1337, MAP_RADIUS));
+    g.start(newMatch(1337, MAP_RADIUS));
     return g;
   }
 
   start(world: World): void {
     this.stopLoop();
     this.world = world;
+    this.lastReport = null;
     this.sim = new Simulation(world);
     this.tick = new TickSystem();
     this.tick.configure(TickMode.TURN, TICK_RATE);
@@ -70,14 +73,32 @@ export class GameController {
     return this.world.colonies[this.localColonyId];
   }
 
+  get rivalColony() {
+    return this.world.colonyList().find((c) => c.id !== this.localColonyId)!;
+  }
+
   get resolving(): boolean {
     return this.tick.isResolving();
   }
 
-  /** Queue an order for the local colony; applied in the next COLONY phase. */
-  submitOrder(type: string, payload: Record<string, unknown> = {}): void {
-    this.sim.submitOrder({ colony: this.localColonyId, type, payload });
-    this.bump();
+  get over(): boolean {
+    return !!this.world.winner;
+  }
+
+  /** Run one order for the local colony right now (player's turn). */
+  order(type: string, payload: Record<string, unknown> = {}): OrderResult {
+    if (this.resolving) return { ok: false, error: 'turn resolving' };
+    const res = executeInstantOrder(this.world, { colony: this.localColonyId, type, payload });
+    // TODO(MP): also submitAction(gameId, turn, seq, order) to Supabase turn_actions.
+    if (res.ok) {
+      if (type === 'attack') {
+        const before = this.world.winner;
+        checkVictory(this.world);
+        if (this.world.winner && !before) this.events.emit('victory', this.world.winner);
+      }
+      this.bump();
+    }
+    return res;
   }
 
   /** Local colony's group on a hex (empty array if none). */
@@ -85,25 +106,28 @@ export class GameController {
     return groupAt(this.localColony, at);
   }
 
+  movers(at: HexOnLayer, castes?: string[]) {
+    return moversAt(this.localColony, at, castes);
+  }
+
   /** Hexes (any layer) the local group at `at` can still reach this turn. */
-  reachableFrom(at: HexOnLayer): HexOnLayer[] {
-    const g = this.localGroupAt(at);
-    const mp = groupMP(g);
+  reachableFrom(at: HexOnLayer, castes?: string[]): HexOnLayer[] {
+    const g = this.movers(at, castes);
+    const mp = groupMP(g, this.localColony);
     if (!g.length || mp <= 0) return [];
     return [...reachable(this.world, this.localColony, at, mp).values()].map((v) => v.at);
   }
 
-  /** Instant order: move the local group now (plain-data order, replayable via ORDER_HANDLERS). */
-  moveGroup(from: HexOnLayer, to: HexOnLayer): MoveResult {
-    if (this.resolving) return { ok: false, error: 'turn resolving' };
-    const res = executeInstantOrder(this.world, moveOrder(this.localColonyId, from, to));
-    // TODO(MP): also submitAction(gameId, turn, seq, order) to Supabase turn_actions.
-    if (res.ok) this.bump();
-    return res;
+  targetsFrom(at: HexOnLayer, castes?: string[]): HexOnLayer[] {
+    return attackTargets(this.world, this.localColony, at, castes);
+  }
+
+  preview(from: HexOnLayer, to: HexOnLayer, castes?: string[]): BattleResult {
+    return resolveAttack(this.world, this.localColonyId, from, to, castes, true);
   }
 
   endTurn(): void {
-    if (!this.tick.requestEndTurn()) return;
+    if (this.over || !this.tick.requestEndTurn()) return;
     this.bump();
     this.lastT = 0;
     const loop = (t: number) => {
@@ -124,6 +148,11 @@ export class GameController {
     return saveLocal(this.world);
   }
 
+  async abandon(): Promise<void> {
+    this.stopLoop();
+    await deleteLocal().catch(() => {});
+  }
+
   /** Units of every colony on one hex/layer (for the selection panel). */
   unitsAt(h: Hex, layer: Layer) {
     return this.world.colonyList().flatMap((c) =>
@@ -131,12 +160,16 @@ export class GameController {
     );
   }
 
+  stop() {
+    this.stopLoop();
+  }
+
   private stopLoop() {
     if (this.raf !== null) cancelAnimationFrame(this.raf);
     this.raf = null;
   }
 
-  private bump() {
+  bump() {
     this.version += 1;
     this.events.emit('changed', this.version);
   }

@@ -1,0 +1,223 @@
+/**
+ * Combat (GDD 6). A group attacks an adjacent hex (or, standing on an
+ * entrance, the hex straight below/above it). One exchange per attack:
+ * both sides strike at once from pre-battle strength.
+ *
+ *  strike pool  = sum of effective attack of the striking side
+ *  damage       = pool soaks through the target stack front to back; each unit
+ *                 absorbs hp x (1 + armor/8) of pool before it dies
+ *  frontline    = heavy walls (Atta majors) > soldiers > workers > scouts > queen
+ *  defender     counter-strikes at 80% (100% when guarding)
+ *  Ember Swarm  +1 attack per OTHER friendly group adjacent to the target (max 3)
+ *  Queen's Court +20% attack within 2 hexes of your living queen's nest
+ *  tunnels      underground only the 8 strongest on each side fight; defenders +10%
+ *  armor        guard +1 (+1 Nestmate Recognition), heavy wall +2 when
+ *               defending, Guard Post tile +3, inside own nest +Nestmate bonus
+ * Attacking uses all remaining MP. If the defenders are wiped out and the
+ * attackers survive, they advance into the hex. Killing the queen (she lives
+ * in the Royal Chamber) eliminates her colony: Domination victory.
+ *
+ * Deterministic: no dice, so the preview is exact.
+ */
+import { caste, chamber, hasTag } from './defs';
+import { bonus, hasEffect, techSum } from './effects';
+import { Colony, ColonyMember, MemberState, memberDef, memberRole } from './entities';
+import { Layer, distance, neighbors } from './hex';
+import { jobOf } from './jobs';
+import { HexOnLayer, edges, enemyAt, groupAt, hkey, maxMP, moversAt, mpLeft } from './movement';
+import { OrderResult, registerOrder } from './orders';
+import type { World } from './world';
+
+export const COUNTER_MULT = 0.8;
+export const TUNNEL_WIDTH = 8;
+/** armor points per +100% effective hp */
+export const ARMOR_SCALE = 8;
+export const QUEENS_COURT_BONUS = 0.2;
+
+export interface Casualty { caste: string; id: string }
+export interface BattleResult extends OrderResult {
+  attacker?: string;
+  defender?: string;
+  attackerLosses: Casualty[];
+  defenderLosses: Casualty[];
+  attackerDamage: number;
+  defenderDamage: number;
+  attackerHp: number;
+  defenderHp: number;
+  advanced: boolean;
+  queenKilled: boolean;
+  /** decisive | favorable | even | risky | bad */
+  odds: string;
+}
+
+const FRONT: Record<string, number> = { soldier: 1, specialist: 1, worker: 2, scout: 3, flyer: 3, royal: 9 };
+function frontRank(m: ColonyMember): number {
+  const d = memberDef(m);
+  if (hasTag(d, 'heavy_wall')) return 0;
+  return FRONT[d.role] ?? 5;
+}
+
+function nearHome(c: Colony, at: HexOnLayer, r = 2): boolean {
+  return distance(c.entrance, at) <= r || (at.layer === Layer.UNDERGROUND && distance(c.royal, at) <= r);
+}
+
+export function effAttack(world: World, c: Colony, m: ColonyMember, at: HexOnLayer, target: HexOnLayer): number {
+  const d = memberDef(m);
+  let a = d.attack;
+  if (d.role === 'worker') a += techSum(c, 'worker_attack');
+  if (hasTag(d, 'swarm_sting_bonus')) {
+    let allies = 0;
+    for (const n of neighbors(target)) {
+      const h = { ...n, layer: target.layer };
+      if (hkey(h) === hkey(at)) continue;
+      if (groupAt(c, h).length) allies += 1;
+    }
+    a += Math.min(3, allies);
+  }
+  let mult = 1;
+  if (c.queen() && nearHome(c, at)) mult += QUEENS_COURT_BONUS;
+  if (nearHome(c, at)) mult += bonus(c, 'home_attack');
+  return a * mult;
+}
+
+export function effArmor(world: World, c: Colony, m: ColonyMember, at: HexOnLayer, defending: boolean): number {
+  const d = memberDef(m);
+  let arm = d.defense;
+  if (!defending) return arm;
+  if (hasTag(d, 'heavy_wall')) arm += 2;
+  if (jobOf(m) === 'guard') arm += 1 + techSum(c, 'guard_defense');
+  const t = world.map.get(at, at.layer);
+  if (t && t.owner === c.id) {
+    if (t.chamber === 'guard_post') arm += Number(chamber('guard_post').effects.tile_defense);
+    if (at.layer === Layer.UNDERGROUND || t.entrance) arm += techSum(c, 'nest_defense');
+    if (t.entrance && c.chamberCount('guard_post') > 0) arm += Number(chamber('guard_post').effects.entrance_defense);
+  }
+  return arm;
+}
+
+interface Fighter { m: ColonyMember; hp: number; soak: number; atk: number }
+
+function soak(fighters: Fighter[], pool: number): number {
+  let dealt = 0;
+  for (const f of fighters) {
+    if (pool <= 1e-9) break;
+    const eff = f.hp * f.soak;
+    if (pool >= eff - 1e-9) {
+      pool -= eff;
+      dealt += f.hp;
+      f.hp = 0;
+    } else {
+      const dmg = pool / f.soak;
+      f.hp -= dmg;
+      dealt += dmg;
+      pool = 0;
+    }
+  }
+  return dealt;
+}
+
+/** Hexes a group at `from` can attack right now (adjacent enemy stacks). */
+export function attackTargets(world: World, c: Colony, from: HexOnLayer, castes?: string[]): HexOnLayer[] {
+  const g = moversAt(c, from, castes).filter((m) => memberDef(m).attack > 0 && mpLeft(m, c) > 0);
+  if (!g.length) return [];
+  return edges(world, from).map((e) => e.to).filter((h) => enemyAt(world, c, h));
+}
+
+function classify(attLost: number, defLost: number, kills: number, losses: number, wiped: boolean, attWiped: boolean): string {
+  if (attWiped && !wiped) return 'bad';
+  if (wiped && losses === 0) return 'decisive';
+  const r = (defLost + kills * 2) / Math.max(attLost + losses * 2, 0.5);
+  if (r >= 3) return 'decisive';
+  if (r >= 1.5) return 'favorable';
+  if (r >= 0.8) return 'even';
+  if (r >= 0.4) return 'risky';
+  return 'bad';
+}
+
+/** Resolve (or, with dryRun, just predict) one attack. */
+export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, to: HexOnLayer, castes?: string[], dryRun = false): BattleResult {
+  const fail = (error: string): BattleResult => ({
+    ok: false, error, attackerLosses: [], defenderLosses: [], attackerDamage: 0, defenderDamage: 0,
+    attackerHp: 0, defenderHp: 0, advanced: false, queenKilled: false, odds: 'bad',
+  });
+  const c = world.colonies[colonyId];
+  if (!c) return fail('unknown colony');
+  if (!attackTargets(world, c, from, castes).some((h) => hkey(h) === hkey(to))) return fail('no target in reach');
+  const foe = enemyAt(world, c, to)!;
+  const atkUnits = moversAt(c, from, castes).filter((m) => memberDef(m).attack > 0 && mpLeft(m, c) > 0);
+  const defUnits = foe.members;
+  const underground = to.layer === Layer.UNDERGROUND;
+
+  const A: Fighter[] = atkUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, c, m, from, false) / ARMOR_SCALE, atk: effAttack(world, c, m, from, to) }));
+  const D: Fighter[] = defUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, foe.colony, m, to, true) / ARMOR_SCALE, atk: effAttack(world, foe.colony, m, to, from) }));
+  A.sort((x, y) => frontRank(x.m) - frontRank(y.m) || y.hp - x.hp);
+  D.sort((x, y) => frontRank(x.m) - frontRank(y.m) || y.hp - x.hp);
+
+  const strikers = underground ? [...A].sort((x, y) => y.atk - x.atk).slice(0, TUNNEL_WIDTH) : A;
+  const atkPool = strikers.reduce((s, f) => s + f.atk, 0);
+  const guarding = defUnits.some((m) => jobOf(m) === 'guard');
+  const counter = underground ? [...D].sort((x, y) => y.atk - x.atk).slice(0, TUNNEL_WIDTH) : D;
+  let defPool = counter.reduce((s, f) => s + f.atk, 0) * (guarding ? 1 : COUNTER_MULT);
+  if (underground) defPool *= 1.1;
+
+  const attackerHp = A.reduce((s, f) => s + f.hp, 0);
+  const defenderHp = D.reduce((s, f) => s + f.hp, 0);
+  const defenderDamage = soak(D, atkPool);
+  const attackerDamage = soak(A, defPool);
+  const defenderLosses = D.filter((f) => f.hp <= 1e-6).map((f) => ({ caste: f.m.caste, id: f.m.id }));
+  const attackerLosses = A.filter((f) => f.hp <= 1e-6).map((f) => ({ caste: f.m.caste, id: f.m.id }));
+  const wiped = defenderLosses.length === D.length;
+  const attWiped = attackerLosses.length === A.length;
+  const queenKilled = defenderLosses.some((l) => caste(l.caste).role === 'royal');
+  const res: BattleResult = {
+    ok: true, attacker: c.id, defender: foe.colony.id,
+    attackerLosses, defenderLosses, attackerDamage, defenderDamage, attackerHp, defenderHp,
+    advanced: wiped && !attWiped, queenKilled,
+    odds: classify(attackerDamage, defenderDamage, defenderLosses.length, attackerLosses.length, wiped, attWiped),
+  };
+  if (dryRun) return res;
+
+  // apply
+  for (const f of [...A, ...D]) {
+    f.m.hp = Math.max(0, Math.round(f.hp * 100) / 100);
+    if (f.m.hp <= 0) f.m.state = MemberState.DEAD;
+  }
+  for (const m of atkUnits) {
+    m.data.mp_used = maxMP(m, c);
+    if (m.data.job === 'forage' || m.data.job === undefined) m.data.job = 'hold';
+  }
+  if (res.advanced) {
+    for (const m of atkUnits) {
+      if (m.hp <= 0) continue;
+      m.q = to.q;
+      m.r = to.r;
+      m.layer = to.layer;
+    }
+  }
+  c.stats.kills += defenderLosses.length;
+  c.stats.losses += attackerLosses.length;
+  c.stats.battles += 1;
+  foe.colony.stats.kills += attackerLosses.length;
+  foe.colony.stats.losses += defenderLosses.length;
+  foe.colony.stats.battles += 1;
+  world.logEvent({
+    kind: 'battle', colonies: [c.id, foe.colony.id],
+    text: `${c.faction.name} attacked ${foe.colony.faction.name}: lost ${attackerLosses.length}, killed ${defenderLosses.length}${res.advanced ? ' and took the hex' : ''}${queenKilled ? '. The queen is dead!' : ''}`,
+  });
+  return res;
+}
+
+/** Rough military strength of a set of members (AI + reports). */
+export function strength(members: ColonyMember[]): number {
+  return members.reduce((s, m) => {
+    const d = memberDef(m);
+    if (memberRole(m) === 'royal') return s;
+    return s + d.attack * (m.hp * (1 + d.defense / 5)) / 10;
+  }, 0);
+}
+
+export function hasCrossWater(c: Colony) {
+  return hasEffect(c, 'cross_water');
+}
+
+registerOrder('attack', (w, c, p) => resolveAttack(w, c.id, p.from as HexOnLayer, p.to as HexOnLayer, p.castes as string[] | undefined));

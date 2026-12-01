@@ -1,32 +1,191 @@
 {
-  "_comment": "Species-agnostic castes (GDD 6.1). 'role' picks the runtime behavior class (royal/worker/soldier/scout/specialist/flyer); everything else is data. 'faction' = null means any faction may hatch it. Numbers are placeholders for M1 balancing.",
-  "castes": [
-    {"id": "queen", "name": "Founding Queen", "role": "royal", "faction": null,
-     "hp": 40, "attack": 2, "defense": 6, "speed": 1, "damage_type": "bite",
-     "upkeep": {"sugar": 1, "protein": 1}, "cost": {}, "mature_turns": 0,
-     "eggs_per_turn": 2, "egg_cost": {"protein": 1}},
-    {"id": "worker", "name": "Forager", "role": "worker", "faction": null,
-     "hp": 6, "attack": 1, "defense": 1, "speed": 3, "damage_type": "bite",
-     "upkeep": {"sugar": 0.2, "protein": 0}, "cost": {"larvae": 1, "protein": 1}, "mature_turns": 2,
-     "gather_per_turn": 2, "carry": 2},
-    {"id": "minim", "name": "Minim", "role": "worker", "faction": null,
-     "hp": 3, "attack": 0, "defense": 1, "speed": 2, "damage_type": "bite",
-     "upkeep": {"sugar": 0.1, "protein": 0}, "cost": {"larvae": 1}, "mature_turns": 1,
-     "gather_per_turn": 1, "carry": 1, "tags": ["nurse"]},
-    {"id": "soldier", "name": "Major Soldier", "role": "soldier", "faction": null,
-     "hp": 14, "attack": 5, "defense": 3, "speed": 2, "damage_type": "bite",
-     "upkeep": {"sugar": 0.3, "protein": 0.3}, "cost": {"larvae": 1, "protein": 3}, "mature_turns": 3},
-    {"id": "scout", "name": "Pathfinder", "role": "scout", "faction": null,
-     "hp": 4, "attack": 1, "defense": 1, "speed": 5, "damage_type": "bite",
-     "upkeep": {"sugar": 0.2, "protein": 0}, "cost": {"larvae": 1, "sugar": 2}, "mature_turns": 1,
-     "vision": 3},
-    {"id": "ember_swarm", "name": "Ember Swarm", "role": "soldier", "faction": "red_ants",
-     "hp": 8, "attack": 3, "defense": 2, "speed": 3, "damage_type": "sting",
-     "upkeep": {"sugar": 0.2, "protein": 0.2}, "cost": {"larvae": 1, "protein": 2}, "mature_turns": 2,
-     "tags": ["swarm_sting_bonus"]},
-    {"id": "media_cutter", "name": "Media Cutter", "role": "worker", "faction": "leafcutters",
-     "hp": 7, "attack": 2, "defense": 2, "speed": 2, "damage_type": "bite",
-     "upkeep": {"sugar": 0.2, "protein": 0}, "cost": {"larvae": 1, "sugar": 1}, "mature_turns": 2,
-     "gather_per_turn": 3, "carry": 3, "harvest_range": 2, "tags": ["hitchhiker_minim"]}
-  ]
+ "_comment": "Species-agnostic castes (GDD 6.1). 'role' picks the runtime behavior (royal/worker/soldier/scout). 'speed' = movement points per turn. Combat: attack = damage dealt per strike, defense = armor added to hp when hit. Tuned for the M1 slice (Red Ants vs Leafcutters, ~30-45 turn matches).",
+ "castes": [
+  {
+   "id": "queen",
+   "name": "Founding Queen",
+   "role": "royal",
+   "faction": null,
+   "hp": 30,
+   "attack": 2,
+   "defense": 4,
+   "speed": 0,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.5,
+    "protein": 0.5
+   },
+   "cost": {},
+   "mature_turns": 0,
+   "eggs_per_turn": 1,
+   "egg_cost": {
+    "protein": 1
+   },
+   "blurb": "Lays the eggs. If she dies the colony falls (Queen's Court)."
+  },
+  {
+   "id": "worker",
+   "name": "Forager",
+   "role": "worker",
+   "faction": null,
+   "hp": 6,
+   "attack": 1,
+   "defense": 1,
+   "speed": 3,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.25
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 1
+   },
+   "mature_turns": 2,
+   "gather_per_turn": 2,
+   "blurb": "Gathers food, digs tunnels, builds chambers. Fights as militia."
+  },
+  {
+   "id": "minim",
+   "name": "Minim",
+   "role": "worker",
+   "faction": null,
+   "hp": 3,
+   "attack": 0.5,
+   "defense": 0,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.1
+   },
+   "cost": {
+    "larvae": 1
+   },
+   "mature_turns": 1,
+   "gather_per_turn": 1,
+   "tags": [
+    "nurse",
+    "escort"
+   ],
+   "blurb": "Tiny nurse. Speeds brood at home; escorts carriers against parasitic flies."
+  },
+  {
+   "id": "soldier",
+   "name": "Major Worker",
+   "role": "soldier",
+   "faction": null,
+   "hp": 12,
+   "attack": 4,
+   "defense": 2,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.3,
+    "protein": 0.3
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 2,
+    "sugar": 1
+   },
+   "mature_turns": 3,
+   "blurb": "Biggest of the workers: solid frontline."
+  },
+  {
+   "id": "scout",
+   "name": "Pathfinder",
+   "role": "scout",
+   "faction": null,
+   "hp": 4,
+   "attack": 1,
+   "defense": 0,
+   "speed": 5,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.2
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 2
+   },
+   "mature_turns": 1,
+   "knowledge_per_turn": 1,
+   "blurb": "Fast. Each scout adds +1 knowledge a turn."
+  },
+  {
+   "id": "ember_swarm",
+   "name": "Ember Swarm",
+   "role": "soldier",
+   "faction": "red_ants",
+   "hp": 7,
+   "attack": 3,
+   "defense": 1,
+   "speed": 3,
+   "damage_type": "sting",
+   "upkeep": {
+    "sugar": 0.25,
+    "protein": 0.2
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 1,
+    "sugar": 1
+   },
+   "mature_turns": 2,
+   "tags": [
+    "swarm_sting_bonus"
+   ],
+   "blurb": "Cheap stinging infantry: +1 attack per friendly group next to the target."
+  },
+  {
+   "id": "media_cutter",
+   "name": "Media Cutter",
+   "role": "worker",
+   "faction": "leafcutters",
+   "hp": 7,
+   "attack": 1,
+   "defense": 2,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.25
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 2
+   },
+   "mature_turns": 2,
+   "gather_per_turn": 2,
+   "harvest_range": 1,
+   "tags": [
+    "hitchhiker_minim"
+   ],
+   "blurb": "Cuts leaves from 1 hex away; its hitchhiker minim wards off parasitic flies."
+  },
+  {
+   "id": "atta_major",
+   "name": "Atta Major",
+   "role": "soldier",
+   "faction": "leafcutters",
+   "hp": 18,
+   "attack": 4,
+   "defense": 3,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.4,
+    "protein": 0.4
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 6,
+    "sugar": 2
+   },
+   "mature_turns": 3,
+   "min_population": 12,
+   "tags": [
+    "heavy_wall"
+   ],
+   "blurb": "Huge-headed defender: takes hits first and gets +2 armor when defending. Needs 12+ population."
+  }
+ ]
 }

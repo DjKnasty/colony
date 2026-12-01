@@ -1,0 +1,210 @@
+/**
+ * Nest rules (GDD 3.4): storage caps, eggs, brood, chambers, digging, fungus
+ * gardens, sieges. Chambers sit on the colony's own underground tiles;
+ * workers at home (any worker-caste member underground, e.g. nurse minims) do
+ * the building and digging, so it's driven from the nest panel, not unit micro.
+ */
+import { CasteDef, biomes, caste, casteExtra, chamber, chambers } from './defs';
+import { bonus, hasEffect, techSum } from './effects';
+import { Colony, memberDef, memberRole } from './entities';
+import { Hex, Layer, neighbors } from './hex';
+import { LARVAE, MATERIAL, PROTEIN, SUGAR } from './ledger';
+import { OrderResult, registerOrder } from './orders';
+import type { World } from './world';
+
+export const BASE_FOOD_CAP = 50;
+export const BASE_MATERIAL_CAP = 40;
+export const BASE_LARVAE_CAP = 6;
+export const HARD_SOIL = ['clay', 'root_tangle'];
+
+export function foodCap(c: Colony): number {
+  return BASE_FOOD_CAP + bonus(c, 'food_cap');
+}
+
+export function larvaeCap(c: Colony): number {
+  return BASE_LARVAE_CAP + bonus(c, 'larvae_cap');
+}
+
+/** Ledger caps follow chambers; call after building / loading. */
+export function applyCaps(c: Colony): void {
+  const f = foodCap(c);
+  c.ledger.caps = { [SUGAR]: f, [PROTEIN]: f, [MATERIAL]: BASE_MATERIAL_CAP + bonus(c, 'food_cap') / 2 };
+  c.larvaeCap = larvaeCap(c);
+  for (const r of [SUGAR, PROTEIN, MATERIAL]) {
+    if (c.ledger.get(r) > c.ledger.caps[r]) c.ledger.amounts[r] = c.ledger.caps[r];
+  }
+}
+
+export function eggsPerTurn(c: Colony): number {
+  const q = c.queen();
+  if (!q) return 0;
+  return casteExtra<number>(memberDef(q), 'eggs_per_turn', 1) + (c.faction.eggs_bonus ?? 0) + bonus(c, 'eggs');
+}
+
+/** Queen lays eggs each Dawn (egg_cost each) up to the larvae cap. */
+export function layEggs(c: Colony): number {
+  const q = c.queen();
+  if (!q) return 0;
+  const eggCost = casteExtra<Record<string, number>>(memberDef(q), 'egg_cost', {});
+  let laid = 0;
+  for (let i = 0; i < eggsPerTurn(c); i++) {
+    if (c.ledger.get(LARVAE) >= c.larvaeCap) break;
+    if (!c.ledger.spend(eggCost, 'eggs')) break;
+    c.ledger.add(LARVAE, 1, 'eggs');
+    laid += 1;
+  }
+  return laid;
+}
+
+export function broodSpeed(c: Colony): number {
+  return bonus(c, 'brood_speed');
+}
+
+export function broodTurns(c: Colony, casteId: string): number {
+  return Math.max(1, caste(casteId).mature_turns - broodSpeed(c));
+}
+
+/** Castes this colony can raise right now, with the reason if not. */
+export function broodOptions(c: Colony): { caste: CasteDef; ok: boolean; why: string; turns: number }[] {
+  return c.faction.castes
+    .filter((id) => caste(id).role !== 'royal')
+    .map((id) => {
+      const d = caste(id);
+      const minPop = casteExtra<number>(d, 'min_population', 0);
+      let why = '';
+      if (c.living().length < minPop) why = `needs ${minPop} pop`;
+      else if (!c.ledger.canAfford(d.cost as Record<string, number>)) why = c.ledger.get(LARVAE) < (d.cost.larvae ?? 0) ? 'no larvae' : 'too costly';
+      return { caste: d, ok: !why, why, turns: broodTurns(c, id) };
+    });
+}
+
+export function raiseBrood(c: Colony, casteId: string): OrderResult {
+  const opt = broodOptions(c).find((o) => o.caste.id === casteId);
+  if (!opt) return { ok: false, error: 'not your caste' };
+  if (!opt.ok) return { ok: false, error: opt.why };
+  if (!c.queueBrood(casteId, broodSpeed(c))) return { ok: false, error: 'cannot afford' };
+  return { ok: true };
+}
+
+/** Any worker-caste member at home (underground) can dig and build. */
+export function homeWorkers(c: Colony): number {
+  return c.living().filter((m) => m.layer === Layer.UNDERGROUND && memberRole(m) === 'worker').length;
+}
+
+export function digsPerTurn(c: Colony): number {
+  return 1 + (hasEffect(c, 'dig_hard') ? 1 : 0);
+}
+
+export function digsLeft(c: Colony): number {
+  return Math.max(0, digsPerTurn(c) - (c.flags.digs_used ?? 0));
+}
+
+/** Undug tiles next to the colony's own tunnels that it may dig now. */
+export function diggable(world: World, c: Colony): Hex[] {
+  if (!homeWorkers(c) || digsLeft(c) <= 0) return [];
+  const out = new Map<string, Hex>();
+  for (const t of world.map.tiles(Layer.UNDERGROUND)) {
+    if (t.f === '' || t.owner !== c.id) continue;
+    for (const n of neighbors(t)) {
+      const nt = world.map.get(n, Layer.UNDERGROUND);
+      if (!nt || nt.f !== '') continue;
+      if (nt.biome === 'bedrock' || nt.biome === 'groundwater') continue;
+      if (HARD_SOIL.includes(nt.biome) && !hasEffect(c, 'dig_hard')) continue;
+      out.set(`${n.q},${n.r}`, n);
+    }
+  }
+  return [...out.values()];
+}
+
+export function dig(world: World, c: Colony, at: Hex): OrderResult {
+  if (!diggable(world, c).some((h) => h.q === at.q && h.r === at.r)) {
+    if (!homeWorkers(c)) return { ok: false, error: 'no workers at home to dig' };
+    if (digsLeft(c) <= 0) return { ok: false, error: 'no digs left this turn' };
+    return { ok: false, error: 'cannot dig there' };
+  }
+  world.map.excavate(at, c.id, 'tunnel');
+  c.flags.digs_used = (c.flags.digs_used ?? 0) + 1;
+  c.ledger.add(MATERIAL, 1, 'dig');
+  return { ok: true };
+}
+
+export function chamberCost(c: Colony, id: string): Record<string, number> {
+  const cost: Record<string, number> = {};
+  const disc = techSum(c, 'chamber_discount');
+  for (const [k, v] of Object.entries(chamber(id).cost)) cost[k] = Math.max(1, Number(v) - (k === MATERIAL ? disc : 0));
+  return cost;
+}
+
+export function buildableChambers(c: Colony): { id: string; ok: boolean; why: string; cost: Record<string, number> }[] {
+  return Object.values(chambers)
+    .filter((d) => d.buildable !== false && (!d.faction || d.faction === c.factionId))
+    .map((d) => {
+      const cost = chamberCost(c, d.id);
+      let why = '';
+      if (c.chamberCount(d.id) >= d.max) why = 'built';
+      else if (!c.ledger.canAfford(cost)) why = 'needs material';
+      else if (!homeWorkers(c)) why = 'no workers at home';
+      return { id: d.id, ok: !why, why, cost };
+    });
+}
+
+/** Own tunnel tiles a chamber can go on (not the entrance shaft). */
+export function chamberSites(world: World, c: Colony): Hex[] {
+  return world.map.tiles(Layer.UNDERGROUND).filter((t) => t.owner === c.id && t.f === 'tunnel' && !t.entrance);
+}
+
+export function buildChamber(world: World, c: Colony, id: string, at: Hex): OrderResult {
+  const opt = buildableChambers(c).find((o) => o.id === id);
+  if (!opt) return { ok: false, error: 'unknown chamber' };
+  if (!opt.ok) return { ok: false, error: opt.why };
+  if (!chamberSites(world, c).some((h) => h.q === at.q && h.r === at.r)) return { ok: false, error: 'build on your own tunnel' };
+  c.ledger.spend(opt.cost, `chamber:${id}`);
+  world.map.excavate(at, c.id, 'chamber', id);
+  c.chambers.push(id);
+  c.stats.chambers_built += 1;
+  applyCaps(c);
+  return { ok: true };
+}
+
+/** Enemy units standing on this colony's entrance (either layer): foraged food can't get in. */
+export function isBesieged(world: World, c: Colony): boolean {
+  return world.colonyList().some((o) => o.id !== c.id && !o.eliminated && o.living().some((m) => m.q === c.entrance.q && m.r === c.entrance.r));
+}
+
+/** Fungus gardens eat leaves (material) and make food; blight pauses one for a few turns. */
+export function tendGardens(c: Colony): { protein: number; sugar: number } {
+  const out = { protein: 0, sugar: 0 };
+  const n = c.chamberCount('fungus_garden');
+  if (!n) return out;
+  if ((c.flags.blight ?? 0) > 0) {
+    c.flags.blight -= 1;
+    if (c.flags.blight <= 0) delete c.flags.blight;
+    return out;
+  }
+  const e = chamber('fungus_garden').effects;
+  for (let i = 0; i < n; i++) {
+    if (!c.ledger.spend({ [MATERIAL]: Number(e.leaves_per_turn) }, 'garden')) break;
+    out.protein += Number(e.protein) + techSum(c, 'garden_bonus');
+    out.sugar += Number(e.sugar);
+  }
+  c.ledger.add(PROTEIN, out.protein, 'garden');
+  c.ledger.add(SUGAR, out.sugar, 'garden');
+  return out;
+}
+
+/** Healing: +1/turn at home (own underground tiles / entrance), plus Trophallaxis everywhere. */
+export function healMembers(world: World, c: Colony): void {
+  const extra = techSum(c, 'heal');
+  for (const m of c.living()) {
+    const t = world.map.get(m, m.layer);
+    const home = t && t.owner === c.id && (m.layer === Layer.UNDERGROUND || t.entrance);
+    const h = (home ? 1 : 0) + extra;
+    if (h > 0) m.hp = Math.min(memberDef(m).hp, m.hp + h);
+  }
+}
+
+export const isPassableSurface = (biome: string) => (biomes[biome]?.move_cost ?? 1) < 99;
+
+registerOrder('queue_brood', (_w, c, p) => raiseBrood(c, String(p.caste ?? '')));
+registerOrder('dig', (w, c, p) => dig(w, c, p.at as Hex));
+registerOrder('build_chamber', (w, c, p) => buildChamber(w, c, String(p.chamber ?? ''), p.at as Hex));

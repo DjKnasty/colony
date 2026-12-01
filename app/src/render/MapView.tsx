@@ -13,7 +13,7 @@ import {
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
-import { buildOverlay } from './overlay';
+import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, bakeTerrain, mapBounds } from './terrain';
 import type { Art } from './useArt';
 
@@ -26,29 +26,35 @@ interface Props {
   layer: Layer;
   art: Art;
   selected: Hex | null;
-  /** hexes the selected group can move to (any layer; only the shown layer is drawn) */
-  reachable: HexOnLayer[];
+  /** lit hexes (move / attack / build / dig targets); only the shown layer is drawn */
+  highlights: Highlight[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
   onSelect: (h: Hex | null) => void;
 }
 
-export function MapView({ world, version, layer, art, selected, reachable, focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights, focus, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   // Terrain: baked once per (world, layer); cached so the layer toggle is instant.
-  const cache = useRef<{ world: World | null; layers: (BakedLayer | null)[] }>({ world: null, layers: [] });
+  // Re-baked when tiles are dug/built (map.rev) so new tunnels and chambers show up.
+  const cache = useRef<{ world: World | null; layers: (BakedLayer | null)[]; revs: number[] }>({ world: null, layers: [], revs: [] });
+  const rev = world.map.rev;
   const terrain = useMemo(() => {
-    if (cache.current.world !== world) cache.current = { world, layers: [] };
-    if (cache.current.layers[layer] === undefined) cache.current.layers[layer] = bakeTerrain(world, layer, art, layout);
+    if (cache.current.world !== world) cache.current = { world, layers: [], revs: [] };
+    const stale = layer === Layer.UNDERGROUND && cache.current.revs[layer] !== rev;
+    if (cache.current.layers[layer] === undefined || stale) {
+      cache.current.layers[layer] = bakeTerrain(world, layer, art, layout);
+      cache.current.revs[layer] = rev;
+    }
     return cache.current.layers[layer];
-  }, [world, layer, art, layout]);
+  }, [world, layer, art, layout, rev]);
 
   const overlay = useMemo(
-    () => buildOverlay(world, layer, art, layout, selected, reachable.filter((h) => h.layer === layer)),
+    () => buildOverlay(world, layer, art, layout, selected, highlights.filter((h) => h.at.layer === layer)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [world, version, layer, art, layout, selected?.q, selected?.r, reachable],
+    [world, version, layer, art, layout, selected?.q, selected?.r, highlights],
   );
 
   // Camera: screen = world * zoom + (tx, ty)
@@ -116,10 +122,18 @@ export function MapView({ world, version, layer, art, selected, reachable, focus
     },
   });
 
-  const selectAt = (wx: number, wy: number) => {
-    const h = layout.fromPixel(wx, wy);
-    onSelect(world.map.has(h, layer) ? h : null);
-  };
+  // Stable JS-side tap handler reading the latest props through a ref, so the
+  // UI-thread tap worklet never calls a stale closure on device.
+  const latest = useRef({ onSelect, world, layer });
+  latest.current = { onSelect, world, layer };
+  const selectAt = useMemo(
+    () => (wx: number, wy: number) => {
+      const { onSelect: cb, world: w, layer: l } = latest.current;
+      const h = layout.fromPixel(wx, wy);
+      cb(w.map.has(h, l) ? h : null);
+    },
+    [layout],
+  );
 
   const tap = useTapGesture({
     maxDistance: 10,

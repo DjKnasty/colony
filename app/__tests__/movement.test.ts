@@ -30,9 +30,9 @@ describe('[movement]', () => {
   test('moving spends MP, moves the whole group, and rejects out-of-range targets', () => {
     const { world, red, from } = setup();
     const n = groupAt(red, from).length;
-    const target = [...reachable(world, red, from, 3).values()].find((v) => v.cost === 1 && v.at.layer === Layer.SURFACE)!;
+    const target = [...reachable(world, red, from, 3).values()].find((v) => v.cost === 1 && v.at.layer === Layer.SURFACE && groupAt(red, v.at).length === 0)!;
     const res = moveGroup(world, 'col1', from, target.at);
-    expect(res).toEqual({ ok: true, cost: 1, moved: n });
+    expect(res).toMatchObject({ ok: true, cost: 1, moved: n });
     expect(groupAt(red, from).length).toBe(0);
     const moved = groupAt(red, target.at);
     expect(moved.length).toBe(n);

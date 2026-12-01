@@ -7,6 +7,7 @@ import castesJson from '../data/castes.json';
 import factionsJson from '../data/factions.json';
 import chambersJson from '../data/chambers.json';
 import biomesJson from '../data/biomes.json';
+import techsJson from '../data/techs.json';
 
 export type ResourceMap = Partial<Record<string, number>>;
 export type Role = 'royal' | 'worker' | 'soldier' | 'scout' | 'specialist' | 'flyer';
@@ -42,6 +43,9 @@ export interface FactionDef {
   default_government: string;
   start_resources: ResourceMap;
   start_members: Record<string, number>;
+  start_chambers?: string[];
+  /** extra eggs per turn (Red Ants: fast growth) */
+  eggs_bonus?: number;
   rule_bends: Record<string, boolean>;
 }
 
@@ -50,7 +54,22 @@ export interface ChamberDef {
   name: string;
   faction?: string;
   cost: ResourceMap;
-  effects: Record<string, unknown>;
+  /** how many one colony may build */
+  max: number;
+  buildable?: boolean;
+  effects: Record<string, number | boolean>;
+  blurb: string;
+}
+
+export interface TechDef {
+  id: string;
+  name: string;
+  era: number;
+  cost: number;
+  requires: string[];
+  faction?: string;
+  effects: Record<string, number | boolean>;
+  blurb: string;
 }
 
 export interface BiomeDef {
@@ -69,7 +88,14 @@ export const factions: Record<string, FactionDef> = {};
 for (const f of (factionsJson as unknown as { factions: FactionDef[] }).factions) factions[f.id] = f;
 
 export const chambers: Record<string, ChamberDef> = {};
-for (const c of (chambersJson as { chambers: ChamberDef[] }).chambers) chambers[c.id] = c;
+for (const c of (chambersJson as unknown as { chambers: ChamberDef[] }).chambers) chambers[c.id] = c;
+
+export const techs: Record<string, TechDef> = {};
+export const TECH_ORDER: string[] = [];
+for (const t of (techsJson as unknown as { techs: TechDef[] }).techs) {
+  techs[t.id] = t;
+  TECH_ORDER.push(t.id);
+}
 
 export const biomes: Record<string, BiomeDef> = (biomesJson as unknown as { biomes: Record<string, BiomeDef> }).biomes;
 
@@ -83,6 +109,12 @@ export function faction(id: string): FactionDef {
   const f = factions[id];
   if (!f) throw new Error(`Unknown faction ${id}`);
   return f;
+}
+
+export function chamber(id: string): ChamberDef {
+  const c = chambers[id];
+  if (!c) throw new Error(`Unknown chamber ${id}`);
+  return c;
 }
 
 export function casteExtra<T>(c: CasteDef, k: string, fallback: T): T {

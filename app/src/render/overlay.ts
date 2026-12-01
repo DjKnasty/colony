@@ -7,10 +7,11 @@
  *  - unit stacks as ant FORMATIONS (1-5 sprites in a wedge) with a faction
  *    pennant (caste + count) and a health bar
  *  - selection highlight
- * EXTENSION POINT: movement range highlights, paths, combat previews, fog of war.
+ *  - lit hexes (move / attack / build / dig), scent trails, chamber plates
+ * EXTENSION POINT: paths, fog of war.
  */
 import { PaintStyle, SkCanvas, SkFont, SkImage, SkPicture, Skia, createPicture } from '@shopify/react-native-skia';
-import { Colony, ColonyMember, Hex, HexLayout, Layer, ResourceNode, World, caste, hashString, key } from '../sim';
+import { Colony, ColonyMember, Hex, HexLayout, HexOnLayer, Layer, ResourceNode, World, caste, chambers, hashString, key } from '../sim';
 import { CASTE_LABEL, CASTE_PRIORITY, unitScale, unitSpriteKey } from './art';
 import { RGB, darken, hexToRgb, lighten, rgba } from './color';
 import { Rect, mapBounds } from './terrain';
@@ -31,6 +32,15 @@ const STACK_SLOTS: Record<number, V[]> = {
   1: [[0, 0.12]],
   2: [[-0.36, 0.3], [0.36, -0.12]],
   3: [[-0.4, 0.32], [0.4, 0.22], [0, -0.3]],
+};
+
+export type HighlightKind = 'move' | 'attack' | 'build' | 'dig';
+export interface Highlight { at: HexOnLayer; kind: HighlightKind }
+const HL_STYLE: Record<HighlightKind, [string, string]> = {
+  move: ['rgba(170,225,255,0.2)', 'rgba(200,240,255,0.75)'],
+  attack: ['rgba(255,70,50,0.28)', 'rgba(255,110,90,0.95)'],
+  build: ['rgba(255,210,90,0.25)', 'rgba(255,225,130,0.95)'],
+  dig: ['rgba(230,150,70,0.25)', 'rgba(245,175,95,0.95)'],
 };
 
 export interface Stack {
@@ -70,12 +80,12 @@ export function collectStacks(world: World, layer: Layer): Map<string, Stack[]> 
   return out;
 }
 
-export function buildOverlay(world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null, reachable: Hex[] = []): SkPicture {
+export function buildOverlay(world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null, highlights: Highlight[] = []): SkPicture {
   const b: Rect = mapBounds(world, layout, 2.5);
-  return createPicture((canvas) => drawOverlay(canvas, world, layer, art, layout, selected, reachable), Skia.XYWHRect(b.x, b.y, b.w, b.h));
+  return createPicture((canvas) => drawOverlay(canvas, world, layer, art, layout, selected, highlights), Skia.XYWHRect(b.x, b.y, b.w, b.h));
 }
 
-function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null, reachable: Hex[]) {
+function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null, highlights: Highlight[]) {
   const s = layout.size;
   const stacks = collectStacks(world, layer);
   const nodesHere = new Map<string, ResourceNode>();
@@ -83,8 +93,9 @@ function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
   const tiles = world.map.tiles(layer).slice().sort((a, b) => layout.toPixel(a).y - layout.toPixel(b).y);
   const d = new Draw(canvas, art);
 
-  // movement range + selection underlay (fills) so units stay readable on top
-  if (reachable.length) d.reachable(layout, reachable);
+  // scent trails, then lit hexes + selection underlay so units stay readable on top
+  if (layer === Layer.SURFACE) d.scent(world, layout);
+  for (const h of highlights) d.highlight(layout, h);
   if (selected) d.selectionFill(layout, selected);
 
   for (const t of tiles) {
@@ -102,6 +113,16 @@ function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
     for (let i = 0; i < n; i++) {
       const [ox, oy] = STACK_SLOTS[n][i];
       d.stack(list[i], c.x + ox * s, c.y + oy * s, s);
+    }
+  }
+  // chamber name plates underground
+  if (layer === Layer.UNDERGROUND) {
+    for (const t of tiles) {
+      if (!t.chamber || t.chamber === 'royal_chamber') continue;
+      const c = layout.toPixel(t);
+      const col = world.colonies[t.owner];
+      const blighted = t.chamber === 'fungus_garden' && !!col?.flags.blight;
+      d.plate(`${chambers[t.chamber]?.name ?? t.chamber}${blighted ? ' (blight)' : ''}`, c.x, c.y + s * 0.62, s, col, blighted);
     }
   }
   // City banners last so units never cover them (Civ convention).
@@ -252,20 +273,55 @@ class Draw {
     return p.build();
   }
 
-  /** Movement range: lit hexes with a soft rim (Civ-style blue-white). */
-  reachable(layout: HexLayout, hexes: Hex[]) {
-    const fillP = this.paint('rgba(170,225,255,0.2)');
-    const rim = this.paint('rgba(200,240,255,0.75)', 2);
-    for (const h of hexes) {
-      const inner = layout.corners(h, 0.9);
-      const pb = Skia.PathBuilder.Make();
-      pb.moveTo(inner[0].x, inner[0].y);
-      for (let i = 1; i < 6; i++) pb.lineTo(inner[i].x, inner[i].y);
-      pb.close();
-      const p = pb.build();
-      this.canvas.drawPath(p, fillP);
-      this.canvas.drawPath(p, rim);
+  /** Lit hex: move (blue-white), attack (red), build (gold), dig (amber). */
+  highlight(layout: HexLayout, h: Highlight) {
+    const [f, r] = HL_STYLE[h.kind];
+    const inner = layout.corners(h.at, 0.9);
+    const pb = Skia.PathBuilder.Make();
+    pb.moveTo(inner[0].x, inner[0].y);
+    for (let i = 1; i < 6; i++) pb.lineTo(inner[i].x, inner[i].y);
+    pb.close();
+    const p = pb.build();
+    this.canvas.drawPath(p, this.paint(f));
+    this.canvas.drawPath(p, this.paint(r, h.kind === 'move' ? 2 : 3));
+    if (h.kind === 'attack') {
+      const c = layout.toPixel(h.at);
+      const k = layout.size * 0.16;
+      const x = this.paint('rgba(255,120,100,0.95)', 4);
+      this.canvas.drawLine(c.x - k, c.y - k - layout.size * 0.62, c.x + k, c.y + k - layout.size * 0.62, x);
+      this.canvas.drawLine(c.x + k, c.y - k - layout.size * 0.62, c.x - k, c.y + k - layout.size * 0.62, x);
     }
+  }
+
+  /** Scent trails: faction-colored dots, brighter = fresher. */
+  scent(world: World, layout: HexLayout) {
+    for (const t of world.map.tiles(Layer.SURFACE)) {
+      for (const [cid, v] of Object.entries(t.scent)) {
+        const col = world.colonies[cid];
+        if (!col || v < 0.3) continue;
+        const rgb = hexToRgb(col.faction.color);
+        const c = layout.toPixel(t);
+        const a = Math.min(0.85, 0.2 + v / 7);
+        const p = this.paint(rgba(lighten(rgb, 0.3), a));
+        const r = layout.size * 0.07;
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2 + (hashString(`${t.q},${t.r}`) % 10) / 10;
+          this.canvas.drawCircle(c.x + Math.cos(ang) * layout.size * 0.42, c.y + Math.sin(ang) * layout.size * 0.42, r, p);
+        }
+      }
+    }
+  }
+
+  /** Small name plate (chambers). */
+  plate(label: string, x: number, y: number, s: number, col: Colony | undefined, warn = false) {
+    const font = this.art.fontSmall;
+    const tw = font.measureText(label).width;
+    const h = s * 0.28;
+    const r = Skia.XYWHRect(x - tw / 2 - h * 0.4, y - h / 2, tw + h * 0.8, h);
+    const fcol = col ? hexToRgb(col.faction.color) : ([90, 70, 50] as RGB);
+    this.canvas.drawRRect(Skia.RRectXY(r, h / 2, h / 2), this.paint(warn ? 'rgba(90,120,40,0.92)' : rgba(darken(fcol, 0.55), 0.9)));
+    this.canvas.drawRRect(Skia.RRectXY(r, h / 2, h / 2), this.paint('rgba(255,230,160,0.6)', 1.2));
+    this.text(label, x, y, font, 'rgb(255,240,210)');
   }
 
   selectionFill(layout: HexLayout, h: Hex) {

@@ -1,26 +1,42 @@
 /**
- * Simulation: pure game-rules driver (port of systems/simulation.gd).
- * One onTick() resolves ONE turn phase (GDD 3.1) and advances world.phase;
- * after DUSK the turn number bumps. No React / platform deps, so it runs in
- * jest and could run server-side (Supabase Edge Function) for authoritative MP.
+ * Simulation: pure game-rules driver. One onTick() resolves ONE turn phase
+ * (GDD 3.1) and advances world.phase; after DUSK the turn number bumps.
+ * No React / platform deps, so it runs in jest (incl. headless AI-vs-AI).
+ *
+ * Turn = the player's planning (instant orders, full MP) + End Turn, which runs:
+ *  DAWN     upkeep, brood hatch, eggs, healing, gardens, scent decay, events
+ *  COLONY   queued orders, AI planning (orders), research
+ *  FORAGE   job autopilot (forage/muster/explore) + harvest
+ *  CONFLICT siege status, victory check
+ *  DUSK     report, victory, MP reset
  */
+import { harvest, runAutopilot } from './autopilot';
 import { runMemberPhase } from './behaviors';
 import { Colony, regenNode } from './entities';
 import { Emitter } from './events';
+import { techSum } from './effects';
 import { Amounts, LARVAE, TurnFlow } from './ledger';
 import { resetMovement } from './movement';
+import { healMembers, isBesieged, layEggs, tendGardens } from './nest';
 import { applyPendingOrders } from './orders';
 import { Phase } from './phases';
+import { advanceResearch } from './research';
 import { planAI } from './systems/ai';
+import { rollWorldEvents } from './systems/events';
 import { spreadAndDecayScent } from './systems/scent';
-import { advanceResearch, checkVictory, resolveConflict, rollWorldEvents } from './systems/stubs';
 import { applyUpkeep } from './systems/upkeep';
-import type { World } from './world';
+import { checkVictory } from './systems/victory';
+import type { LogEntry, World } from './world';
+import { spawnNodes } from './worldFactory';
 
 export interface ColonyReport {
   hatched: string[];
   died: string[];
   laid: number;
+  research: string[];
+  gathered: number;
+  garden: number;
+  besieged: boolean;
   totals?: Amounts;
   flow?: TurnFlow;
   population?: number;
@@ -29,6 +45,8 @@ export interface ColonyReport {
 export interface TurnReport {
   turn: number;
   colonies: Record<string, ColonyReport>;
+  log: LogEntry[];
+  winner: string | null;
 }
 
 export type SimEvents = {
@@ -46,7 +64,7 @@ export class Simulation {
   readonly events = new Emitter<SimEvents>();
   /** EXTENSION POINT: extra systems per phase, run after the built-ins. */
   readonly hooks: Record<Phase, PhaseHook[]> = { 0: [], 1: [], 2: [], 3: [], 4: [] };
-  report: TurnReport = { turn: 0, colonies: {} };
+  report: TurnReport = { turn: 0, colonies: {}, log: [], winner: null };
 
   constructor(public world: World) {}
 
@@ -60,13 +78,16 @@ export class Simulation {
     w.tick = tickIndex;
     const phase = w.phase;
     if (phase === Phase.DAWN) this.beginTurn();
-    switch (phase) {
-      case Phase.DAWN: this.phaseDawn(); break;
-      case Phase.COLONY: this.phaseColony(); break;
-      case Phase.FORAGE: this.phaseForage(); break;
-      case Phase.CONFLICT: this.phaseConflict(); break;
-      case Phase.DUSK: this.phaseDusk(); break;
+    if (!w.winner) {
+      switch (phase) {
+        case Phase.DAWN: this.phaseDawn(); break;
+        case Phase.COLONY: this.phaseColony(); break;
+        case Phase.FORAGE: this.phaseForage(); break;
+        case Phase.CONFLICT: this.phaseConflict(); break;
+        case Phase.DUSK: break;
+      }
     }
+    if (phase === Phase.DUSK) this.phaseDusk();
     for (const h of this.hooks[phase]) h(this);
     this.events.emit('phaseResolved', w.turn, phase);
     if (phase === Phase.DUSK) {
@@ -93,12 +114,11 @@ export class Simulation {
 
   // ---------------------------------------------------------------------------
   private beginTurn(): void {
-    this.report = { turn: this.world.turn, colonies: {} };
-    resetMovement(this.world);
+    this.report = { turn: this.world.turn, colonies: {}, log: [], winner: null };
     for (const c of this.world.colonyList()) {
       c.ledger.quantize();
       c.ledger.resetTurnFlow();
-      this.report.colonies[c.id] = { hatched: [], died: [], laid: 0 };
+      this.report.colonies[c.id] = { hatched: [], died: [], laid: 0, research: [], gathered: 0, garden: 0, besieged: false };
     }
     this.events.emit('turnStarted', this.world.turn);
   }
@@ -111,59 +131,94 @@ export class Simulation {
   }
 
   private phaseDawn(): void {
-    for (const c of this.world.colonyList()) {
+    const w = this.world;
+    for (const c of w.colonyList()) {
+      if (c.eliminated) continue;
+      const r = this.report.colonies[c.id];
       // Upkeep first (stored food is siege endurance), then brood.
-      for (const dead of applyUpkeep(c)) {
+      for (const dead of applyUpkeep(c, isBesieged(w, c))) {
         this.events.emit('memberDied', c.id, dead, 'starvation');
-        this.report.colonies[c.id].died.push(dead);
+        r.died.push(dead);
       }
       for (const casteId of c.matureBrood()) {
         this.events.emit('memberHatched', c.id, casteId);
-        this.report.colonies[c.id].hatched.push(casteId);
+        r.hatched.push(casteId);
+      }
+      r.laid = layEggs(c);
+      healMembers(w, c);
+      const g = tendGardens(c);
+      r.garden = g.protein + g.sugar;
+    }
+    this.membersPhase(Phase.DAWN);
+    spreadAndDecayScent(w);
+    rollWorldEvents(w);
+    spawnNodes(w);
+    for (const n of Object.values(w.nodes)) {
+      regenNode(n);
+      // Aphid Herding: sugar sources regrow faster for whoever herds them
+      if (n.type === 'sugar') {
+        const bonusRegen = Math.max(0, ...w.colonyList().map((c) => techSum(c, 'node_regen')));
+        if (bonusRegen) n.amount = Math.min(n.max, n.amount + bonusRegen * 0.5);
       }
     }
-    this.membersPhase(Phase.DAWN); // queen lays eggs here
-    for (const c of this.world.colonyList()) {
-      this.report.colonies[c.id].laid = Math.trunc(c.ledger.turnFlow.income[LARVAE] ?? 0);
-    }
-    spreadAndDecayScent(this.world);
-    rollWorldEvents(this.world);
-    for (const n of Object.values(this.world.nodes)) regenNode(n);
+    this.checkWinner();
   }
 
   private phaseColony(): void {
     applyPendingOrders(this.world);
-    planAI(this.world); // AI + autopilot for empty brood queues
-    applyPendingOrders(this.world);
+    planAI(this.world);
     this.membersPhase(Phase.COLONY);
-    advanceResearch(this.world);
+    const done = advanceResearch(this.world);
+    for (const id in done) {
+      this.report.colonies[id].research.push(...done[id]);
+    }
+    this.checkWinner();
   }
 
   private phaseForage(): void {
+    runAutopilot(this.world);
+    const got = harvest(this.world);
+    for (const id in got) if (this.report.colonies[id]) this.report.colonies[id].gathered = got[id];
     this.membersPhase(Phase.FORAGE);
-    // TODO(movement): unit columns move on both layers; trails laid here.
   }
 
   private phaseConflict(): void {
+    for (const c of this.world.colonyList()) {
+      if (c.eliminated) continue;
+      const b = isBesieged(this.world, c);
+      this.report.colonies[c.id].besieged = b;
+      if (b) this.world.logEvent({ kind: 'event', colonies: [c.id], text: `${c.faction.name}' entrance is besieged: no food gets in.` });
+    }
     this.membersPhase(Phase.CONFLICT);
-    resolveConflict(this.world);
+    this.checkWinner();
   }
 
   private phaseDusk(): void {
+    const w = this.world;
     this.membersPhase(Phase.DUSK);
-    for (const c of this.world.colonyList()) this.fillReport(c);
-    const winner = checkVictory(this.world);
-    if (winner && !this.world.winner) {
-      this.world.winner = winner;
-      this.events.emit('victory', winner);
+    this.checkWinner();
+    for (const c of w.colonyList()) {
+      this.fillReport(c);
+      c.prune();
     }
+    this.report.log = w.log;
+    this.report.winner = w.winner;
+    w.log = [];
+    resetMovement(w);
+  }
+
+  private checkWinner(): void {
+    const before = this.world.winner;
+    const winner = checkVictory(this.world);
+    if (winner && !before) this.events.emit('victory', winner);
   }
 
   private fillReport(c: Colony): void {
-    const r = this.report.colonies[c.id];
+    const r = this.report.colonies[c.id] ?? (this.report.colonies[c.id] = { hatched: [], died: [], laid: 0, research: [], gathered: 0, garden: 0, besieged: false });
     r.totals = c.ledger.totals();
     r.flow = JSON.parse(JSON.stringify(c.ledger.turnFlow));
     r.population = c.living().length;
     r.castes = c.countByCaste();
+    void LARVAE;
   }
 }

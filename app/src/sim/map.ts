@@ -2,9 +2,8 @@
  * HexTile + HexMap: both map layers (surface + underground) keyed by "q,r".
  * Port of map/hex_tile.gd + map/hex_map.gd. Worldgen is deterministic per seed.
  */
-import { DIRECTIONS, Hex, HexLayout, Layer, add, dirIndex, key, spiral } from './hex';
+import { Hex, HexLayout, Layer, add, key, spiral } from './hex';
 import { Noise2D } from './noise';
-import { Rng } from './rng';
 
 export type TileFeature = '' | 'tunnel' | 'chamber';
 
@@ -52,6 +51,8 @@ export class HexMap {
   radius = 0;
   seed = 0;
   layers: [Record<string, HexTile>, Record<string, HexTile>] = [{}, {}];
+  /** bumps whenever tiles are dug/built (renderers re-bake terrain); not saved */
+  rev = 0;
 
   generate(radius: number, seed: number): void {
     this.radius = radius;
@@ -96,33 +97,37 @@ export class HexMap {
       t.biome = layer === Layer.SURFACE ? 'bare_soil' : 'soil';
     }
     const below = this.get(c, Layer.UNDERGROUND);
-    if (below) {
-      below.f = 'chamber';
-      below.chamber = 'royal_chamber';
-    }
+    if (below) below.f = 'tunnel';
+    this.rev += 1;
   }
 
-  /** Dig a starter tunnel network below `c`: two branches ending in chambers. */
-  digNest(c: Hex, colonyId: string, rng: Rng): void {
-    const dirs = DIRECTIONS.slice();
+  /**
+   * Starter nest under `entrance`: the Royal Chamber one step deeper (direction
+   * `deeper`) and a two-tile tunnel branch (direction `side`) with room to build.
+   * Returns the Royal Chamber hex.
+   */
+  digNest(entrance: Hex, deeper: Hex, side: Hex, colonyId: string): Hex {
+    const royal = add(entrance, deeper);
+    this.excavate(royal, colonyId, 'chamber', 'royal_chamber');
+    let cur = entrance;
     for (let i = 0; i < 2; i++) {
-      let d = dirs[rng.int(dirs.length)];
-      dirs.splice(dirs.indexOf(d), 1);
-      let cur = c;
-      const length = 2 + rng.int(2);
-      for (let step = 0; step < length; step++) {
-        if (step > 0 && rng.next() < 0.4) {
-          d = DIRECTIONS[(dirIndex(d) + (rng.next() < 0.5 ? 1 : 5)) % 6];
-        }
-        const nxt = add(cur, d);
-        const t = this.get(nxt, Layer.UNDERGROUND);
-        if (!t) break;
-        if (t.biome === 'bedrock') t.biome = 'soil';
-        t.f = step === length - 1 ? 'chamber' : 'tunnel';
-        t.owner = colonyId;
-        cur = nxt;
-      }
+      cur = add(cur, side);
+      this.excavate(cur, colonyId, 'tunnel');
     }
+    return royal;
+  }
+
+  /** Dig one underground tile (tunnel or chamber). */
+  excavate(c: Hex, colonyId: string, f: TileFeature, chamberId?: string): boolean {
+    const t = this.get(c, Layer.UNDERGROUND);
+    if (!t) return false;
+    if (t.biome === 'bedrock' || t.biome === 'groundwater') t.biome = 'soil';
+    t.f = f;
+    t.owner = colonyId;
+    if (chamberId) t.chamber = chamberId;
+    else delete t.chamber;
+    this.rev += 1;
+    return true;
   }
 
   toJSON() {

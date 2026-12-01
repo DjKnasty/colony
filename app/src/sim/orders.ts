@@ -1,11 +1,14 @@
 /**
  * Orders are plain JSON so they can be logged to / replayed from Supabase
- * turn_actions (lockstep multiplayer). They're queued on world.pendingOrders and
- * applied in the COLONY phase.
+ * turn_actions (lockstep multiplayer) and saved deterministically.
  *
- * EXTENSION POINT: add gameplay by registering a handler, e.g.
- *   registerOrder('move_column', (world, colony, p) => { ... });
- * Never mutate the world from UI code; submit an order instead.
+ * Two ways in:
+ *  - queued: world.pendingOrders, applied in the COLONY phase;
+ *  - instant: executeInstantOrder() for the player's own turn (move, attack,
+ *    dig, build, brood, research), so the UI gets immediate feedback.
+ * Both run the same handler. Never mutate the world from UI code.
+ *
+ * EXTENSION POINT: registerOrder('type', (world, colony, payload) => result).
  */
 import type { Colony } from './entities';
 import type { World } from './world';
@@ -16,37 +19,40 @@ export interface Order<P extends Record<string, unknown> = Record<string, unknow
   payload: P;
 }
 
-export type OrderHandler = (world: World, colony: Colony, payload: Record<string, unknown>) => void;
+export interface OrderResult {
+  ok: boolean;
+  error?: string;
+  [extra: string]: unknown;
+}
 
-export const ORDER_HANDLERS: Record<string, OrderHandler> = {
-  queue_brood: (_w, c, p) => {
-    c.queueBrood(String(p.caste ?? 'worker'));
-  },
-  set_research: (_w, c, p) => {
-    c.research.current = String(p.tech ?? '');
-  },
-  // TODO(gameplay): 'move_column', 'lay_trail', 'build_chamber', 'attack',
-  //                 'set_government', 'diplomacy_offer', 'spy_action' ...
-};
+export type OrderHandler = (world: World, colony: Colony, payload: Record<string, unknown>) => OrderResult | void;
+
+export const ORDER_HANDLERS: Record<string, OrderHandler> = {};
 
 export function registerOrder(type: string, handler: OrderHandler): void {
   ORDER_HANDLERS[type] = handler;
+}
+
+export function runOrder(world: World, o: Order): OrderResult {
+  const c = world.colonies[o.colony];
+  if (!c) return { ok: false, error: `unknown colony ${o.colony}` };
+  if (c.eliminated) return { ok: false, error: 'colony eliminated' };
+  if (world.winner) return { ok: false, error: 'match over' };
+  const h = ORDER_HANDLERS[o.type];
+  if (!h) return { ok: false, error: `unknown order ${o.type}` };
+  return h(world, c, o.payload ?? {}) ?? { ok: true };
 }
 
 export function applyPendingOrders(world: World, warn: (msg: string) => void = () => {}): void {
   const orders = world.pendingOrders;
   world.pendingOrders = [];
   for (const o of orders) {
-    const c = world.colonies[o.colony];
-    if (!c) {
-      warn(`Order for unknown colony: ${JSON.stringify(o)}`);
-      continue;
-    }
-    const h = ORDER_HANDLERS[o.type];
-    if (!h) {
-      warn(`Unknown order type: ${o.type}`);
-      continue;
-    }
-    h(world, c, o.payload ?? {});
+    const r = runOrder(world, o);
+    if (!r.ok) warn(`${o.type}: ${r.error}`);
   }
+}
+
+/** Run an order right now (player's turn / AI planning). */
+export function executeInstantOrder(world: World, order: Order): OrderResult {
+  return runOrder(world, order);
 }

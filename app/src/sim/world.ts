@@ -3,13 +3,21 @@
  * Save/load and multiplayer sync are just world.toJSON() / World.fromJSON().
  */
 import { Colony, ResourceNode } from './entities';
-import { Hex, Layer, distance, eq } from './hex';
-import { PROTEIN, SUGAR } from './ledger';
+import { Hex, Layer, eq } from './hex';
 import { HexMap } from './map';
 import { Order } from './orders';
 import { Phase } from './phases';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+export interface LogEntry {
+  turn: number;
+  /** battle | event | victory | info */
+  kind: string;
+  /** colony ids involved (empty = everyone) */
+  colonies: string[];
+  text: string;
+}
 
 export class World {
   /** Supabase games.id once synced ("" = local only) */
@@ -27,6 +35,16 @@ export class World {
   pendingOrders: Order[] = [];
   /** Set by the victory check (extension point); null while the match is running. */
   winner: string | null = null;
+  /** 'domination' | 'score' | 'draw' */
+  winReason = '';
+  /** world-level counters (event cooldowns) */
+  flags: Record<string, number> = {};
+  /** what happened since the last turn report (battles, events); moved into the report at DUSK */
+  log: LogEntry[] = [];
+
+  logEvent(e: Omit<LogEntry, 'turn'>): void {
+    this.log.push({ turn: this.turn, ...e });
+  }
 
   colonyList(): Colony[] {
     return Object.values(this.colonies);
@@ -40,23 +58,6 @@ export class World {
     return this.colonyList().find((col) => eq(col.entrance, c));
   }
 
-  /** Worker targeting stub: nearest non-empty node, preferring the food type the colony is shortest on. */
-  findNodeFor(colony: Colony): ResourceNode | undefined {
-    const want = colony.ledger.get(PROTEIN) < colony.ledger.get(SUGAR) ? PROTEIN : SUGAR;
-    let best: ResourceNode | undefined;
-    let bestScore = Infinity;
-    for (const n of Object.values(this.nodes)) {
-      if (n.amount <= 0) continue;
-      let score = distance(colony.entrance, n);
-      if (n.type !== want) score += 3;
-      if (score < bestScore) {
-        bestScore = score;
-        best = n;
-      }
-    }
-    return best;
-  }
-
   toJSON() {
     return {
       schema_version: SCHEMA_VERSION, game_id: this.gameId, seed: this.seed,
@@ -65,7 +66,8 @@ export class World {
       colonies: this.colonyList().map((c) => c.toJSON()),
       resource_nodes: Object.values(this.nodes).map((n) => ({ ...n })),
       pending_orders: JSON.parse(JSON.stringify(this.pendingOrders)),
-      winner: this.winner,
+      winner: this.winner, win_reason: this.winReason,
+      flags: { ...this.flags }, log: this.log.map((e) => ({ ...e, colonies: [...e.colonies] })),
     };
   }
 
@@ -86,6 +88,9 @@ export class World {
     w.pendingOrders = JSON.parse(JSON.stringify(d.pending_orders ?? []));
     for (const n of d.resource_nodes ?? []) w.nodes[n.id] = { ...n };
     w.winner = d.winner ?? null;
+    w.winReason = d.win_reason ?? '';
+    w.flags = { ...(d.flags ?? {}) };
+    w.log = (d.log ?? []).map((e) => ({ ...e, colonies: [...e.colonies] }));
     return w;
   }
 }

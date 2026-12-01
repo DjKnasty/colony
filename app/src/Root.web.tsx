@@ -3,5 +3,5 @@ import { WithSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import React from 'react';
 
 export default function Root() {
-  return <WithSkiaWeb opts={{ locateFile: () => '/canvaskit.wasm' }} getComponent={() => import('./GameScreen')} fallback={null} />;
+  return <WithSkiaWeb opts={{ locateFile: () => '/canvaskit.wasm' }} getComponent={() => import('./AppShell')} fallback={null} />;
 }
