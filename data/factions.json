@@ -1,0 +1,21 @@
+{
+  "_comment": "Factions are data (GDD 4). M1 slice ships Red Ants vs. Leafcutters. rule_bends are flags read by systems; unimplemented ones are TODO hooks.",
+  "factions": [
+    {"id": "red_ants", "name": "Red Ants", "leader": "Queen Ember",
+     "color": "#c0392b", "secondary_color": "#1a1a1a", "difficulty": "easy",
+     "castes": ["queen", "worker", "minim", "soldier", "scout", "ember_swarm"],
+     "unique_unit": "ember_swarm", "unique_chamber": "raft_chamber",
+     "default_government": "queens_court",
+     "start_resources": {"sugar": 20, "protein": 15, "material": 10, "larvae": 4, "knowledge": 0},
+     "start_members": {"queen": 1, "worker": 6, "soldier": 2, "scout": 1},
+     "rule_bends": {}},
+    {"id": "leafcutters", "name": "Leafcutter Ants", "leader": "Matriarch Verdana",
+     "color": "#4caf50", "secondary_color": "#f2efe6", "difficulty": "medium",
+     "castes": ["queen", "worker", "minim", "soldier", "scout", "media_cutter"],
+     "unique_unit": "media_cutter", "unique_chamber": "fungus_garden_superior",
+     "default_government": "queens_court",
+     "start_resources": {"sugar": 15, "protein": 10, "material": 15, "larvae": 4, "knowledge": 0},
+     "start_members": {"queen": 1, "worker": 4, "minim": 3, "media_cutter": 2, "soldier": 1},
+     "rule_bends": {"food_from_gardens": true, "blight_events": true}}
+  ]
+}

@@ -1,0 +1,12 @@
+# Godot
+.godot/
+*.import
+export.cfg
+export_credentials.cfg
+/builds/
+*.apk
+*.aab
+*.ipa
+# Secrets: real Supabase config is never committed (see config/supabase.example.cfg)
+config/supabase.cfg
+.env
