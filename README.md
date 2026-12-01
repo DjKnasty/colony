@@ -166,6 +166,55 @@ Install export templates (Editor → Manage Export Templates), then Project → 
 - Renderer is **Mobile** (Vulkan/Metal); the Compatibility renderer is a fallback for old Android devices.
 - TODO: safe-area insets (notches), app icons/splash, `NOTIFICATION_APPLICATION_PAUSED` autosave is already in.
 
+## Android test build (debug APK)
+
+`scripts/build_android.sh` exports a signed **debug** APK headless to
+`../colony-builds/colony-debug.apk` (outside the repo; `*.apk`, `*.keystore`, `*.jks`,
+`export_credentials.cfg` are gitignored). Preset: `export_presets.cfg` → *Android*
+(arm64-v8a, portrait, immersive, `INTERNET` + `ACCESS_NETWORK_STATE`, app id
+`com.djknasty.colony`, name *Colony*, launcher + adaptive icons in `art/icon/`, no Gradle).
+
+One-time toolchain (what the build box uses; override paths with env vars):
+
+| Need | Where | Env |
+|---|---|---|
+| Godot 4.3 editor + export templates | `~/.local/share/godot/export_templates/4.3.stable/` | `GODOT` |
+| OpenJDK 17 (Temurin tarball) | `/home/box/opt/jdk17` | `JAVA_HOME` |
+| Android SDK cmdline-tools → `platform-tools`, `build-tools;34.0.0`, `platforms;android-34` | `/home/box/android-sdk` | `ANDROID_HOME` |
+| Debug keystore (auto-created, standard `androiddebugkey`/`android`) | `~/.android/debug.keystore` | `DEBUG_KEYSTORE` |
+
+The script points Godot's editor settings at the JDK/SDK/keystore, imports, exports and
+runs `apksigner verify`. **Install on a phone:** enable *Install unknown apps* for your
+browser/files app and open the APK, or `adb install -r colony-debug.apk`. A Supabase config
+is bundled only if `config/supabase.cfg` exists at build time (anon key only, it is public);
+otherwise the app runs offline. Release/Play builds need an upload keystore
+(`GODOT_ANDROID_KEYSTORE_RELEASE_PATH/USER/PASSWORD`, `--export-release`) and an AAB (Gradle build); not set up yet.
+
+## Online lobby (net layer)
+
+`supabase/migrations/0002_lobby.sql` adds invite codes and lobby RPCs; `net/lobby_service.gd`
+(`class_name LobbyService`) wraps them. No UI yet.
+
+- **Flow:** host `create_lobby(faction, max_players, is_public)` → share the 6-char
+  `invite_code` (no 0/O/1/I/L) → friends `join_lobby(code)` (gets the next seat + first free
+  faction) → `pick_seat_faction(seat, faction)` / `set_ready(true)` → host `start_game()`
+  (needs everyone ready and ≥2 players; creates `colonies` col1..colN per seat, game → `active`).
+  Also `leave()` (host leaving abandons the lobby), `list_open_lobbies()` (public ones only),
+  `refresh()` → `lobby_state` roster.
+- **Security:** roster writes only via `SECURITY DEFINER` RPCs that validate auth, lobby
+  status, seat range, faction clashes, capacity, host-only start; direct `game_players`
+  insert/update policies are dropped; private lobbies are invisible except by code.
+- **Signals:** `lobby_changed(state)`, `lobby_started(game)`, `lobby_error(msg)`.
+  `subscribe()` joins the realtime channel (stub) and polls `lobby_state` every 3 s as a fallback.
+- **Tests (no Supabase project needed):**
+  - `supabase/tests/run_local.sh`: SQL tests (0001 RLS smoke + 33 lobby assertions) on a scratch local Postgres.
+  - `supabase/tests/run_e2e.sh`: local **PostgREST** + a `/rest/v1` proxy + test JWTs; runs
+    `tests/test_lobby.gd`, where two players go create → join → clash → ready → start through the real `SupabaseClient` HTTP path.
+    Expect one harmless websocket handshake error (no realtime server locally).
+  - `godot --headless --path . --script res://tests/test_lobby.gd` alone runs only the offline checks.
+- **To go live:** create the Supabase project, enable Anonymous sign-ins, apply 0001 + 0002
+  (`supabase db push`), put URL + anon key in `config/supabase.cfg` (or env), rebuild the APK.
+
 ## Extension points (search `TODO`)
 
 Movement/columns and pathing on both layers · scent spread & trails · nest/chamber
