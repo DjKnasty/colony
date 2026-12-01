@@ -1,5 +1,5 @@
 /** First-turn tips for playtesters: one card per early turn, dismissible, "Hide tips" turns them off for the match. */
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GOLD, INK, PANEL } from './theme';
@@ -11,9 +11,8 @@ export const HINTS: Record<number, string> = {
   5: 'Tip: a rival with no army nearby is an easy target, but keep a few fighters home: AIs raid undefended nests.',
 };
 
-export function Hints({ turn, off, onHide }: { turn: number; off: boolean; onHide: () => void }) {
+export function Hints({ turn, off, closed, onClose, onHide }: { turn: number; off: boolean; closed: number; onClose: (turn: number) => void; onHide: () => void }) {
   const insets = useSafeAreaInsets();
-  const [closed, setClosed] = useState<number>(0);
   const text = HINTS[turn];
   if (off || !text || closed === turn) return null;
   return (
@@ -22,7 +21,7 @@ export function Hints({ turn, off, onHide }: { turn: number; off: boolean; onHid
       <View style={styles.row}>
         <Pressable onPress={onHide} hitSlop={8}><Text style={styles.link}>Hide tips</Text></Pressable>
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => setClosed(turn)} hitSlop={8} style={styles.ok}><Text style={styles.okTxt}>Got it</Text></Pressable>
+        <Pressable onPress={() => onClose(turn)} hitSlop={8} style={styles.ok}><Text style={styles.okTxt}>Got it</Text></Pressable>
       </View>
     </View>
   );
