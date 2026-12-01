@@ -28,6 +28,18 @@
     },
     "plugins": [
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b8a88229-4073-4375-9cdc-a45a5e8bee2e"
+      }
+    },
+    "owner": "djknasty",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b8a88229-4073-4375-9cdc-a45a5e8bee2e"
+    }
   }
 }

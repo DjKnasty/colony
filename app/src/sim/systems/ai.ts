@@ -25,6 +25,8 @@ import type { World } from '../world';
 /** No early rush unless overwhelmingly stronger; from LATE_GAME roughly even is enough. */
 export const AI_EARLIEST_ATTACK = 14;
 export const AI_LATE_GAME = 28;
+/** Endgame: with several colonies left, break stalemates by attacking at worse odds. */
+export const AI_ENDGAME = 45;
 
 export function planAI(world: World): void {
   for (const c of world.colonyList()) {
@@ -53,13 +55,18 @@ export function pickTarget(world: World, c: Colony): Colony | undefined {
   const alive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated);
   if (!alive.length) return undefined;
   const sticky = c.flags.target ? world.colonies[`col${c.flags.target}`] : undefined;
-  if (sticky && !sticky.eliminated && c.flags.attacking) return sticky;
+  if (sticky && !sticky.eliminated && c.flags.attacking && !(besiegedByOther(world, c, sticky) && !closeTo(c, sticky))) return sticky;
   const mine = Math.max(1, strength(c.living().filter(isSoldier)));
-  let best = alive[0];
+  // skip nests someone else's army is already at (unless that's all that's left)
+  const open = alive.filter((o) => !(besiegedByOther(world, c, o) && !closeTo(c, o)));
+  const pool = open.length ? open : alive;
+  let best = pool[0];
   let bestScore = -Infinity;
-  for (const o of alive) {
+  for (const o of pool) {
     const ratio = mine / Math.max(1, armyStrength(o));
-    const score = ratio / (1 + distance(c.entrance, o.entrance) / 8);
+    // don't all dogpile the same victim: rival armies would grind each other down at its door
+    const piled = alive.filter((x) => x.id !== o.id && x.flags.attacking && `col${x.flags.target}` === o.id).length;
+    const score = ratio / (1 + distance(c.entrance, o.entrance) / 6) / (1 + 0.75 * piled);
     if (score > bestScore) {
       bestScore = score;
       best = o;
@@ -67,6 +74,25 @@ export function pickTarget(world: World, c: Colony): Colony | undefined {
   }
   c.flags.target = Number(best.id.replace(/\D/g, '')) || 0;
   return best;
+}
+
+/** Another colony's army (3+ fighters) is already at this nest's door or in its tunnels. */
+export function besiegedByOther(world: World, me: Colony, target: Colony): boolean {
+  for (const o of world.colonyList()) {
+    if (o.id === me.id || o.id === target.id || o.eliminated) continue;
+    const n = o.living().filter((m) => isSoldier(m) && nearNest(world, m, target)).length;
+    if (n >= 3) return true;
+  }
+  return false;
+}
+
+const nearNest = (world: World, m: ColonyMember, target: Colony) =>
+  m.layer === Layer.SURFACE ? distance(m, target.entrance) <= 2 : world.map.get(m, Layer.UNDERGROUND)?.owner === target.id;
+
+/** a good part of my field army is already there */
+function closeTo(c: Colony, target: Colony): boolean {
+  const sol = c.living().filter(isSoldier);
+  return sol.length > 0 && sol.filter((m) => distance(m, target.entrance) <= 3).length * 3 >= sol.length;
 }
 
 /** kept for callers that only need "an" opponent */
@@ -192,7 +218,12 @@ function soldierGroups(c: Colony): { at: HexOnLayer; members: ColonyMember[] }[]
   return [...by.values()].sort((a, b) => (hkey(a.at) < hkey(b.at) ? -1 : 1));
 }
 
-function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], aggressive: boolean): boolean {
+function ownerAt(world: World, h: HexOnLayer): string | undefined {
+  for (const o of world.colonyList()) if (!o.eliminated && o.living().some((m) => m.q === h.q && m.r === h.r && m.layer === h.layer)) return o.id;
+  return undefined;
+}
+
+function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], aggressive: boolean, foe?: Colony): boolean {
   const castes = [...new Set(members.map((m) => m.caste))];
   const targets = attackTargets(world, c, at, castes);
   let best: { to: HexOnLayer; score: number; odds: string } | null = null;
@@ -205,7 +236,11 @@ function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMembe
     if (!best || score > best.score) best = { to, score, odds: p.odds };
   }
   if (!best) return false;
-  const okOdds = ['decisive', 'favorable', 'even'].includes(best.odds) || (aggressive && best.odds === 'risky') || best.score > 500;
+  // on the march, only pick fights with third parties we clearly win (don't bleed out on someone else's war)
+  const third = aggressive && foe && ownerAt(world, best.to) !== foe.id;
+  const okOdds = third
+    ? ['decisive', 'favorable'].includes(best.odds) || best.score > 500
+    : ['decisive', 'favorable', 'even'].includes(best.odds) || (aggressive && best.odds === 'risky') || best.score > 500;
   if (!okOdds) return false;
   return run(world, c, 'attack', { from: at, to: best.to, castes }).ok;
 }
@@ -226,7 +261,7 @@ function army(world: World, c: Colony, foe: Colony) {
   // With several rivals alive, keep a small garrison home so nobody walks in behind us.
   const rivalsAlive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length;
   const all = c.living().filter(isSoldier).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const garrisonN = rivalsAlive > 1 ? Math.min(2, Math.floor(all.length / 4)) : 0;
+  const garrisonN = rivalsAlive > 1 && world.turn < AI_ENDGAME ? Math.min(2, Math.floor(all.length / 4)) : 0;
   for (const m of all) delete m.data.garrison;
   for (const m of all.slice(0, garrisonN)) m.data.garrison = 1;
   mine = all.slice(garrisonN);
@@ -236,6 +271,7 @@ function army(world: World, c: Colony, foe: Colony) {
     (foeSoldiers === 0 && mine.length >= 3 && myStr >= foeStr * 1.5) ||
     (world.turn >= AI_EARLIEST_ATTACK && mine.length >= 6 && myStr >= foeStr * 1.5) ||
     (world.turn >= AI_LATE_GAME && mine.length >= 5 && myStr >= foeStr * 0.95) ||
+    (world.turn >= AI_ENDGAME && mine.length >= 4 && myStr >= foeStr * 0.7) ||
     (mine.length >= 4 && myStr >= foeStr * 3);
   if (!attacking && ready) {
     attacking = true;
@@ -244,7 +280,8 @@ function army(world: World, c: Colony, foe: Colony) {
   if (attacking && myStr < (c.flags.attack_str ?? 0) * 0.35) attacking = false; // collapse: fall back and rebuild
   c.flags.attacking = attacking ? 1 : 0;
   if (!attacking) delete c.flags.attack_str;
-  const defending = near.length > 0 && strength(near) > 0;
+  // only real raids pull the field army home; lone spies/scouts are the garrison's job
+  const defending = near.length > 0 && strength(near) > (rivalsAlive > 1 ? 0 : Math.max(4, 0.2 * myStr));
   const gate = onLayer(c.entrance, Layer.SURFACE);
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
@@ -253,7 +290,7 @@ function army(world: World, c: Colony, foe: Colony) {
     const members = grp.filter((m) => !m.data.garrison);
     if (keep.length) garrison(world, c, at, keep, cache);
     if (!members.length) continue;
-    if (tryAttack(world, c, at, members, attacking)) continue;
+    if (tryAttack(world, c, at, members, attacking, foe)) continue;
     let target: HexOnLayer;
     if (defending) {
       const t = near.slice().sort((a, b) => distance(a, at) - distance(b, at))[0];
@@ -264,7 +301,7 @@ function army(world: World, c: Colony, foe: Colony) {
     if (members.every((m) => mpLeft(m, c) <= 0)) continue;
     const end = stepToward(world, c, at, members, target, cache);
     const moved = c.living().filter((m) => members.includes(m));
-    tryAttack(world, c, end, moved, attacking);
+    tryAttack(world, c, end, moved, attacking, foe);
     if (!attacking && !defending && hkey(end) === hkey(gate)) for (const m of moved) m.data.job = 'guard';
   }
 }

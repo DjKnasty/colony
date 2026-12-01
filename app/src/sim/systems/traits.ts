@@ -3,7 +3,8 @@
  * data-driven via factions.json rule_bends:
  *  persistent_trail (Sugar Ants)  their scent decays at half speed (scent.ts)
  *  pantry_raid      (Sugar Ants)  Crumb Scouts on/next to a rival entrance or in
- *                                 its tunnels siphon sugar every Dawn
+ *                                 its tunnels siphon sugar every Dawn (surplus
+ *                                 above PANTRY_FLOOR only)
  *  plunder          (Army Ants)   every kill feeds the colony (combat.ts)
  *  no_chambers      (Army Ants)   can't build chambers (nest.ts)
  *  march_cycle      (Army Ants)   5-turn Statary (breed: +1 egg) / Nomadic (march:
@@ -19,7 +20,9 @@ import { Layer, distance } from '../hex';
 import { SUGAR } from '../ledger';
 import type { World } from '../world';
 
-export const PANTRY_RAID = 2;
+export const PANTRY_RAID = 1;
+/** raids only skim surplus: a colony's last PANTRY_FLOOR sugar can't be stolen */
+export const PANTRY_FLOOR = 10;
 export const MARCH_PHASE_TURNS = 5;
 
 export const trait = (c: Colony, flag: string) => factionHasRule(c.faction, flag);
@@ -57,7 +60,8 @@ function pantryRaid(world: World, c: Colony, alive: Colony[]): void {
       return world.map.get(m, Layer.UNDERGROUND)?.owner === o.id;
     }).length;
     if (!agents) continue;
-    const want = agents * PANTRY_RAID;
+    const want = Math.min(agents * PANTRY_RAID, Math.max(0, o.ledger.get(SUGAR) - PANTRY_FLOOR));
+    if (want <= 0) continue;
     const got = want - o.ledger.drain(SUGAR, want);
     if (got <= 0) continue;
     c.ledger.add(SUGAR, got, 'pantry raid');

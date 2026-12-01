@@ -7,9 +7,13 @@
  */
 import { MemberState } from '../entities';
 import { Layer, distance } from '../hex';
+import { MATERIAL, PROTEIN, SUGAR } from '../ledger';
 import type { World } from '../world';
 
 export const TURN_LIMIT = 80;
+/** Share of a fallen colony's stores the conqueror carries off (keeps big FFAs from stalling). */
+export const SPOILS_SHARE = 0.75;
+const SPOILS = [SUGAR, PROTEIN, MATERIAL];
 
 export function score(world: World, id: string): number {
   const c = world.colonies[id];
@@ -27,12 +31,18 @@ export function checkVictory(world: World): string | null {
     const victor = killer && !killer.eliminated ? killer : others.sort((a, b) => distance(a.entrance, c.entrance) - distance(b.entrance, c.entrance))[0];
     // the fallen nest is captured: its tunnels take the victor's scent, survivors scatter
     for (const m of c.living()) m.state = MemberState.DEAD;
+    let spoils = 0;
     if (victor) {
+      for (const r of SPOILS) {
+        const got = Math.floor(c.ledger.get(r) * SPOILS_SHARE);
+        if (got > 0) victor.ledger.add(r, got, 'spoils');
+        spoils += got;
+      }
       for (const layer of [Layer.SURFACE, Layer.UNDERGROUND]) {
         for (const t of world.map.tiles(layer)) if (t.owner === c.id) t.owner = victor.id;
       }
     }
-    world.logEvent({ kind: 'victory', colonies: [c.id], text: `${c.faction.name}' queen is dead. Their nest falls${victor ? ` to ${victor.faction.name}` : ''}.` });
+    world.logEvent({ kind: 'victory', colonies: [c.id], text: `${c.faction.name}' queen is dead. Their nest falls${victor ? ` to ${victor.faction.name}` : ''}${spoils ? ` (${spoils} stores plundered)` : ''}.` });
   }
   const alive = world.colonyList().filter((c) => !c.eliminated);
   const humans = world.colonyList().filter((c) => !c.isAI);

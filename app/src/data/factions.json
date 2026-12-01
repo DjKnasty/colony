@@ -63,7 +63,6 @@
     "gatherer": "worker",
     "army": [
      "ember_swarm",
-     "ember_swarm",
      "soldier"
     ]
    }
@@ -86,7 +85,7 @@
    "unique_chamber": "fungus_garden",
    "default_government": "queens_court",
    "start_resources": {
-    "sugar": 12,
+    "sugar": 16,
     "protein": 10,
     "material": 10,
     "larvae": 3,
@@ -161,7 +160,7 @@
    "unique_unit": "crumb_scout",
    "unique_chamber": "pantry_satellite",
    "start_resources": {
-    "sugar": 18,
+    "sugar": 15,
     "protein": 9,
     "material": 8,
     "larvae": 3,
@@ -169,9 +168,9 @@
    },
    "start_members": {
     "queen": 1,
-    "worker": 6,
+    "worker": 5,
     "minim": 2,
-    "soldier": 2,
+    "soldier": 1,
     "crumb_scout": 1,
     "scout": 1
    },
@@ -179,7 +178,7 @@
    "start_techs": [
     "pheromone_trails"
    ],
-   "eggs_bonus": 1,
+   "eggs_bonus": 0,
    "tagline": "Stealth & sugar: long-lasting trails, Crumb Scouts raid rival pantries.",
    "ai": {
     "tech_priority": [

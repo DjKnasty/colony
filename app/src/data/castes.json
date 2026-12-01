@@ -116,7 +116,7 @@
    "name": "Ember Swarm",
    "role": "soldier",
    "faction": "red_ants",
-   "hp": 7,
+   "hp": 8,
    "attack": 3,
    "defense": 1,
    "speed": 3,
@@ -134,7 +134,7 @@
    "tags": [
     "swarm_sting_bonus"
    ],
-   "blurb": "Cheap stinging infantry: +1 attack per friendly group next to the target."
+   "blurb": "Cheap stinging infantry: +1 attack per friendly group next to the target, and +1 per 3 other Ember Swarms in the attacking stack (max +3)."
   },
   {
    "id": "media_cutter",
@@ -209,7 +209,7 @@
    "tags": [
     "infiltrator"
    ],
-   "blurb": "Tiny infiltrator. Parked on or next to a rival's nest entrance it siphons 2 sugar a turn (Pantry Raid)."
+   "blurb": "Tiny infiltrator. Parked on or next to a rival's nest entrance it siphons 1 sugar a turn from its surplus above 10 (Pantry Raid)."
   },
   {
    "id": "fanged_soldier",
@@ -241,19 +241,19 @@
    "name": "Bullet Striker",
    "role": "soldier",
    "faction": "bullet_ants",
-   "hp": 9,
+   "hp": 10,
    "attack": 9,
    "defense": 1,
    "speed": 3,
    "damage_type": "sting",
    "upkeep": {
-    "sugar": 0.5,
+    "sugar": 0.4,
     "protein": 0.3
    },
    "cost": {
     "larvae": 1,
-    "protein": 4,
-    "sugar": 3
+    "protein": 3,
+    "sugar": 2
    },
    "mature_turns": 3,
    "tags": [
@@ -261,7 +261,7 @@
     "shock"
    ],
    "requires_chamber": "venom_gallery",
-   "blurb": "Glass cannon. Sting hits light stacks (no soldiers) 50% harder. Tires fast: -30% attack each turn in a row it attacks."
+   "blurb": "Glass cannon. Sting hits light stacks (no soldiers) 50% harder. Tires fast: -20% attack each turn in a row it attacks."
   }
  ]
 }

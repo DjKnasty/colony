@@ -44,7 +44,9 @@ describe('[ai vs ai] match length and fairness', () => {
         expect(new Set(winners).size).toBe(2);
       } else {
         expect(median).toBeGreaterThanOrEqual(25);
-        expect(median).toBeLessThanOrEqual(TURN_LIMIT);
+        // big free-for-alls must be decided by conquest, not stall into the turn cap
+        expect(median).toBeLessThanOrEqual(TURN_LIMIT - 8);
+        expect(turns.filter((t) => t >= TURN_LIMIT).length).toBeLessThanOrEqual(2);
       }
     });
   }

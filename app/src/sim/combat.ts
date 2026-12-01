@@ -68,7 +68,7 @@ export function shockStreak(world: World, m: ColonyMember): number {
   if (last === world.turn) return streak; // already struck this turn
   return last === world.turn - 1 ? streak + 1 : 1;
 }
-export const SHOCK_FALLOFF = 0.3;
+export const SHOCK_FALLOFF = 0.2;
 export const CLEAVE_MULT = 1.5;
 export const RAIDER_MULT = 1.5;
 export const PLUNDER_PROTEIN = 1.5;
@@ -97,7 +97,9 @@ export function effAttack(world: World, c: Colony, m: ColonyMember, at: HexOnLay
       if (hkey(h) === hkey(at)) continue;
       if (groupAt(c, h).length) allies += 1;
     }
-    a += Math.min(3, allies);
+    // the swarm also stings harder in numbers: +1 per 3 other swarmers in the attacking stack
+    const swarm = groupAt(c, at).filter((x) => x.id !== m.id && hasTag(memberDef(x), 'swarm_sting_bonus')).length;
+    a += Math.min(3, allies + Math.floor(swarm / 3));
   }
   let mult = 1;
   if (c.queen() && nearHome(c, at)) mult += QUEENS_COURT_BONUS;

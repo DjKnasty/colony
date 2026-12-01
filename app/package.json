@@ -11,6 +11,7 @@
     "expo": "~58.1.0",
     "expo-asset": "~58.0.21",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.23",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
     "react": "19.3.0",
@@ -38,7 +39,9 @@
     "export:web": "expo export --platform web",
     "tunnel": "expo start --tunnel",
     "bench:sim": "jest --testPathIgnorePatterns /node_modules/ --testMatch '**/bench/*.test.ts'",
-    "bench:render": "node bench/render-bench.mjs"
+    "bench:render": "node bench/render-bench.mjs",
+    "publish:playtest": "eas update --channel playtest --environment preview --platform all --message",
+    "bench:balance": "bash bench/balance.sh"
   },
   "private": true,
   "jest": {
