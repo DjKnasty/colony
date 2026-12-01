@@ -18,21 +18,21 @@ The playable Expo slice on `agent/expo-port` does **not** match this design. In 
 
 | Topic | In today's code | In this design |
 |---|---|---|
-| Victory | **Domination only**: last colony standing (queen death eliminates a colony; killer captures the nest). Safety net: highest **score** at turn 80. | Four victory paths: military, culture (pheromone), economic (Great Tree), and speciation — plus the turn-limit score fallback. |
+| Victory | **Domination only**: last colony standing (queen death eliminates a colony; killer captures the nest). Safety net: highest **score** at turn 80. | **Three** victory paths: **Domination** (capture every rival capital queen; capital / satellite model), **Pheromone** (>50% influence centered on the Great Tree, then a 10-turn hold), and **Knowledge / Evolution** (finish the evolution tree, then a 10-turn timer). Turn 80 remains a hard cap; whether highest score still wins then is OPEN. |
 | Fog of war | None. Either player can flip to the underground layer and see every nest and tunnel. A render comment marks fog as a future extension. | Fog of war. Rival tunnels are hidden from the surface by default. |
 | Egg rate | **Flat**: the queen lays about 1 egg a turn (faction bonuses and a Nursery `eggs` bonus can add more) up to a larvae cap of 6, +4 if a Nursery is built. Eggs stop if the queen dies. | **Food-driven growth**: more of your species' main food supports a higher egg rate, rather than a flat drip. |
 | Guard Post | Exists in `app/src/data/chambers.json`: 6 material, max 2, `tile_defense: 3`, `entrance_defense: 1`. | **Removed entirely.** No chamber grants a passive stat buff. |
 | Pantry Satellite | Just a Sugar Ant chamber: +20 food cap and +1 sugar a turn. | The GDD/faction design is a hidden satellite stash and Crumb Scout launch point, not a generic storeroom. |
 | Nest founding | Nuptial Flight is a tech in `techs.json`. Founding rules in the slice are still thin. | Only a **Young Queen** founds a new nest, via **Nuptial Flight**. Diggers cannot found nests. Sugar Ants found by **budding minor queens**. |
-| Resources | Ledger is sugar, protein, material, larvae, knowledge. Scent lives on tiles. | Design also uses **secretions** (caste evolution, some abilities, Scent Gallery, War Chamber) and **Genome points** (speciation only). Neither exists in code. |
-| Training / larvae | Silent Dawn egg tick; larvae are only a ledger number; new ants appear in the Royal Chamber. One static decorative brood-pile prop. No War Chamber. | The queen lays **visible larvae underground** in the Royal Chamber, or the Nursery once built. You tap a larva to pick its caste; it grows in place and pops out instantly in that chamber. There is no top-bar larvae counter and no decorative brood pile. |
+| Resources | Ledger is sugar, protein, material, larvae, knowledge. Nodes regen in place. Workers harvest immediately on the tile (`gather_per_turn`). Worker speed is 3; trails cost half MP. | Design adds **secretions** (converted, not gathered) and **Genome points** (Knowledge / Evolution only). Honeydew is the display name for sugar unless a split is approved. Prey, aphids, and nectar use new hold/respawn rules. Gathering is a load-and-return trip. Worker speed is 2 (3 on own trail). See §5.9. |
+| Training / larvae | Silent Dawn egg tick; larvae are only a ledger number; new ants appear in the Royal Chamber after `mature_turns`. One static decorative brood-pile prop. No War Chamber. No Labor system. | The queen lays **visible larvae underground** in the Royal Chamber, or the Nursery once built. You tap a larva to start a **Labor project** (the larva becomes a cocoon with a progress ring); when Labor fills, the unit pops out instantly in that chamber. There is no top-bar larvae counter and no decorative brood pile. |
 | Defense | Soldiers plus the Guard Post armor bonus. Chambers.json also has Venom Gallery (trains/refills Bullet Strikers) and Raft Chamber (flood immunity). | Defense is units and unit abilities only. No defensive buildings. |
 
 ---
 
 ## Core design principle: side rewards on every track
 
-Every victory track gives **small ongoing bonuses along the way**. Investment is never wasted if you later abandon that victory: **earned bonuses are kept**. Early steps are cheap and strong; later steps are expensive and victory-focused. Side rewards **never add progress to another track's victory** (a culture bonus must not advance Great Tree or Speciation completion, and so on).
+Every victory track — and the Great Tree hub — gives **small ongoing bonuses along the way**. Investment is never wasted if you later abandon that victory: **earned bonuses are kept**. Early steps are cheap and strong; later steps are expensive and victory-focused. Side rewards **never add progress to another track's victory** (a Tree-hub bonus must not complete the Pheromone timer or the Knowledge tree, and so on).
 
 This is meant so a player can dip into a path for useful perks without being locked into finishing it, while the expensive end of each track still exists to actually win.
 
@@ -40,14 +40,14 @@ This is meant so a player can dip into a path for useful perks without being loc
 
 | Track | Status | Side rewards |
 |---|---|---|
-| **Pheromone** (culture / Supercolony) | Already specified | Trail vision under fog; a movement bonus on your trails; faster Emissaries; Tree-root spread (scent can travel along Great Tree roots). |
-| **Economic / Great Tree** | Mostly specified | Milestone rewards at **10% / 25% / 40%** of the economic victory (the *contents* of those rewards are still TBD); Tree quest perks; **+1 favor per trade route**. |
-| **Military / Caste Evolution** | Partly TBD | **Proposed:** Tier 2 unlocks **Forager Escort** (safer caravans). Tier 3 grants **+1 protein from hunts**. Confirm or replace at review. |
-| **Speciation** (evolution victory) | TBD | **Proposed, worker-only lab steps** — these never buff combat units: (1) **Efficient Foragers:** +1 per gathering trip. (2) **Skilled Diggers:** builds and tunnels 1 turn faster (minimum 1). (3) **Lean Metabolism:** worker upkeep 0.25 → 0.15. (4) **Hardy Brood:** brood meter +15%. |
+| **Pheromone** | Already specified as a **win path** (>50% influence + 10-turn hold). | Trail vision under fog; a movement bonus on your trails; faster Emissaries; Tree-root spread (scent can travel along Great Tree roots). These help influence; they do not by themselves start the timer. |
+| **Great Tree hub** (not a win path) | Mostly specified | Milestone rewards for developing the Tree (the old 10% / 25% / 40% *contents* are still TBD, and they are **hub bonuses**, not percent of an economic victory); Tree quest perks; **+1 favor per trade route**. Never completes a win. |
+| **Military / Caste Evolution** | Not a win path. Partly TBD. | **Proposed:** Tier 2 unlocks **Forager Escort** (safer caravans). Tier 3 grants **+1 protein from hunts**. Confirm or replace at review. |
+| **Knowledge / Evolution** (formerly Speciation) | Win path: finish the evolution tree, then a 10-turn timer. Side rewards TBD. | **Proposed, worker-only lab steps** — these never buff combat units: (1) **Efficient Foragers:** +1 per gathering trip. (2) **Skilled Diggers:** nest projects and tunnels cost less Labor (exact value OPEN; older wording was "1 turn faster," minimum 1). (3) **Lean Metabolism:** worker upkeep 0.25 → 0.15 honeydew. (4) **Hardy Brood:** brood meter +15%. |
 
-Caste Evolution's proposed escorts and hunt bonus are military-track perks; they do not grant Genome points or Speciation progress. Speciation's proposed lab steps help workers, digging, upkeep, and brood only. That matches the clarified separation rule in section 3: **Speciation never buffs combat units.**
+Caste Evolution's proposed escorts and hunt bonus are military-track perks; they do not grant Genome points or Knowledge / Evolution progress. Knowledge-track lab steps help workers, digging, upkeep, and brood only. That matches the clarified separation rule in section 3: **the Knowledge / Evolution track never buffs combat units.**
 
-**Naming note:** on the call Thomas said **"Specialization track."** He later confirmed that was a mispronunciation of **Speciation** — the same evolution victory track, not a fifth path.
+**Naming note:** on the call Thomas said **"Specialization track."** He later confirmed that was a mispronunciation of **Speciation** — the same Knowledge / Evolution victory track, not a fifth path.
 
 ## Match pacing
 
@@ -56,8 +56,8 @@ One match is **one continuous age**. There are **no era transitions**: no age ch
 | Marker | Rule |
 |---|---|
 | Length | **50–80 turns** total. |
-| **Turn 50** | Earliest expected victories. All four victory tracks are tuned so they can complete from here (Great Tree fruits at turn 50). |
-| **Turn 80** | Hard cap. If more than one colony is still alive, the highest score wins. This matches `TURN_LIMIT = 80` in `app/src/sim/systems/victory.ts`. |
+| **Turn 50** | Earliest expected victories. All **three** victory paths are tuned so they can complete from here. The Great Tree is a major influence and economy prize by around turn 50 (it is **not** a fruit-and-win). |
+| **Turn 80** | Hard cap (`TURN_LIMIT = 80` in `app/src/sim/systems/victory.ts`). **OPEN:** if more than one colony is still alive, is the highest score still the winner? |
 
 **Rhythm table** (targets for how a match should *feel*, not formal phases and not a mid-game rules change):
 
@@ -65,8 +65,8 @@ One match is **one continuous age**. There are **no era transitions**: no age ch
 |---|---|
 | 1–15 | Scout; build the Nursery and Food Chamber; raise the first workers. |
 | 15–35 | First Young Queen / second nest; War Chamber or Living Lab; first trade. |
-| 35–50 | Tier 2 castes; scent push; Great Tree milestones; first wars. |
-| 50–80 | Victory pushes. Great Tree fruits at turn 50. |
+| 35–50 | Tier 2 castes; influence / scent push; contest the Great Tree as a hub; first wars. |
+| 50–80 | Victory pushes. Pheromone or Knowledge 10-turn timers can start from turn 50. |
 
 **Tech groups** such as Founding and Expansion are **research groupings**, not eras. Unlocking a group does not change the age or rewrite the rules.
 
@@ -77,87 +77,84 @@ One match is **one continuous age**. There are **no era transitions**: no age ch
 A match is 3 to 5 colonies (player picks; default 4).
 
 - **Domination:** a colony is eliminated when its queen dies (killed in her Royal Chamber, or starved). The killer captures the nest (tunnels take the victor's scent; about 75% of stores are plundered). Capture every rival Royal Chamber — last colony standing — to win. If your own queen dies, you lose at once.
-- **Score safety net:** if more than one colony is still alive at **turn 80**, the highest score wins. Score is based on living ants, chambers, known techs, and kills. See **Match pacing** above: turn 50 is the earliest expected victory, turn 80 is the hard cap (`TURN_LIMIT` in code).
+- **Score safety net (in code today):** if more than one colony is still alive at **turn 80**, the highest score wins. Score is based on living ants, chambers, known techs, and kills. Whether that fallback stays in the design is **OPEN** (see §2.4). Turn 50 is the earliest expected victory; turn 80 is the hard cap (`TURN_LIMIT` in code).
 
-There is no culture, economic, or speciation victory in the current build.
+There is no Pheromone or Knowledge / Evolution victory in the current build. Code Domination is last colony standing after queen deaths; it does not yet use a capital / satellite model.
 
 ---
 
-## 2. Four proposed victory paths
+## 2. Three victory paths
 
-The December 1 work keeps Domination and adds three alternative wins, so a player can finish without a last-man-standing war. They compete for the same limited resources (larvae, food, material, secretions, time), but they do not share a finish condition.
+The design has exactly **three** win paths. Killing a single queen **never** wins the match by itself. A match has **3–5 colonies** (player picks; default **4**).
 
-### 2.1 Military — Domination
+**Removed as win paths:** the old stand-alone **culture / Supercolony** victory and the old **Great Tree economic** victory. Culture tools (Scent Gallery, Scent Masking, Emissaries) fold into **Pheromone**. The Great Tree stays on the map as the **central economic node** and a **side-reward hub** that feeds Pheromone influence (and can feed the lab); controlling it is not a win. There is **no** "majority hold of Royal Chambers" rule.
 
-Unchanged in spirit from today's rules: kill or capture every rival queen / original Royal Chamber. The new military **progression** is **Caste Evolution** (section 3), which makes better combat units for both attack and defense. Caste Evolution is **not** a victory condition.
+**Counterplay:** everyone can **see when a player is close to a win**, so opponents can pivot: attack a capital, contest influence around the Great Tree, or hit the lab.
 
-Attackers who go underground still have to scout, dig quietly, and strike before they are traced. Defenders answer with units (Doorkeepers, Tremor Sentries, soldiers) and unit actions (Acid Spray, Cave-In, Sticky Venom), not buildings.
+### 2.1 Domination — capital and satellites
 
-### 2.2 Culture — pheromone Supercolony
+- Your **main queen's nest is the capital**: your strongest base.
+- Other nests you found are **satellites**.
+- You win Domination only by capturing **all remaining enemy queens** (every rival colony's capital queen), not just one.
+- When a queen is captured, **that colony is eliminated** and the attacker **takes its capital**. The killer plunders about **75%** of its stores (this matches `SPOILS_SHARE = 0.75` in `app/src/sim/systems/victory.ts`). If **your own** capital queen dies, you are out.
+- Caste Evolution (the War Chamber tree) makes better fighters; it is **not** a victory condition.
 
-Win by making your scent the dominant identity across the map: influence borders, demoralize rivals inside your scent field, and convert nests that are saturated with your scent.
+**OPEN:** what happens to that colony's **satellite nests** when its capital falls?
 
-- **Scent Gallery** is the culture building. It spends **secretions** (the same scarce resource as caste upgrades and some abilities), so a heavy culture push trades off military evolution and some defense tools.
-- **Scent Masking:** tunnels soaked with your colony's scent register only as faint signals to rivals, never clear ones. This is how a culture player sneaks an Emissary or a quiet route through.
-- **Sugar Ants** get Scent Masking for free. Nestmate recognition by smell is their specialty. Their unique path, **The Hidden Supercolony**, still fits: nests taken by Quiet Takeover count double toward Supercolony progress and can keep their original owner's look until the victory is declared.
+**Species tension (OPEN):** Sugar Ants were described as having many minor queens and no single-knockout capital. Confirm whether the capital / satellite model overrides that, or whether Sugar Ant satellites with minor queens work differently. Giant Amazonian Ants have an **idea, not a decision**: if the queen dies, a new breeder might take over after 3 turns with no production in between, once per match.
+
+### 2.2 Pheromone
+
+Win by holding **more than 50% of the map's influence**, centered on the **central Great Tree** economic node.
+
+- Reaching that threshold starts a **10-turn timer**.
+- If nobody **disrupts the hold** for those 10 turns, you win.
+- Opponents can **upgrade their pheromone output** to contest influence and break or prevent the timer.
+- **Scent Gallery** is the pheromone building. It spends **secretions** (the same scarce resource as caste upgrades and some abilities), so a heavy Pheromone push trades off military evolution and some defense tools.
+- **Scent Masking**, trails, Emissaries, and Sugar Ant scent tricks are how you spread or hide influence — not a separate culture win. Sugar Ants still get Scent Masking for free. Their old "Hidden Supercolony" / Quiet Takeover, if kept, is a **species way to gain or conceal influence**, not a fourth path.
 
 Real basis: colony identity is chemical. Trails, borders, and "are you one of us?" are all scent.
 
-### 2.3 Economic — the Great Tree
+**OPEN:** the exact influence formula (tiles, trail strength, Tree weight), what counts as disrupting the 10-turn hold, and the cost of pheromone-output upgrades.
 
-Win by developing and holding the **Great Tree**, a unique map landmark that is the richest food and sap source on the board. This is the economic victory: you do not have to wipe rivals if you can secure the tree's economy and meet the hold/development requirement (exact threshold is an open question).
+### 2.3 Knowledge / Evolution
 
-**Resource economy (proposed):**
+Win by researching the **entire evolution tree**. This is the same track previously called **Speciation**. It is **not** the same thing as Caste Evolution (stronger soldiers). ("Specialization" on the call was a mispronunciation of Speciation, confirmed as this same track.)
 
-| Resource | Role |
-|---|---|
-| Sugar / honeydew | Worker upkeep, movement, budding (Sugar Ants), some abilities |
-| Protein | Brood, especially soldiers and evolved castes |
-| Material | Chambers and digging |
-| Secretions | Caste Evolution, War Chamber, Scent Gallery, Sticky Venom and similar abilities |
-| Knowledge | Ordinary research, and one of two speciation currencies |
-| Genome points | Speciation victory only (see sections 2.4 and 3) |
-| Larvae | Population; every new ant costs a larva |
-| Scent | Trails, borders, culture victory (on tiles, not a stockpile) |
-
-A new worker costs **1 larva + 1 honeydew** (sugar). Chambers generally cost **6–10 material**.
-
-The Great Tree also feeds the other paths without being a shared win condition — see section 2.6.
-
-### 2.4 Speciation — the evolution *victory* (separate track)
-
-The evolution **win** is **Speciation**: your colony becomes a new species. It is **not** the same thing as evolving stronger soldiers. ("Specialization" on the call was a mispronunciation of Speciation, confirmed as the same track.) Side rewards on this track, if any, are worker-only and never buff combat units.
-
-| Step | What you do |
-|---|---|
-| **Living Lab** | The speciation building. You spend **Knowledge** and feed the lab non-combat inputs. |
-| Lab inputs | Fungus, honeydew, **Great Tree sap**, and studying neutral species. These produce **Genome points**. |
-| **Breakthrough Chamber** | The final project. You must **hold it for 10 turns**. |
-| If it is raided | The 10-turn countdown **pauses** (it does not complete, and it should not be completable by fighting). Protect it with units, not a building bonus. |
+- Completing the tree starts a **10-turn timer**.
+- If nobody **destroys your progress** during those 10 turns, you win.
+- **Living Lab** is the building. You spend **Knowledge** and feed the lab non-combat inputs (fungus, honeydew, **Great Tree sap**, studying neutral species) to produce **Genome points**.
+- The older "Breakthrough Chamber, hold 10 turns" rule is absorbed into this timer. Side rewards on this track, if any, are worker-only and never buff combat units.
 
 **Hard separation from military evolution is mandatory.** The rules are in section 3.
 
+**OPEN:** is "destroying progress" done by capturing the **Living Lab**, the **capital**, or both? What "held / not destroyed" means if units are fighting on its hex.
+
+### 2.4 Turn 80 cap
+
+**Turn 80** is still the hard cap (this matches `TURN_LIMIT = 80` in code). **OPEN:** if more than one colony is still alive at turn 80, is the **highest score** still the winner?
+
 ### 2.5 Side-by-side comparison
 
-| | Military (Domination) | Culture (Supercolony) | Economic (Great Tree) | Speciation (evolution win) |
-|---|---|---|---|---|
-| How you win | Eliminate every rival queen / original Royal Chamber | Your scent dominates nests and borders | Develop and hold the Great Tree | 10-turn Breakthrough hold after Living Lab work |
-| Main building | **War Chamber** (trains evolved fighters) | **Scent Gallery** | Tree camps / foraging infrastructure around the tree (open details) | **Living Lab**, then **Breakthrough Chamber** |
-| Currency | Protein + secretions (for caste tiers); larvae for armies | Scent + secretions | Food, material, sap, trade | **Knowledge + Genome points** |
-| How you earn it | Fighting, training, upgrading units | Spreading and maintaining scent | Foraging, trade, holding the tree | Non-combat lab work only |
-| Typical species lean | Fire Ants, Army Ants, Bullet Ants | Sugar Ants | Leafcutters, trade-heavy play | Leafcutters and research-leaning play |
-| Counterplay | Trace the raid, Cave-In the tunnel, meet them with units | Scent Refresh, Nestmate Recognition, killing galleries | Contest the tree, raid trade routes (replete ambushes) | Raid the Breakthrough Chamber so the hold pauses |
+| | Domination | Pheromone | Knowledge / Evolution |
+|---|---|---|---|
+| How you win | Capture **every** rival capital queen | Hold **>50%** map influence (centered on the Great Tree) for a **10-turn** uninterrupted timer | Research the **entire evolution tree**, then a **10-turn** timer unless progress is destroyed |
+| Main building | **War Chamber** (trains evolved fighters; does not itself win) | **Scent Gallery** | **Living Lab** |
+| Currency | Protein + secretions (for caste tiers); larvae for armies | Scent / influence + secretions | **Knowledge + Genome points** |
+| How you earn it | Fighting, training, upgrading units | Spreading and maintaining influence, especially around the Tree | Non-combat lab work only |
+| Typical species lean | Fire Ants, Army Ants, Bullet Ants | Sugar Ants, Weaver Ants | Leafcutters and research-leaning play |
+| How rivals stop it | Defend your capital; attack theirs | Contest influence; upgrade pheromone output; take or deny the Tree | Destroy the lab / progress (method OPEN) |
 
-A player can work on more than one path, but every larva, secretion, and turn spent on one is not spent on another.
+A player can work on more than one path, but every larva, secretion, and Labor point spent on one is not spent on another.
 
-### 2.6 The Great Tree as a cross-victory hub
+### 2.6 The Great Tree as a hub (not a victory)
 
-The tree is the economic win object, but it is also a **shared map prize** that helps the other paths without collapsing them into one:
+The Great Tree is a **unique central landmark**: the richest food and sap source, and the **center of Pheromone influence**. It is **not** a win condition.
 
-- **Economic:** controlling the tree is the victory itself.
-- **Speciation:** Great Tree sap is a lab input for Genome points. You can use sap without winning the economic path.
-- **Culture:** trails and scent around a famous landmark help Supercolony spread; they do not complete Speciation or Domination.
-- **Military:** the tree is a place worth fighting over (food, sap, and denying it to others). Winning a battle there does not grant Genome points or a culture win.
+- **Pheromone:** influence is centered here; holding or being pushed off the Tree matters for the 50% threshold.
+- **Knowledge / Evolution:** Great Tree sap is a lab input for Genome points. You can use sap without winning Pheromone.
+- **Domination:** the tree is a place worth fighting over (food, sap, denying it). Winning a battle there does not win Pheromone or Knowledge by itself.
+- Investing in the Tree still grants **side rewards** (see the side-rewards table). Those bonuses never complete a victory on their own.
 
 ### 2.7 Inter-colony trade — Trail Runners and repletes
 
@@ -166,57 +163,57 @@ Colonies can trade along surface trails (and quiet underground routes) using:
 - **Trail Runners** — fast workers that carry goods between nests or to the Great Tree.
 - **Repletes** — living storage ants (honeypot-style) that move or park food. A loaded replete on a trade route is a tempting ambush target.
 
-Trade supports the economic path and can feed a lab (honeydew, fungus, sap) or a Scent Gallery, but trade volume does not itself win Speciation or Domination. Because Listening Posts and Ambush Galleries were cut, catching a replete ambush is a **unit** job: station soldiers or a Tremor Sentry along the route.
+Trade can feed a lab (honeydew, fungus, sap) or a Scent Gallery, and it supports Tree-hub side rewards, but trade volume does not itself win Pheromone, Knowledge, or Domination. Catching a replete ambush is a **unit** job: station soldiers or a Tremor Sentry along the route.
 
 ---
 
-## 3. Caste Evolution and Speciation must never collapse into one track
+## 3. Caste Evolution and Knowledge / Evolution must never collapse into one track
 
 This was a hard requirement from the later call. Capture it as a rule, not a suggestion.
 
 **Caste Evolution** is how you get better military units (offense and defense).
-**Speciation** is a victory condition on a completely separate track.
+**Knowledge / Evolution** (formerly Speciation) is a victory condition on a completely separate track.
 
-| | Caste Evolution (military progression) | Speciation (victory) |
+| | Caste Evolution (military progression) | Knowledge / Evolution (victory) |
 |---|---|---|
-| Building | **War Chamber** | **Living Lab**, then the **Breakthrough Chamber** |
+| Building | **War Chamber** | **Living Lab** (completing the evolution tree starts the 10-turn timer) |
 | Currency | Protein + secretions | Knowledge + Genome points |
 | How you earn it | Training and upgrading fighters | Research plus **non-combat** lab inputs: fungus, honeydew, Great Tree sap, studying neutral species |
-| Finish | Strongest army (helps you fight; does not win by itself) | The 10-turn Breakthrough hold |
+| Finish | Strongest army (helps you fight; does not win by itself) | Complete the evolution tree, then a 10-turn timer unless progress is destroyed |
 | What it does | Unlocks stronger unit types | You become a new species and win |
 
 **Separation rules (all of these must hold):**
 
 1. Caste tiers give **zero** Genome points.
-2. Kills and battles give **zero** Knowledge toward Speciation and **zero** Genome points.
+2. Kills and battles give **zero** Knowledge toward the Knowledge / Evolution win and **zero** Genome points.
 3. Genome points come **only** from non-combat lab work.
-4. Speciation techs **never** buff **combat** units. Worker-only lab side rewards (Efficient Foragers, Skilled Diggers, Lean Metabolism, Hardy Brood) are allowed; they must not improve soldiers or other fighting castes. See the side-rewards principle above.
+4. Knowledge / Evolution techs **never** buff **combat** units. Worker-only lab side rewards (Efficient Foragers, Skilled Diggers, Lean Metabolism, Hardy Brood) are allowed; they must not improve soldiers or other fighting castes. See the side-rewards principle above.
 5. The two tracks share **no** currency, **no** building, and **no** tech.
 
-A pure military build — even one that reaches Super-Major or Red Tide — cannot accidentally or deliberately complete the Speciation victory. A player may invest in both, but progress never crosses the line.
+A pure military build — even one that reaches Super-Major or Red Tide — cannot accidentally or deliberately complete the Knowledge / Evolution victory. A player may invest in both, but progress never crosses the line.
 
 ### 3.1 Caste Evolution details
 
-The full **Military Tree** and **Unit progression ladder** are in the next sections. Under the **Rome model**, every species can unlock all four military roles (Swarm, Heavy, Striker, Ranged), with one **signature** role that is stronger and unique. The Nursery still trains only a weak, defense-only generic Soldier (plus workers and utility castes). The signature **Tier 1 warrior** is trainable the moment the **War Chamber** is built, with no research. Standard-role T1s take a small unlock (proposed 4 protein + 2 secretions). T2 is 10 protein + 6 secretions per line; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and 1 turn. Upkeep is 0.25 / 0.5 / 1 food by tier. The in-game Ember Swarm / raft faction is now named **Fire Ants** (*Solenopsis invicta*); they share the **Swarm** signature with Sugar Ants (aggressive vs evasive). The code faction id remains `red_ants` for now. **Giant Amazonian Ants** (*Dinoponera*) are a design-only Heavy signature; the roster now has 12 species, of which the 6 newest are also design-only.
+The full **Military Tree** and **Unit progression ladder** are in the next sections. Under the **Rome model**, every species can unlock all four military roles (Swarm, Heavy, Striker, Ranged), with one **signature** role that is stronger and unique. The Nursery still trains only a weak, defense-only generic Soldier (plus workers and utility castes). The signature **Tier 1 warrior** is trainable the moment the **War Chamber** is built, with no research. Standard-role T1s take a small unlock (proposed 4 protein + 2 secretions). T2 is 10 protein + 6 secretions per line; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and **4 Labor** (placeholder; this replaces the old 1-turn rule). Upkeep is 0.25 / 0.5 / 1 food by tier. The in-game Ember Swarm / raft faction is now named **Fire Ants** (*Solenopsis invicta*); they share the **Swarm** signature with Sugar Ants (aggressive vs evasive). The code faction id remains `red_ants` for now. **Giant Amazonian Ants** (*Dinoponera*) are a design-only Heavy signature; the roster now has 12 species, of which the 6 newest are also design-only.
 
 ## Military Tree
 
-This is military *progression* (Caste Evolution), not a victory condition. It must stay separate from Speciation (section 3). **Names and numbers in this section are a first draft for balance sims.**
+This is military *progression* (Caste Evolution), not a victory condition. It must stay separate from Knowledge / Evolution (section 3). **Names and numbers in this section are a first draft for balance sims.** Build, train, research, and upgrade **times** are Labor costs in §5.7; the old "1 turn" upgrade is superseded.
 
 ### Unlock, costs, upkeep, upgrades, side rewards, separation
 
 | Rule | Detail |
 |---|---|
-| **War Chamber** | Costs **10 material + 4 secretions**. Building it immediately lets you train your species' **signature Tier 1 warrior**, with no research. |
-| **Train a unit** | **1 larva + 2 protein + 1 honeydew** at Tier 1 (same for signature and standard). |
+| **War Chamber** | Costs **10 material + 4 secretions** and **20 Labor** (placeholder). Building it immediately lets you train your species' **signature Tier 1 warrior**, with no research. |
+| **Train a unit** | Tier 1: **6 Labor** (placeholder) and **1 larva + 2 protein + 1 honeydew** (same for signature and standard). T2 units: **10 Labor**; T3 units: **16 Labor**; T2/T3 resource costs TBD. |
 | **Unlock a standard role's T1** | Proposed **4 protein + 2 secretions**, so the signature role is the natural opener. |
-| **Unlock Tier 2** | **10 protein + 6 secretions**, one-time per caste line (signature or standard). |
-| **Unlock Tier 3** | **20 protein + 12 secretions**, and Tier 2 already done, one-time per caste line. |
+| **Unlock Tier 2** | **20 Labor** (placeholder) and **10 protein + 6 secretions**, one-time per caste line (signature or standard). |
+| **Unlock Tier 3** | **35 Labor** (placeholder) and **20 protein + 12 secretions**, and Tier 2 already done, one-time per caste line. |
 | **New fighters** | Hatch at the currently unlocked tier of the chosen role line. |
-| **Upgrades** | An existing fighter upgrades **one tier** along its own role line in the War Chamber for **2 protein + 1 secretion**, and takes **1 turn**. The older veteran / elite upgrades fold into this tree. |
+| **Upgrades** | An existing fighter upgrades **one tier** along its own role line in the War Chamber for **2 protein + 1 secretion** and **4 Labor** (placeholder; replaces "1 turn"). Bullet Ants' Venom Refinement halves that Labor. The older veteran / elite upgrades fold into this tree. |
 | **Upkeep** | Per fighter, by tier: Tier 1 **0.25 food**, Tier 2 **0.5 food**, Tier 3 **1 food**. (This includes the standard Ranged line.) |
 | **Side rewards** (kept even if you never finish a domination win) | **Tier 2** unlocks **Forager Escort** (safer caravans). **Tier 3** grants **+1 protein from hunts**. These do not grant Knowledge or Genome points. |
-| **Separation** | No tier unlock, tier upgrade, or kill gives Knowledge or Genome points. Speciation techs never buff **combat** units. The two tracks share no currency, building, or tech. |
+| **Separation** | No tier unlock, tier upgrade, or kill gives Knowledge or Genome points. Knowledge / Evolution techs never buff **combat** units. The two tracks share no currency, building, or tech. |
 | **Before the War Chamber** | The Nursery can train a weak, **defense-only generic Soldier** so you are not defenseless. That Soldier is not a rung on the species ladder and does not evolve into T2/T3. There is no separate "basic warrior" below Tier 1 — that idea was rejected because it would be a dead-end unit. |
 
 Evolved castes are stronger at **both attacking and defending**. Late-game defense is these units, not buildings.
@@ -339,7 +336,7 @@ Thomas's decision. **All numbers below are proposals for balance sims.**
 **Non-military passives**
 
 1. **Canopy Foragers:** **+15% protein and honeydew** gathering. Real basis: *Paraponera* workers forage alone in the rainforest canopy for nectar and small prey.
-2. **Venom Refinement:** War Chamber tier research costs **25% fewer secretions**, and upgrading an existing ant is **instant** (normally 1 turn).
+2. **Venom Refinement:** War Chamber tier research costs **25% fewer secretions**, and upgrading an existing ant costs **half the Labor** (placeholder 4 → 2). This replaces the earlier "instant upgrades" wording.
 3. **Hardened by Pain:** each time a unit evolves a tier it gets a permanent **+1 attack** and **+1 HP**, so a unit evolved T1 → T3 beats a freshly trained T3. This rewards keeping veterans alive.
 
 #### Ranged units as defense
@@ -410,7 +407,7 @@ Winning a matchup gives a **moderate edge** (proposed, for balance sims to tune:
 **Design goal: skill expression through mixed armies.** The game should reward a **signature core** plus **standard units** that cover weak spots, and switching compositions mid-match. Going all-in on the signature role is still a **valid, readable plan**, but it should be beatable, never a dominant strategy. Existing support for that:
 
 - Every species can unlock the other three roles as standard lines.
-- The cheap **1-turn upgrade** (2 protein + 1 secretion) lets a player pivot fast along a line.
+- The cheap upgrade (**4 Labor** placeholder, 2 protein + 1 secretion) lets a player pivot fast along a line.
 - Scouting and underground stealth make "what's the enemy building?" a real question.
 - Ranged needs melee in front of it, so a pure turret line is incomplete.
 
@@ -449,15 +446,15 @@ The original December 1 base-building card listed **eight** core nest structures
 | Structure | Cost | Role |
 |---|---|---|
 | **Royal Chamber** | Starting (not built) | The queen's home. Losing it eliminates the colony (Sugar Ants remain the exception: many minor queens / no single knockout capital). |
-| **Nursery** | 8 material | Once built, this is where the queen lays visible larvae (until then they are laid in the Royal Chamber). You tap a larva underground to pick a **utility or early-defense caste**: workers, scouts (Crumb Scout for Sugar Ants), repletes, Diggers, Doorkeepers, Tremor Sentries, or a weak **defense-only generic Soldier**. Species T1 warriors are trained only after the War Chamber is built. Finished units **pop out instantly in that chamber**. The Nursery also speeds brood development and can still raise the larvae cap (growth effects, not combat buffs). |
-| **Food Chamber** | 10 material, 3 turns | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
+| **Nursery** | 8 material + **15 Labor** (placeholder) | Once built, this is where the queen lays visible larvae (until then they are laid in the Royal Chamber). You tap a larva underground to start a Labor project for a **utility or early-defense caste**: workers, scouts (Crumb Scout for Sugar Ants), repletes, Diggers, Doorkeepers, Tremor Sentries, or a weak **defense-only generic Soldier**. Species T1 warriors are trained only after the War Chamber is built. The Nursery grants **+1 Labor** to unit projects and can still raise the larvae cap (growth effects, not combat buffs). Finished units **pop out instantly in that chamber**. |
+| **Food Chamber** | 10 material; Labor TBD (was "3 turns") | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
 | **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
-| **War Chamber** | 10 material + 4 secretions | Unlocks the Rome-model combat ladder: the signature T1 warrior is trainable immediately (no research); each standard role's T1 takes a small unlock; T2 and T3 unlock per line. Existing fighters upgrade one tier here (2 protein + 1 secretion, 1 turn). New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
-| **Scent Gallery** | Secretions (exact cost open) | Culture / Supercolony building. |
-| **Living Lab** | Open | Speciation building; leads to the Breakthrough Chamber. |
+| **War Chamber** | 10 material + 4 secretions + **20 Labor** (placeholder) | Unlocks the Rome-model combat ladder: the signature T1 warrior is trainable immediately (no research); each standard role's T1 takes a small unlock; T2 and T3 unlock per line as Labor projects. Existing fighters upgrade one tier here (2 protein + 1 secretion, **4 Labor** placeholder). Grants **+2 Labor** to military projects. New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
+| **Scent Gallery** | Secretions (exact cost open) + **20 Labor** (placeholder) | **Pheromone** building (influence). |
+| **Living Lab** | Resource cost open + **25 Labor** (placeholder) | **Knowledge / Evolution** building. Completing the evolution tree starts the 10-turn win timer. |
 | *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
 
-**Where new ants appear, and the War Chamber rally point:** On the turn a larva finishes, the unit **pops out instantly in the chamber where it grew** (the Royal Chamber, or the Nursery once built). It never appears already standing on a rally hex.
+**Where new ants appear, and the War Chamber rally point:** When the Labor on a cocoon fills, the unit **pops out instantly in the chamber where the project was** (the Royal Chamber, or the Nursery once built). It never appears already standing on a rally hex.
 
 The War Chamber **does** have a rally point, as an **optional auto-move** (this closes the old open question). If a rally point is set, newly popped-out units **march there automatically**. If it is unset, they **stay hidden underground**. That preserves the stealth choice (surface enemies cannot see what you are building) without forcing micromanagement. From there, the route up to the nest's **center hex** is the exit to the surface, and a natural choke.
 
@@ -466,7 +463,7 @@ Species-unique production buildings already in data (Venom Gallery for Bullet St
 ### 5.2 Suggested build order
 
 1. **Nursery** first (larvae are laid there, development is faster, and you can start choosing castes underground).
-2. **Food Chamber** (10 material, 3 turns, +2 main food / turn) so growth can accelerate.
+2. **Food Chamber** (10 material, Labor TBD, +2 main food / turn) so growth can accelerate.
 3. **Granary** so stores (and sieges) do not cap out.
 4. **One victory or military building**, depending on the path: War Chamber, Scent Gallery, Living Lab, or Great Tree infrastructure.
 
@@ -502,18 +499,183 @@ Real basis: new ant colonies are started by queens after a nuptial flight, or in
 Thomas's decision. Larvae are on-map things you can see and tap underground, not a silent number.
 
 1. **Laying.** On the queen's turn she lays **visible larvae underground** in a chamber: the **Royal Chamber**, or the **Nursery** once it is built. How many come from the food-driven brood meter (each fill = 1 larva). None if the queen is dead. The larvae cap still applies.
-2. **Choosing a caste.** Each larva is a clickable entity on the underground map. Tapping it (while you are underground) lets you pick the unit it becomes and pays the cost. Example: a species Tier 1 warrior (or the Nursery's generic Soldier) costs **1 larva + 2 protein + 1 honeydew**.
-3. **Growing in place.** The larva stays in that chamber and develops for the required turns, with a turns-left countdown shown on it. A Nursery speeds development (it subtracts a turn, as today).
-4. **Pop-out.** On the turn it finishes, the unit **pops out instantly in that same chamber**.
+2. **Choosing a caste.** Each larva is a clickable entity on the underground map. Tapping it (while you are underground) lets you pick the unit it becomes, pays the resource cost, and starts a **Labor project**. Example: a species Tier 1 warrior (or the Nursery's generic Soldier) costs **1 larva + 2 protein + 1 honeydew** and **6 Labor** (placeholder). See §5.7.
+3. **Cocoon.** The tapped larva **is** the project. It stays in that chamber as a **cocoon with a progress ring**. This **replaces** the older "grows for N turns" rule. A Nursery adds Labor to unit projects rather than subtracting a turn.
+4. **Pop-out.** When the Labor fills, the unit **pops out instantly in that same chamber**.
 5. **Stay hidden or go up.** The player may **keep it underground** — surface enemies cannot see what you are building — or **move it up** via the route to the nest's **center hex**, which is the nest's exit point to the surface. If a War Chamber **rally point** is set, the new unit marches there automatically after it pops out; if the rally is unset, it stays hidden in the chamber.
 
 There is **no top-bar larvae counter** and **no decorative brood-pile prop** (including no x4 badges). Those are removed from the design.
 
 **Implications.** Because new units are built underground, **counter-scouting matters**: a Tremor Sentry or a digging scout can reveal that a rival is raising troops. The **center hex** is the only way out to the surface, so it is a choke point you can hold or that a raider can camp.
 
-**Brood raiding.** An enemy unit that reaches the underground brood chamber (Royal Chamber or Nursery) can carry off 1 larva per turn, which then hatches for them. (Tschinkel 1992 brood raiding; see the biology brief.)
+**Brood raiding.** An enemy unit that reaches the underground brood chamber (Royal Chamber or Nursery) can carry off 1 larva or **one cocoon** per turn. A stolen larva then hatches for them. A stolen cocoon **loses its progress** and hatches for the raider. (Tschinkel 1992 brood raiding; see the biology brief.)
 
 **What today's code does instead:** eggs are a silent Dawn tick, larvae exist only as a ledger number, new ants appear in the Royal Chamber, and a single static decorative brood-pile prop sits in the nest. None of the visible-larva loop above is implemented.
+
+### 5.7 Production (Labor)
+
+Thomas's decision. **All Labor numbers in this section are PLACEHOLDERS flagged for tuning.**
+
+This supersedes the older "larva grows for N turns" rule and the "upgrade takes 1 turn" rule. Nest buildings and unit training are **projects** paid in resources at start and completed with **Labor points (LP)**.
+
+#### Model
+
+1. Each **nest** (capital or satellite) generates Labor points per turn.
+2. The player picks a project. Labor accumulates on the head of that nest's queue until the total is reached, then the project completes.
+3. Each nest has its **own queue** (like a Civ city), **max 5 projects**.
+4. **Resource costs are paid when a project starts.** Labor is the build time.
+5. **Leftover Labor** in a turn rolls into the next project in that nest's queue.
+6. **Unit projects use a larva:** the tapped larva **is** the project. It is shown as a **cocoon with a progress ring**. When the Labor fills, the unit **pops out instantly in that chamber** (then may stay hidden or march if a rally is set — same as §5.6).
+
+#### Labor sources (per nest, per turn)
+
+All values PLACEHOLDERS.
+
+| Source | Labor | Notes |
+|---|---|---|
+| Royal Chamber | **+2** | Only if the queen is alive. |
+| Each worker set to **Tend** inside the nest | **+1** | Foraging workers bring in resources instead — a real tradeoff. |
+| Nursery | **+1** | **Unit projects only.** |
+| War Chamber | **+2** | **Military projects only:** units, tier research, upgrades. |
+| **Feed the Brood** | **+1** | Spend **2 honeydew**, once per turn per nest. |
+| Species passives | TBD | See species kits. |
+
+#### Labor costs (with existing resource costs)
+
+All Labor values PLACEHOLDERS. Resource costs listed here are the current design; T2 / T3 / Young Queen **resource** costs are still TBD.
+
+| Project | Labor (placeholder) | Resources |
+|---|---|---|
+| Worker, scout, or replete | 4 | 1 larva + 1 protein. The resource-loop honeydew sink also lists **1 honeydew** for workers — **OPEN**, reconcile. |
+| Signature or standard **T1** warrior (and the Nursery's generic Soldier, proposed) | 6 | 1 larva + 2 protein + 1 honeydew |
+| **T2** unit | 10 | 1 larva + resources TBD |
+| **T3** unit | 16 | 1 larva + resources TBD |
+| Upgrade an existing ant one tier | 4 | 2 protein + 1 secretion. This **replaces** "1 turn." |
+| Research T2 (per caste line) | 20 | 10 protein + 6 secretions |
+| Research T3 (per caste line) | 35 | 20 protein + 12 secretions |
+| Nursery | 15 | 8 material |
+| War Chamber | 20 | 10 material + 4 secretions |
+| Living Lab | 25 | resource cost still open |
+| Scent Gallery | 20 | secretions cost still open |
+| Young Queen / Nuptial Flight | 25 | 1 larva + resources TBD |
+
+**OPEN:** Labor for Food Chamber, Granary, Diggers, Doorkeepers, Tremor Sentries, Trail Runners, and unlocking a standard role's T1 (resources: proposed 4 protein + 2 secretions). **OPEN:** does "T2 unit or ranged" mean T1 ranged also costs 10 Labor? Default until decided: T1 ranged uses the T1 warrior cost (6), T2 / T3 ranged use 10 / 16.
+
+**Bullet Ants — Venom Refinement (updated):** War Chamber tier research still costs **25% fewer secretions**. Upgrades cost **half the Labor** (placeholder 4 → 2), not instant.
+
+**Skilled Diggers** (proposed Speciation / Knowledge side reward) said "builds and tunnels 1 turn faster." Nest *projects* now use Labor; that bonus SHOULD be reinterpreted as a Labor discount (exact value OPEN). Digging tunnel hexes remains a unit action measured in turns unless later converted.
+
+#### Swapping and canceling
+
+- Swapping projects is allowed **any time**. Progress on the old project is **saved and paused for 10 turns**, then **lost**.
+- Cancel **before any Labor** has gone in: **full resource refund**.
+- Cancel **after** any Labor has gone in: **no refund**.
+
+#### Combat effects on Labor
+
+- An enemy unit in **any underground nest hex**: that nest produces **half Labor**.
+- An enemy **holding the Royal Chamber**: **no Labor**. If the queen dies, **no new larvae** (building projects keep saved progress).
+- A **cocoon can be stolen** by a brood raid: progress is lost, and it **hatches for the raider**.
+- An enemy **camping the center hex**: **−25% Labor**.
+
+#### Pacing targets (placeholders for tuning)
+
+Expected Labor per nest: about **3** at start (Royal Chamber +2 and maybe one Tend worker), about **8** by turn 20, about **14** by turn 40.
+
+| Target | About turn |
+|---|---|
+| Nursery | 5 |
+| War Chamber | 10–12 |
+| Tier 2 research | 20 |
+| Tier 3 research | 35 |
+| Victories possible | from 50 |
+
+**Tuning rule:** no single project should take more than **8 turns** at the Labor expected for that stage. T1 units should take about **2 turns** early and **1 turn** mid-game. **More nests = more queues** (expansion is how you speed up).
+
+#### Where today's code differs
+
+There is no Labor system. Brood is a silent queue with `mature_turns` in `nest.ts` / `entities.ts`. Jobs in `jobs.ts` are `forage`, `muster`, `explore`, `guard`, `nurse`, and `hold` — there is no **Tend** job. Underground workers already build and dig from the nest panel (`homeWorkers` in `nest.ts`). Upgrades and chambers have no Labor cost.
+
+### 5.8 AI under threat
+
+The three victory paths are in **section 2**. This section is how an AI colony behaves when its nest is threatened. **Numbers are PLACEHOLDERS for tuning.**
+
+**Alert:** an enemy is within **3 hexes of the center hex**.
+
+**Crisis:** an enemy is **inside the nest**.
+
+**All species** (shared response):
+
+- Recall fighters within **6 hexes**.
+- Fire **Alarm Pheromone**.
+- Jump the production queue to **emergency T1 warriors**.
+- Switch workers to **Tend**.
+
+**Species overlays** (on top of the shared response):
+
+| Species | Under threat |
+|---|---|
+| **Fire Ants** | Everything swarms out. They **never retreat**. |
+| **Sugar Ants** | **Evacuate:** bud a minor queen toward a safe satellite; use Scent Masking to scatter workers. |
+| **Army Ants** | **Counter-raid** the attacker's nest. **PROPOSED:** move the queen to a new nest **once per match** (real army-ant emigration / bivouac shift). |
+| **Bullet Ants** | Strikers **dive the attackers**. Nest **Don't Touch** if T3 is researched. |
+| **Leafcutters** | Turtle up: ranged stack on the **center hex**; Diggers **Cave-In** the approach tunnels. |
+| **Giant Amazonian Ants** | Heavies hold the line. **IDEA, not a decision:** if the queen dies, a new breeder takes over after **3 turns** with no production in between, **once per match**. |
+| The other six design-only species | Shared rules only until their kits exist. |
+
+**Other AIs:** a rival whose queen is threatened gets **+30% targeting weight** (leaders get dogpiled).
+
+### 5.9 Resource loop
+
+Thomas's decision. **All numbers in this section are PLACEHOLDERS for tuning.** This is how protein, honeydew, and secretions are produced and spent. Material stays as it is today (gathered from leaf / material nodes and from digging). Design intent: **protein is war fuel**, **honeydew keeps the colony running**, **secretions are the planned bottleneck**.
+
+Honeydew is the same ledger resource as **sugar** in today's code unless a split is later approved. The older phrase "upkeep in food" is now specified as **honeydew**. **OPEN:** or the species' main food instead.
+
+#### Sources
+
+**Protein**
+
+- **Prey nodes** (insect carcasses): hold **12**, then despawn and **respawn elsewhere after 8 turns**.
+- **Hunts:** fighters or scouts kill neutral bugs and give **+3** protein.
+- **Enemy bodies** after fights (protein from casualties).
+
+**Honeydew**
+
+- **Aphid herds** on plant tiles: renewable **2/turn**, max **10** stored on the tile.
+- **Nectar flowers:** hold **8**, return after **6 turns**.
+- **Great Tree sap** (also a lab input).
+
+**Secretions — not gathered.** Each nest **converts 1 protein + 1 honeydew into 1 secretion per turn** (toggleable). The **War Chamber adds a second slot** (a second conversion per turn if the nest has one).
+
+#### Gathering and trips
+
+- A **worker carries 2**.
+- A **replete carries 6 honeydew** at **half speed**.
+- **Efficient Foragers** (proposed Knowledge-track side reward) gives **+1 per trip**.
+- A **trip** = travel to the node, **1 turn to load**, return to **any nest entrance**.
+- Trip length in turns ≈ **(2 × distance ÷ speed) + 1**.
+- Workers move **2 hexes/turn**, or **3 on their own scent trail**.
+- **Foraging workers do not add Labor.** Tending workers do (see §5.7).
+- **Raiders can kill loaded workers and steal their cargo.**
+
+#### Sinks
+
+| Resource | Spent on |
+|---|---|
+| **Protein** | Eggs (**1**); T1 units (**2**); tier research (**10 / 20**); upgrades (**2**); secretion conversion (1 per tick). |
+| **Honeydew** | Feed the Brood (**2** for +1 Labor); workers (**1**) — see the OPEN in §5.7; units (**1**); fighter upkeep **0.25 / 0.5 / 1** by tier; Living Lab / Genome inputs; trade; budding. |
+| **Secretions** | War Chamber (**4**); tier research (**6 / 12**); upgrades (**1**); Scent Gallery; abilities such as Sticky Venom (**2**). |
+
+#### Where today's code differs (`jobs.ts`, `nest.ts`, `movement.ts`, `worldFactory.ts`, `ledger.ts`)
+
+- Ledger resources are **sugar, protein, material, larvae, knowledge**. There is **no honeydew alias**, **no secretions**, and **no Genome points**.
+- Resource nodes are placed at worldgen with amounts around **25–50** and **regenerate in place** each turn (`NODE_REGEN`: sugar 1.5, protein 0.8, material 1). They do **not** hold 12 and respawn elsewhere, and there are no distinct aphid-herd / nectar-flower / prey-carcass types with the new caps.
+- Gathering is **not** a load-and-return trip: in the FORAGE phase, a worker standing on (or, for Media Cutters, next to) a node harvests immediately (`gather_per_turn`, already **2** for a Forager).
+- Worker **speed in `castes.json` is 3**, not 2. Own-trail movement in `movement.ts` costs **half MP** if the colony has the Pheromone Trails effect (so a speed-3 worker is closer to 6 hexes on a trail, not 3). Layer switch at an entrance costs **1 MP**.
+- Jobs are `forage` / `muster` / `explore` / `guard` / `nurse` / `hold`. There is no Tend vs forage Labor tradeoff. `nurse` stays home and, with other underground workers, digs and builds from the nest panel.
+- Army Ants already gain protein from kills (`plunder`, `PLUNDER_PROTEIN = 1.5` in `combat.ts`) — a species rule, not a global "bodies after fights" grant.
+- Queen eggs already cost **1 protein** (`egg_cost` on the queen caste). Upkeep is typed per caste and any shortfall is paid from generic food (`consumeFood` spends sugar first, then protein).
+- Secretion conversion does not exist.
 
 ---
 
@@ -558,7 +720,7 @@ Defense is:
 | Mid | Phalanxes, Trap-Jaw Pickets, Acid Spray, Sticky Venom, Tremor Sentries | Punishes small raids. |
 | Late | Burst Guards, Cave-In Diggers, Caste Evolution Tiers 2–3, optional techs (e.g. Acid Spray lasting 5 turns, Phalanx +2 defense per ant, Keen Antennae, Quiet Steps) | Stops armies, at a high cost in larvae, protein, and secretions. |
 
-Strong defense pulls from offense and culture because secretions and larvae are shared.
+Strong defense pulls from offense and Pheromone because secretions, larvae, and Labor are shared.
 
 ### 6.3 Species twists (unit behavior only)
 
@@ -624,10 +786,10 @@ A long offensive tunnel still costs material and time and makes noise while it i
 
 ### 7.4 How this plays on each victory path
 
-- **Military:** attackers scout, dig quietly, and strike before they are traced. Defenders listen, rally units to the path, and Cave-In if they have a Digger in reach. Killing the queen still eliminates a colony.
-- **Culture:** Scent Masking keeps your routes faint. A stealthy Emissary or Sugar Ant infiltration is the culture player's underground tool.
-- **Economic:** Tremor Sentries and soldiers, not posts, watch trade routes for replete ambushers.
-- **Speciation:** the Breakthrough Chamber is a raid target. A Sentry and a standing force nearby are the insurance; a raid **pauses** the 10-turn hold.
+- **Domination:** attackers scout, dig quietly, and strike the **capital** before they are traced. Defenders listen, rally units to the path, and Cave-In if they have a Digger in reach. Killing a capital queen eliminates that colony; you still have to take every remaining rival queen to win the match.
+- **Pheromone:** Scent Masking keeps your routes faint. A stealthy Emissary or Sugar Ant infiltration helps spread or hide influence, especially toward the Great Tree. Contesting or disrupting a 10-turn influence hold can happen above or below.
+- **Trade / Tree hub:** Tremor Sentries and soldiers, not posts, watch trade routes for replete ambushers.
+- **Knowledge / Evolution:** the lab (and the 10-turn timer after the tree is complete) is a raid target. A Sentry and a standing force nearby are the insurance. How progress is destroyed is OPEN (§2.3).
 
 ---
 
@@ -635,24 +797,36 @@ A long offensive tunnel still costs material and time and makes noise while it i
 
 1. **Free core-structure slot.** What, if anything, replaces the cut Guard Post / Guard Gallery? Leave it empty unless a non-defensive building earns the space.
 2. **Food-to-egg curve.** How much extra main food should raise the egg rate, and what is the cap?
-3. **Great Tree victory threshold.** How long must you hold it, and what "development" steps are required? How unique is the tree (one per map vs. rare)?
+3. **Great Tree hub details.** The Tree is not a win path. How unique is it (one central tree is the current rule)? What are the side-reward milestone *contents*? How much does the Tree weigh in the Pheromone influence formula?
 4. **Secretions and Genome points.** New ledger resources, or can secretions fold into an existing one without breaking the Speciation / Caste Evolution split? (Genome points must stay separate.)
 5. **Genome point rates** and Living Lab cost — not specified on the call.
-6. **Scent Gallery cost** and the exact Supercolony percentage / nest count needed to win.
+6. **Scent Gallery resource cost** and the Pheromone **influence formula** (the win threshold is **>50%**, already decided). What counts as disrupting the 10-turn hold? What do pheromone-output upgrades cost?
 7. **Is Tremor Sentry + dirt piles + nest vibration enough** now that the Listening Post is cut? If detection feels too weak, the answer should still be a unit or a tech, not a building.
 8. **Cave-In in enemy tunnels.** Can a Digger use it offensively under a rival nest, or only as a home defense action?
 9. **Phalanx, Trap-Jaw Picket, Burst Guard, Quiet Steps, Keen Antennae** — kept here as unit tactics / techs from earlier cards; confirm they are in scope.
 10. **Army Ants and permanent buildings.** They still should not build a normal nest. How do Nursery / War Chamber / Living Lab map onto a bivouac, if at all?
 11. **Pantry Satellite.** Rebuild the hidden launch-point design, or keep the current simple chamber until after this review?
-12. **Breakthrough raid:** confirm pause (not reset, not reduced) when the chamber is attacked, and what "held" means if units are fighting on its hex.
+12. **Knowledge / Evolution timer — destroying progress.** Completing the evolution tree starts a 10-turn timer. Is progress destroyed by capturing the **Living Lab**, the **capital**, or both? What happens if units are fighting on its hex? (This replaces the older Breakthrough-Chamber pause question.)
 13. **Fog of war priority.** Almost all of section 7 depends on it.
 14. *(Settled — see decision log item 16.)* The War Chamber has an **optional rally point**: units still pop out in their chamber; if a rally is set they march there automatically; if it is unset they stay hidden underground.
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
-16. **Side-reward contents still TBD** for the Great Tree milestone *contents* at 10/25/40%, and for the four proposed Speciation worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
+16. **Side-reward contents still TBD** for Great Tree *hub* milestones (no longer percent of an economic victory) and for the four proposed Knowledge / Evolution worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
 17. **Quieter Fire Ant soldiers.** An earlier card asked whether Fire Ant soldiers can lower digging/movement noise (with or instead of the Quiet Steps tech). The design name is now **Fire Ants** (*Solenopsis invicta*); the code faction id is still `red_ants`, and there is no current `red_ants` rule-bend for this. Confirm it as a Fire Ant trait, keep it only as the Quiet Steps tech, or drop it.
 18. *(Settled — see decision log item 22.)* The **Rome model**: every species can unlock all four roles (Swarm, Heavy, Striker, Ranged), with one signature role and standard versions of the rest. This replaces the earlier (a)/(c) lean.
 19. *(Settled — see decision log item 23.)* **Fire Ants' signature is Swarm (aggressive).** They share the role with Sugar Ants (evasive Swarm). The old Ranged proposal is dropped. Ember Swarm / Sting Brigade / Red Tide are their signature line again.
 20. *(Settled — see decision log item 23.)* **Raider is Army Ants' take on Striker**, which keeps the system at four roles.
+21. **All Labor values** in §5.7 are placeholders for tuning, including building Labor for Food Chamber, Granary, and utility units (Digger, Doorkeeper, Tremor Sentry, Trail Runner) and the Labor cost to unlock a standard role's T1.
+22. **T2 / T3 unit and Young Queen / Nuptial Flight resource costs** are TBD. Does T1 ranged use the T1 warrior Labor (6) or the higher "T2 unit or ranged" Labor (10)?
+23. **Worker training cost conflict.** §5.7 lists worker / scout / replete as 1 larva + 1 protein. §5.9 lists a honeydew sink of 1 for workers. Reconcile.
+24. **Upkeep currency.** Fighter upkeep 0.25 / 0.5 / 1 is now specified as **honeydew**. OPEN: or the species' main food instead?
+25. **Turn 80 score fallback.** If more than one colony is alive at the hard cap, is the highest score still the winner?
+26. **Satellites when a capital falls.** What happens to that colony's other nests?
+27. **Sugar Ant capital exception.** Does the many-minor-queens / no-single-knockout idea survive the capital / satellite model?
+28. **Sugar Ant economy / pheromone passives** were requested but never drafted. Proposed passives (for approval) are in `COLONY_SPEC.md` §10 / open questions: Replete Pantries, Trail Foragers, and cheaper budding. Not approved until review.
+29. **Line names still TBD** for several signature lines (Leafcutter T2/T3, Sugar Ant T2/T3, Giant Amazonian, and all six newest species).
+30. **Ranged attack animation** (mandible launch vs spit vs a mix) is still OPEN for the standard line.
+31. **Army Ants — buildings and the proposed once-per-match queen move** under threat. How do Nursery / War Chamber / Living Lab map onto a bivouac, if at all?
+32. Bullet Ant kit numbers, the Crazy Ants hard-counter magnitude, the +25%/−25% soft-counter edge, signature +15%, and all other numeric proposals remain balance-sim placeholders.
 
 ---
 
@@ -685,4 +859,9 @@ Later rows win when they conflict with earlier ones.
 23. **Signature roster update.** Leafcutters' signature is **Ranged**, not Heavy: leaf-blade projectiles (a game liberty — real leafcutters cut and carry leaves, they do not throw them); named line TBD, anchored by **Leaf Slinger**; Atta / Shield / Colossus Majors are no longer their signature line. **Giant Amazonian Ants** (*Dinoponera*) are a new, design-only sixth faction whose signature is **Heavy** (largest-ant scale, heavy armor, painful sting; line names TBD). Idea, not a decision: a queenless colony led by a dominant worker, so the colony could survive if its "queen" falls. Runner-up Giant Forest Ants (*Camponotus gigas*) rejected as the same genus as Sugar Ants. **Fire Ants** are **Swarm (aggressive)** and **share** that role with **Sugar Ants (evasive Swarm)**; the Fire Ants Ranged proposal is dropped, and Ember Swarm / Sting Brigade / Red Tide are their signature line again. Former open questions 19 and 20 are closed: Army Ant Raider is their take on Striker. A Species roster table lists all six factions. (The "no Bullet Ant passives" note in this entry is superseded by item 24.)
 24. **Bullet Ants species kit (draft).** Back-loaded power curve: weakest basics early, solid mid-game, dominant late. T1 Bullet Striker is about −10% vs a standard Striker, with no signature bonus and no military passives. The signature +15% switches on at T2 (Venom Striker), which also unlocks 24-Hour Agony (−12% attack and healing halved for 1 turn, refresh on a new hit, no stack) and Don't Touch (1 sting damage back to a melee attacker, once every 2 turns; nests only after T3). T3 Agony Striker unlocks Dread Reputation (−5% attack aura on T3 units only; a kill Shakes only 1 adjacent enemy, −1 move, for 1 turn). These military passives are nerfed from an earlier draft. Non-military passives: Canopy Foragers (+15% protein and honeydew gathering), Venom Refinement (War Chamber tier research costs 25% fewer secretions; upgrades are instant), and Hardened by Pain (each evolution grants permanent +1 attack and +1 HP, so a T1→T3 veteran beats a fresh T3). All numbers are proposals for balance sims. The Bullet Ant signature bonus starting at T2 is the exception to the usual signature-from-T1 rule.
 25. **12-species roster; Red Ants renamed Fire Ants.** The design name of the aggressive Swarm faction is now **Fire Ants** (*Solenopsis invicta*); Ember Swarm / Sting Brigade / Red Tide stay, and the code faction id remains `red_ants` for now. The Species roster expands to 12, with columns for genus, signature role, worker size, weapon, real behavior, and gameplay hook. New design-only species: Weaver Ants (*Oecophylla*, Ranged/acid), Trap-Jaw Ants (*Odontomachus*, Striker), Exploding Ants (*Colobopsis explodens*, Defense specialist), Turtle Ants (*Cephalotes*, Heavy/fortress), Matabele Ants (*Megaponera analis*, Raider), and Tawny Crazy Ants (*Nylanderia fulva*, Swarm/detox). Role tally: 3 Swarm, 2 Striker, 2 Raider, 2 Ranged, 2 Heavy, 1 Defense specialist. Crazy Ants hard-countering Fire Ants is a deliberate, biology-grounded exception to the soft-counters principle (LeBrun et al., *Science* 2014), proposed for balance. Real-rivalry flavor and runner-ups (Bull Ants, Driver Ants, *Polyergus*, Honeypot Ants, Argentine Ants) are listed, with sources.
+26. **Production (Labor).** Each nest generates Labor points and runs its own project queue (max 5). Resources are paid at start; Labor is build time; leftover Labor rolls forward. A tapped larva *is* the unit project and is shown as a cocoon with a progress ring; when Labor fills, the unit pops out in the chamber (this replaces "grows N turns"). Upgrade time is 4 Labor, not 1 turn. Bullet Ants' Venom Refinement is "upgrades cost half the Labor," not instant. All Labor numbers are placeholders. Swapping, refunds, combat Labor penalties, and pacing targets are in §5.7.
+27. **Resource loop.** Protein comes from prey nodes (hold 12, respawn elsewhere after 8 turns), hunts (+3), and enemy bodies. Honeydew comes from aphid herds (2/turn, max 10), nectar flowers (hold 8, return after 6 turns), and Great Tree sap. Secretions are not gathered: each nest converts 1 protein + 1 honeydew into 1 secretion per turn (toggleable); the War Chamber adds a second slot. Gathering is a load-and-return trip (worker carries 2, replete 6 honeydew at half speed; workers move 2 hexes/turn, 3 on own trail). Foraging workers do not add Labor. Design intent: protein is war fuel, honeydew runs the colony, secretions are the planned bottleneck. Upkeep is specified as honeydew (OPEN: or the species' main food). Material stays as-is. All numbers are placeholders. Today's code differs (in-place node regen, instant harvest, worker speed 3, half-MP trails, no secretions).
+28. **Three victory paths (supersedes four).** The only wins are (1) **Domination**, capital and satellite model: you must capture **all** enemy capital queens, not just one; a captured queen eliminates that colony and the attacker takes its capital; (2) **Pheromone**: hold **>50%** of map influence, centered on the central Great Tree, then a 10-turn timer if nobody disrupts the hold; opponents can upgrade pheromone output to contest it; (3) **Knowledge / Evolution**: research the entire evolution tree, then a 10-turn timer if nobody destroys your progress. The stand-alone culture / Supercolony win and the Great Tree economic win are removed as win paths; culture tools fold into Pheromone; the Tree remains a node and side-reward hub. There is no majority-hold-of-chambers rule. Everyone can see when a player is close to a win. Turn 80 remains the hard cap. OPEN: (a) is highest score still the winner at turn 80? (b) is Knowledge progress destroyed by capturing the Living Lab / capital? (c) what happens to satellite nests when their capital falls?
+29. **AI under threat.** Alert at an enemy within 3 hexes of the center hex; crisis when an enemy is inside the nest. All species: recall fighters within 6 hexes, fire Alarm Pheromone, jump the queue to emergency T1 warriors, switch workers to Tend. Species overlays: Fire Ants swarm out and never retreat; Sugar Ants evacuate (bud a minor queen, Scent Masking); Army Ants counter-raid (proposed: move the queen once per match); Bullet Ants' Strikers dive, nest Don't Touch if T3 is researched; Leafcutters turtle up with ranged on the center hex and Digger Cave-Ins; Giant Amazonian Heavies hold the line (idea: a new breeder after 3 turns, once per match). Other design-only species use the shared rules until their kits exist. A threatened rival queen gets +30% targeting weight.
+
 
