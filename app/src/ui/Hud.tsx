@@ -11,6 +11,7 @@ import { CHAMBER_ICON } from './labels';
 import { GOLD, INK, MUTED, PANEL, ui } from './theme';
 
 const BIOME_LABEL: Record<string, string> = {
+  great_tree: 'Great Tree',
   grass: 'Grass', leaf_litter: 'Leaf litter', rock_flat: 'Pebble flat', flower_meadow: 'Meadow',
   puddle: 'Puddle', soil: 'Soil', clay: 'Clay', sand: 'Sand', root_tangle: 'Roots',
   bedrock: 'Bedrock', bare_soil: 'Bare soil', tunnel: 'Tunnel', groundwater: 'Groundwater',
@@ -98,7 +99,7 @@ export function describeHex(world: World, h: Hex | null, layer: Layer): string {
   const owner = t.owner && layer === Layer.UNDERGROUND && world.colonies[t.owner] ? ` (${world.colonies[t.owner].faction.name})` : '';
   const cost = biomes[t.biome]?.move_cost;
   parts.push(`${name}${owner}${cost && cost >= 99 ? ' · impassable' : ''}`);
-  for (const n of world.nodesAt(h, layer)) if (n.amount >= 1) parts.push(`${n.type} ${Math.floor(n.amount)}`);
+  for (const n of world.nodesAt(h, layer)) if (n.amount >= 1) parts.push(`${n.kind ?? n.type} ${Math.floor(n.amount)}`);
   for (const c of world.colonyList()) {
     const rec: Record<string, number> = {};
     for (const m of c.living()) if (m.q === h.q && m.r === h.r && m.layer === layer) rec[CASTE_LABEL[m.caste] ?? m.caste] = (rec[CASTE_LABEL[m.caste] ?? m.caste] ?? 0) + 1;

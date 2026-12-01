@@ -1,4 +1,5 @@
 /** Builds a new match: 2-5 colonies (you + AI rivals from the base-game ant roster). */
+import { createDuelMap, duelStarts, seedDuelNodes } from './duelMap';
 import { hasTag } from './defs';
 import { Colony, MemberState, makeNode, memberDef, memberRole, placeMember } from './entities';
 import { DIRECTIONS, Hex, HexLayout, Layer, SQRT3, add, distance, neighbors, scale, spiral } from './hex';
@@ -45,10 +46,9 @@ const ROT = (h: Hex, k: number): Hex => {
   return x;
 };
 
-/** Entrance hexes evenly spaced on a ring (2 seats: the classic mirrored pair). */
+/** Entrance hexes evenly spaced on a ring. */
 function startPositions(n: number, radius: number): { at: Hex; dirIdx: number }[] {
-  const ring = Math.max(2, n === 2 ? Math.trunc(radius * 0.6) : radius - 3);
-  if (n === 2) return [0, 3].map((d) => ({ at: scale(DIRECTIONS[d], ring), dirIdx: d }));
+  const ring = Math.max(2, radius - 3);
   const unit = new HexLayout(1);
   const out: { at: Hex; dirIdx: number }[] = [];
   for (let i = 0; i < n; i++) {
@@ -77,8 +77,10 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
   const w = new World();
   w.seed = seed;
   const R = radius ?? radiusFor(seats.length);
-  w.map.generate(R, seed);
-  const starts = startPositions(seats.length, R);
+  const duel = seats.length === 2;
+  if (duel) w.map = createDuelMap();
+  else w.map.generate(R, seed);
+  const starts = duel ? duelStarts() : startPositions(seats.length, R);
 
   seats.forEach((seat, i) => {
     const { at, dirIdx } = starts[i];
@@ -118,6 +120,11 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
     w.colonies[c.id] = c;
   });
 
+  if (duel) {
+    seedDuelNodes(w, NODE_REGEN);
+    return w;
+  }
+
   // Resource nodes: a fair set near each nest, the rest scattered fairly.
   const rng = new Rng(seed + 1);
   const cols = w.colonyList();
@@ -144,29 +151,6 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
       if (cols.every((c) => distance(c.entrance, x) >= 2)) coords.push(x);
     }
   };
-  if (cols.length === 2) {
-    // classic duel: a sugar + protein + material source by each nest, everything mirrored
-    const e = cols[0].entrance;
-    const near: [Hex, string][] = [[{ q: e.q - 2, r: e.r + 1 }, SUGAR], [{ q: e.q, r: e.r - 2 }, PROTEIN], [{ q: e.q - 3, r: e.r - 1 }, MATERIAL]];
-    for (const [h, type] of near) {
-      for (const x of [h, { q: -h.q, r: -h.r }]) dry(x);
-      place(h, type, 40);
-      place({ q: -h.q, r: -h.r }, type, 40);
-    }
-    const half = coords.filter((h) => h.q + h.r * 0.5 > 0.01 || (Math.abs(h.q + h.r * 0.5) < 0.01 && h.r > 0));
-    const count = Math.max(4, Math.trunc(coords.length / 14));
-    for (let i = 0; i < count * 4 && id < count * 2; i++) {
-      const h = half[rng.int(half.length)];
-      const amount = Math.round(rng.range(25, 50));
-      const type = types[Math.floor(id / 2) % 3];
-      const mirror = { q: -h.q, r: -h.r };
-      if (used.has(`${h.q},${h.r}`) || used.has(`${mirror.q},${mirror.r}`)) continue;
-      if (!coords.some((c) => c.q === mirror.q && c.r === mirror.r)) continue;
-      place(h, type, amount);
-      place(mirror, type, amount);
-    }
-    return w;
-  }
   // 3+ colonies: the same starter set (rotated to face the centre) for every nest...
   const NEAR: [Hex, string][] = [[{ q: -2, r: 1 }, SUGAR], [{ q: 0, r: -2 }, PROTEIN], [{ q: -1, r: 2 }, MATERIAL]];
   for (const c of cols) {
@@ -201,7 +185,8 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
  * long matches don't starve out and nobody gets favoured.
  */
 export function spawnNodes(w: World): void {
-  if (w.turn % 5 !== 0) return;
+  // The fixed duel has permanent regenerating pockets. Legacy duels retain their drops.
+  if (w.turn % 5 !== 0 || w.map.get({ q: 0, r: 0 }, Layer.SURFACE)?.biome === 'great_tree') return;
   const rng = new Rng(w.seed * 31 + w.turn);
   const cols = w.colonyList();
   const type = [PROTEIN, SUGAR, PROTEIN, MATERIAL][(w.turn / 5) % 4];

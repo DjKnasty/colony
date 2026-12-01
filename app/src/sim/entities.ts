@@ -8,7 +8,10 @@ import { Hex, Layer } from './hex';
 import { Amounts, ResourceLedger } from './ledger';
 
 // --- Resource nodes ----------------------------------------------------------
+export type FoodSource = 'prey' | 'aphids' | 'nectar';
+
 export interface ResourceNode {
+  kind?: FoodSource;
   id: string;
   /** sugar | protein | material */
   type: string;

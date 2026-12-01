@@ -101,6 +101,7 @@ function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
   for (const t of tiles) {
     const c = layout.toPixel(t);
     const hasUnits = stacks.has(key(t));
+    if (t.biome === 'great_tree') d.greatTree(c.x, c.y, s);
     if (t.entrance) d.nest(world.colonies[t.owner], layer, c.x, c.y, s);
     const n = nodesHere.get(key(t));
     if (n) d.node(n, c.x, c.y + (hasUnits || t.entrance ? -0.3 * s : 0), s);
@@ -186,6 +187,15 @@ class Draw {
     const size = s * (0.75 + 0.35 * frac);
     this.shadow(x + s * 0.05, y + size * 0.28, size * 0.42, 0.35);
     this.sprite(this.art.props[`node_${n.type}`], x, y, size);
+  }
+
+  greatTree(x: number, y: number, s: number) {
+    this.shadow(x, y + s * 0.25, s * 0.64, 0.4);
+    this.canvas.drawRect(Skia.XYWHRect(x - s * 0.12, y - s * 0.25, s * 0.24, s * 0.66), this.paint('#725032'));
+    this.canvas.drawCircle(x - s * 0.25, y - s * 0.25, s * 0.41, this.paint('#385d36'));
+    this.canvas.drawCircle(x + s * 0.23, y - s * 0.28, s * 0.42, this.paint('#507d41'));
+    this.canvas.drawCircle(x, y - s * 0.54, s * 0.39, this.paint('#698e48'));
+    this.plate('Great Tree', x, y + s * 0.56, s, undefined);
   }
 
   nest(col: Colony | undefined, layer: Layer, x: number, y: number, s: number) {
