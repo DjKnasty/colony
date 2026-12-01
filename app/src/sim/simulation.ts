@@ -23,6 +23,7 @@ import { Phase } from './phases';
 import { advanceResearch } from './research';
 import { planAI } from './systems/ai';
 import { rollWorldEvents } from './systems/events';
+import { applyTraitsDawn } from './systems/traits';
 import { spreadAndDecayScent } from './systems/scent';
 import { applyUpkeep } from './systems/upkeep';
 import { checkVictory } from './systems/victory';
@@ -132,6 +133,7 @@ export class Simulation {
 
   private phaseDawn(): void {
     const w = this.world;
+    applyTraitsDawn(w);
     for (const c of w.colonyList()) {
       if (c.eliminated) continue;
       const r = this.report.colonies[c.id];

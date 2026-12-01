@@ -1,11 +1,12 @@
 /**
  * Victory (GDD 9, M1): Domination. A colony is eliminated when its queen dies
- * (Queen's Court: killed in her Royal Chamber or starved). The last colony
- * standing wins and captures the fallen nest. Safety net: at TURN_LIMIT the
+ * (Queen's Court: killed in her Royal Chamber or starved); her killer captures
+ * the nest. Capture every rival Royal Chamber (last colony standing) to win;
+ * if your own queen dies you lose at once. Safety net: at TURN_LIMIT the
  * highest score wins (GDD Score victory).
  */
 import { MemberState } from '../entities';
-import { Layer } from '../hex';
+import { Layer, distance } from '../hex';
 import type { World } from '../world';
 
 export const TURN_LIMIT = 80;
@@ -20,7 +21,10 @@ export function checkVictory(world: World): string | null {
   for (const c of world.colonyList()) {
     if (c.eliminated || c.queen()) continue;
     c.eliminated = true;
-    const victor = world.colonyList().find((o) => o.id !== c.id && !o.eliminated);
+    // the nest goes to whoever killed the queen (else the nearest surviving colony)
+    const killer = c.flags.killed_by ? world.colonies[`col${c.flags.killed_by}`] : undefined;
+    const others = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated);
+    const victor = killer && !killer.eliminated ? killer : others.sort((a, b) => distance(a.entrance, c.entrance) - distance(b.entrance, c.entrance))[0];
     // the fallen nest is captured: its tunnels take the victor's scent, survivors scatter
     for (const m of c.living()) m.state = MemberState.DEAD;
     if (victor) {
@@ -31,7 +35,13 @@ export function checkVictory(world: World): string | null {
     world.logEvent({ kind: 'victory', colonies: [c.id], text: `${c.faction.name}' queen is dead. Their nest falls${victor ? ` to ${victor.faction.name}` : ''}.` });
   }
   const alive = world.colonyList().filter((c) => !c.eliminated);
-  if (alive.length === 1 && world.colonyList().length > 1) {
+  const humans = world.colonyList().filter((c) => !c.isAI);
+  if (humans.length && humans.every((c) => c.eliminated) && alive.length) {
+    // every human player is out: the match is over for them (strongest survivor takes it)
+    alive.sort((a, b) => score(world, b.id) - score(world, a.id));
+    world.winner = alive[0].id;
+    world.winReason = 'domination';
+  } else if (alive.length === 1 && world.colonyList().length > 1) {
     world.winner = alive[0].id;
     world.winReason = 'domination';
   } else if (alive.length === 0) {

@@ -26,6 +26,7 @@ import { TurnReportSheet } from './ui/TurnReport';
 import { UnitPanel } from './ui/UnitPanel';
 import { ui } from './ui/theme';
 
+const DEBUG_TAPS = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 type Mode = { kind: 'normal' } | { kind: 'dig' } | { kind: 'build'; chamber: string };
 type Panel =
   | { kind: 'none' } | { kind: 'nest' } | { kind: 'tech' } | { kind: 'menu' }
@@ -93,6 +94,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   const onTapHex = useCallback(
     (h: Hex | null) => {
       if (game.resolving) return;
+      if (DEBUG_TAPS) console.log('tap', JSON.stringify(h), JSON.stringify(group), [...targetKeys].join('|'));
       if (!h) {
         clearSel();
         setMode({ kind: 'normal' });
@@ -120,10 +122,12 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       if (group) {
         if (targetKeys.has(hkey(at))) {
           const preview = game.preview(group, at, castesArg);
+          if (DEBUG_TAPS) console.log('preview', preview.ok, preview.error);
           if (preview.ok) setPanel({ kind: 'battle', from: group, to: at, castes: castesArg, preview });
           return;
         }
-        if (reachKeys.has(hkey(at))) {
+        const ownThere = !(at.q === group.q && at.r === group.r && at.layer === group.layer) && game.localGroupAt(at).length > 0;
+        if (reachKeys.has(hkey(at)) && !ownThere) {
           const r = game.order('move_group', { from: group, to: at, ...(castes ? { castes } : {}) });
           if (r.ok) {
             setSelected(h);

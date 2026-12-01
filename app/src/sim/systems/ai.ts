@@ -11,13 +11,13 @@
  *    the attack collapses.
  * Workers are handled by the shared forage autopilot.
  */
-import { caste, casteExtra, hasTag } from '../defs';
+import { caste, hasTag } from '../defs';
 import { attackTargets, resolveAttack, strength } from '../combat';
 import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
 import { Layer, distance } from '../hex';
 import { stepToward } from '../autopilot';
 import { HexOnLayer, hkey, mpLeft, onLayer } from '../movement';
-import { buildableChambers, chamberSites, diggable } from '../nest';
+import { broodOptions, buildableChambers, chamberSites, diggable } from '../nest';
 import { executeInstantOrder } from '../orders';
 import { techList } from '../research';
 import type { World } from '../world';
@@ -26,21 +26,12 @@ import type { World } from '../world';
 export const AI_EARLIEST_ATTACK = 14;
 export const AI_LATE_GAME = 28;
 
-const TECH_PRIORITY: Record<string, string[]> = {
-  red_ants: ['brood_care', 'pheromone_trails', 'excavation', 'nestmate_recognition', 'caste_polyethism', 'alarm_pheromones', 'trophallaxis', 'tandem_running', 'living_structures', 'aphid_herding', 'nuptial_flight'],
-  leafcutters: ['symbiont_bacteria', 'brood_care', 'excavation', 'nestmate_recognition', 'pheromone_trails', 'trophallaxis', 'alarm_pheromones', 'nuptial_flight', 'aphid_herding', 'caste_polyethism', 'tandem_running'],
-};
-const CHAMBER_PRIORITY: Record<string, string[]> = {
-  red_ants: ['nursery', 'granary', 'raft_chamber', 'guard_post', 'granary', 'guard_post'],
-  leafcutters: ['nursery', 'fungus_garden', 'granary', 'guard_post', 'granary', 'guard_post'],
-};
-
 export function planAI(world: World): void {
   for (const c of world.colonyList()) {
     if (c.eliminated || world.winner) continue;
     if (c.isAI) aiTurn(world, c);
     // player's advisor (nest panel toggle): keep the brood queue fed
-    else if (c.flags.auto_brood) brood(world, c, rival(world, c));
+    else if (c.flags.auto_brood) brood(world, c);
   }
 }
 
@@ -48,8 +39,39 @@ function run(world: World, c: Colony, type: string, payload: Record<string, unkn
   return executeInstantOrder(world, { colony: c.id, type, payload });
 }
 
+/** Military strength the AI weighs a colony by (army + a share of its gatherers). */
+export function armyStrength(c: Colony): number {
+  return strength(c.living().filter((m) => memberRole(m) === 'soldier' || memberRole(m) === 'specialist')) +
+    0.4 * strength(c.living().filter((m) => memberRole(m) === 'worker'));
+}
+
+/**
+ * Pick which rival to fight: the best ratio of my strength to theirs, discounted
+ * by distance. Sticky while an attack is under way so the army doesn't dither.
+ */
+export function pickTarget(world: World, c: Colony): Colony | undefined {
+  const alive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated);
+  if (!alive.length) return undefined;
+  const sticky = c.flags.target ? world.colonies[`col${c.flags.target}`] : undefined;
+  if (sticky && !sticky.eliminated && c.flags.attacking) return sticky;
+  const mine = Math.max(1, strength(c.living().filter(isSoldier)));
+  let best = alive[0];
+  let bestScore = -Infinity;
+  for (const o of alive) {
+    const ratio = mine / Math.max(1, armyStrength(o));
+    const score = ratio / (1 + distance(c.entrance, o.entrance) / 8);
+    if (score > bestScore) {
+      bestScore = score;
+      best = o;
+    }
+  }
+  c.flags.target = Number(best.id.replace(/\D/g, '')) || 0;
+  return best;
+}
+
+/** kept for callers that only need "an" opponent */
 export function rival(world: World, c: Colony): Colony | undefined {
-  return world.colonyList().find((o) => o.id !== c.id && !o.eliminated);
+  return pickTarget(world, c);
 }
 
 const isSoldier = (m: ColonyMember) => memberRole(m) === 'soldier' || memberRole(m) === 'specialist' || !!m.data.draft;
@@ -71,17 +93,20 @@ export function threats(world: World, c: Colony): ColonyMember[] {
 }
 
 export function aiTurn(world: World, c: Colony): void {
-  const foe = rival(world, c);
+  const foe = pickTarget(world, c);
   research(world, c);
   nest(world, c);
-  brood(world, c, foe);
-  if (foe) army(world, c, foe);
+  brood(world, c);
+  if (foe) {
+    army(world, c, foe);
+    infiltrate(world, c, foe);
+  }
 }
 
 function research(world: World, c: Colony) {
   if (c.research.current) return;
   const avail = new Set(techList(c).filter((t) => t.status === 'available').map((t) => t.tech.id));
-  const pick = (TECH_PRIORITY[c.factionId] ?? []).find((id) => avail.has(id)) ?? [...avail][0];
+  const pick = (c.faction.ai?.tech_priority ?? []).find((id) => avail.has(id)) ?? [...avail][0];
   if (pick) run(world, c, 'set_research', { tech: pick });
 }
 
@@ -89,7 +114,7 @@ function nest(world: World, c: Colony) {
   const sites = chamberSites(world, c);
   const opts = buildableChambers(c);
   const counts: Record<string, number> = {};
-  for (const id of CHAMBER_PRIORITY[c.factionId] ?? []) {
+  for (const id of c.faction.ai?.chamber_priority ?? []) {
     counts[id] = (counts[id] ?? 0) + 1;
     if (c.chamberCount(id) >= counts[id]) continue;
     const o = opts.find((x) => x.id === id);
@@ -105,17 +130,21 @@ function nest(world: World, c: Colony) {
   }
 }
 
+/** Next army unit type from the faction's AI playbook (cycled), if it can be raised now. */
 function soldierCaste(c: Colony, n: number): string {
-  if (c.factionId === 'leafcutters') {
-    const major = caste('atta_major');
-    if (c.living().length >= casteExtra<number>(major, 'min_population', 0)) return 'atta_major';
-    return 'media_cutter';
-  }
-  return n % 3 === 2 ? 'soldier' : c.faction.castes.includes('ember_swarm') ? 'ember_swarm' : 'soldier';
+  const ai = c.faction.ai;
+  const list = ai?.army?.length ? ai.army : c.faction.castes.filter((id) => caste(id).role === 'soldier');
+  const pick = list[n % list.length] ?? ai?.gatherer ?? 'worker';
+  const opt = broodOptions(c).find((o) => o.caste.id === pick);
+  if (opt && !opt.ok && /needs/.test(opt.why) && ai?.army_fallback) return ai.army_fallback;
+  return pick;
 }
 
-function brood(world: World, c: Colony, foe: Colony | undefined) {
-  const gatherer = c.faction.castes.includes('media_cutter') ? 'media_cutter' : 'worker';
+function brood(world: World, c: Colony) {
+  const ai = c.faction.ai;
+  const gatherer = ai?.gatherer ?? c.faction.castes.find((id) => caste(id).role === 'worker') ?? 'worker';
+  const nurse = c.faction.castes.find((id) => hasTag(caste(id), 'nurse'));
+  const scout = c.faction.castes.find((id) => caste(id).role === 'scout' && !hasTag(caste(id), 'infiltrator'));
   for (let i = 0; i < 3 && c.brood.length < 4; i++) {
     const counts = c.countByCaste();
     const queued = (id: string) => c.brood.filter((b) => b.caste === id).length;
@@ -126,16 +155,30 @@ function brood(world: World, c: Colony, foe: Colony | undefined) {
     const myArmy = strength(c.living().filter(isSoldier));
     let pick: string;
     const fed = c.ledger.get('sugar') > 8 && c.ledger.get('protein') > 6;
-    if (n('minim') < 2) pick = 'minim';
+    if (nurse && n(nurse) < 2) pick = nurse;
     else if (threat > myArmy) pick = soldierCaste(c, soldiers);
     else if (gatherers < Math.min(AI_KEEP_GATHERERS + 2, 6 + Math.floor(world.turn / 3))) pick = gatherer;
-    else if (n('scout') < (world.turn > 12 ? 2 : 1)) pick = 'scout';
+    else if (ai?.infiltrator && n(ai.infiltrator) < (world.turn > 6 ? ai.infiltrators ?? 1 : 1)) pick = ai.infiltrator;
+    else if (scout && n(scout) < (world.turn > 12 ? 2 : 1)) pick = scout;
     else pick = fed ? soldierCaste(c, soldiers) : gatherer;
     let r = run(world, c, 'queue_brood', { caste: pick });
-    if (!r.ok && pick !== gatherer && pick !== 'minim') r = run(world, c, 'queue_brood', { caste: gatherer });
+    if (!r.ok && pick !== gatherer && pick !== nurse) r = run(world, c, 'queue_brood', { caste: gatherer });
     if (!r.ok) break;
   }
-  void foe;
+}
+
+/** Spies (Crumb Scouts): park next to the target's entrance and raid its pantry. */
+function infiltrate(world: World, c: Colony, foe: Colony) {
+  const spies = c.living().filter((m) => hasTag(memberDef(m), 'infiltrator'));
+  if (!spies.length) return;
+  const cache = new Map<string, Map<string, number>>();
+  const gate = onLayer(foe.entrance, Layer.SURFACE);
+  for (const m of spies) {
+    m.data.job = 'hold';
+    if (m.layer === Layer.SURFACE && distance(m, foe.entrance) <= 1) continue;
+    if (mpLeft(m, c) <= 0) continue;
+    stepToward(world, c, { q: m.q, r: m.r, layer: m.layer }, [m], gate, cache);
+  }
 }
 
 function soldierGroups(c: Colony): { at: HexOnLayer; members: ColonyMember[] }[] {
@@ -171,7 +214,7 @@ function army(world: World, c: Colony, foe: Colony) {
   const cache = new Map<string, Map<string, number>>();
   let mine = c.living().filter(isSoldier);
   let myStr = strength(mine);
-  const foeStr = strength(foe.living().filter(isSoldier)) + 0.4 * strength(foe.living().filter((m) => memberRole(m) === 'worker'));
+  const foeStr = armyStrength(foe);
   const near = threats(world, c);
   let attacking = (c.flags.attacking ?? 0) > 0;
   // draft surplus gatherers that fight (Media Cutters, Foragers with attack >= 1)
@@ -180,7 +223,13 @@ function army(world: World, c: Colony, foe: Colony) {
     m.data.draft = 1;
     m.data.job = 'muster';
   }
-  mine = c.living().filter(isSoldier);
+  // With several rivals alive, keep a small garrison home so nobody walks in behind us.
+  const rivalsAlive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length;
+  const all = c.living().filter(isSoldier).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const garrisonN = rivalsAlive > 1 ? Math.min(2, Math.floor(all.length / 4)) : 0;
+  for (const m of all) delete m.data.garrison;
+  for (const m of all.slice(0, garrisonN)) m.data.garrison = 1;
+  mine = all.slice(garrisonN);
   myStr = strength(mine);
   const foeSoldiers = foe.living().filter((m) => memberRole(m) === 'soldier').length;
   const ready =
@@ -199,7 +248,11 @@ function army(world: World, c: Colony, foe: Colony) {
   const gate = onLayer(c.entrance, Layer.SURFACE);
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
-  for (const { at, members } of soldierGroups(c)) {
+  for (const { at, members: grp } of soldierGroups(c)) {
+    const keep = grp.filter((m) => m.data.garrison);
+    const members = grp.filter((m) => !m.data.garrison);
+    if (keep.length) garrison(world, c, at, keep, cache);
+    if (!members.length) continue;
     if (tryAttack(world, c, at, members, attacking)) continue;
     let target: HexOnLayer;
     if (defending) {
@@ -214,6 +267,14 @@ function army(world: World, c: Colony, foe: Colony) {
     tryAttack(world, c, end, moved, attacking);
     if (!attacking && !defending && hkey(end) === hkey(gate)) for (const m of moved) m.data.job = 'guard';
   }
+}
+
+/** Garrison: hold the gate, hit anything that walks up to it. */
+function garrison(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], cache: Map<string, Map<string, number>>) {
+  const gate = onLayer(c.entrance, Layer.SURFACE);
+  if (tryAttack(world, c, at, members, false)) return;
+  if (hkey(at) !== hkey(gate) && members.some((m) => mpLeft(m, c) > 0)) stepToward(world, c, at, members, gate, cache);
+  for (const m of members) m.data.job = 'guard';
 }
 
 export { hasTag, memberDef };

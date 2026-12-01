@@ -3,9 +3,11 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { World } from '../sim';
 import { PROP_SOURCES } from '../render/art';
+import { useArmed } from './Sheet';
 import { GOLD, INK, MUTED, ui } from './theme';
 
 export function EndScreen({ world, colonyId, onNewGame, onMenu, onView }: { world: World; colonyId: string; onNewGame: () => void; onMenu: () => void; onView: () => void }) {
+  const armed = useArmed(600);
   const won = world.winner === colonyId;
   const me = world.colonies[colonyId];
   const rival = world.colonyList().find((c) => c.id !== colonyId)!;
@@ -18,7 +20,7 @@ export function EndScreen({ world, colonyId, onNewGame, onMenu, onView }: { worl
     ['Ants lost', me.stats.losses], ['Food gathered', Math.round(me.stats.food_gathered)], ['Chambers', me.chambers.length], ['Techs', me.research.known.length],
   ];
   return (
-    <View style={[StyleSheet.absoluteFill, styles.root]}>
+    <View style={[StyleSheet.absoluteFill, styles.root]} pointerEvents={armed ? 'auto' : 'box-only'}>
       <Image source={won ? PROP_SOURCES.nest_mound : PROP_SOURCES.brood_pile} style={styles.art} />
       <Text style={[styles.title, { color: won ? GOLD : '#e0574a' }]}>{title}</Text>
       <Text style={styles.why}>{why}</Text>

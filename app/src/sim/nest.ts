@@ -4,7 +4,7 @@
  * workers at home (any worker-caste member underground, e.g. nurse minims) do
  * the building and digging, so it's driven from the nest panel, not unit micro.
  */
-import { CasteDef, biomes, caste, casteExtra, chamber, chambers } from './defs';
+import { CasteDef, biomes, caste, casteExtra, chamber, chambers, factionHasRule } from './defs';
 import { bonus, hasEffect, techSum } from './effects';
 import { Colony, memberDef, memberRole } from './entities';
 import { Hex, Layer, neighbors } from './hex';
@@ -38,6 +38,11 @@ export function applyCaps(c: Colony): void {
 export function eggsPerTurn(c: Colony): number {
   const q = c.queen();
   if (!q) return 0;
+  // Army Ants' march cycle: breed while camped (Statary), no eggs on the march (Nomadic)
+  if (factionHasRule(c.faction, 'march_cycle')) {
+    if (c.flags.nomadic) return 0;
+    return casteExtra<number>(memberDef(q), 'eggs_per_turn', 1) + (c.faction.eggs_bonus ?? 0) + 1 + bonus(c, 'eggs');
+  }
   return casteExtra<number>(memberDef(q), 'eggs_per_turn', 1) + (c.faction.eggs_bonus ?? 0) + bonus(c, 'eggs');
 }
 
@@ -72,7 +77,9 @@ export function broodOptions(c: Colony): { caste: CasteDef; ok: boolean; why: st
       const d = caste(id);
       const minPop = casteExtra<number>(d, 'min_population', 0);
       let why = '';
+      const needs = casteExtra<string>(d, 'requires_chamber', '');
       if (c.living().length < minPop) why = `needs ${minPop} pop`;
+      else if (needs && c.chamberCount(needs) < 1) why = `needs ${chamber(needs).name}`;
       else if (!c.ledger.canAfford(d.cost as Record<string, number>)) why = c.ledger.get(LARVAE) < (d.cost.larvae ?? 0) ? 'no larvae' : 'too costly';
       return { caste: d, ok: !why, why, turns: broodTurns(c, id) };
     });
@@ -136,6 +143,7 @@ export function chamberCost(c: Colony, id: string): Record<string, number> {
 }
 
 export function buildableChambers(c: Colony): { id: string; ok: boolean; why: string; cost: Record<string, number> }[] {
+  if (factionHasRule(c.faction, 'no_chambers')) return []; // Army Ants: the bivouac is made of their own bodies
   return Object.values(chambers)
     .filter((d) => d.buildable !== false && (!d.faction || d.faction === c.factionId))
     .map((d) => {

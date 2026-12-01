@@ -47,6 +47,28 @@ export interface FactionDef {
   /** extra eggs per turn (Red Ants: fast growth) */
   eggs_bonus?: number;
   rule_bends: Record<string, boolean>;
+  /** techs known from turn 1 */
+  start_techs?: string[];
+  /** one-line pitch for the New Game screen */
+  tagline?: string;
+  /** AI playbook as data, so new species need no AI code */
+  ai?: FactionAI;
+}
+
+export interface FactionAI {
+  tech_priority: string[];
+  chamber_priority: string[];
+  /** unit type that gathers */
+  gatherer: string;
+  /** army unit types, cycled in order */
+  army: string[];
+  /** used when an army type can't be raised (cost, prerequisites) */
+  army_fallback?: string;
+  /** spy / infiltrator unit type and how many to keep */
+  infiltrator?: string;
+  infiltrators?: number;
+  /** forage parties sent for building material */
+  material_parties?: number;
 }
 
 export interface ChamberDef {

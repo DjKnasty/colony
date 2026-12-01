@@ -80,6 +80,33 @@
     "entrance_defense": 1
    },
    "blurb": "+3 armor for defenders here, +1 at the entrance."
+  },
+  {
+   "id": "pantry_satellite",
+   "name": "Pantry Satellite",
+   "faction": "sugar_ants",
+   "cost": {
+    "material": 6
+   },
+   "max": 2,
+   "effects": {
+    "food_cap": 20,
+    "sugar_per_turn": 1
+   },
+   "blurb": "Hidden sugar stash: +20 food storage and +1 sugar a turn (Sweet Tooth)."
+  },
+  {
+   "id": "venom_gallery",
+   "name": "Venom Gallery",
+   "faction": "bullet_ants",
+   "cost": {
+    "material": 8
+   },
+   "max": 1,
+   "effects": {
+    "venom": true
+   },
+   "blurb": "Needed to raise Bullet Strikers (venom from stored protein). No defensive bonus."
   }
  ]
 }

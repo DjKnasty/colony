@@ -3,7 +3,7 @@
  * job with whatever MP they have left after the player/AI acted, then every
  * gatherer standing on (or, for Media Cutters, next to) a food node harvests.
  */
-import { casteExtra } from './defs';
+import { casteExtra, factionHasRule } from './defs';
 import { techSum } from './effects';
 import { Colony, ColonyMember, memberDef, memberRole } from './entities';
 import { Hex, Layer, distance, neighbors } from './hex';
@@ -63,15 +63,16 @@ export function nodesInReach(world: World, m: ColonyMember, at: Hex): ResourceNo
 function pickNode(world: World, colony: Colony, from: HexOnLayer, claimed: Map<string, number>): ResourceNode | null {
   const food = colony.ledger.get(PROTEIN) < colony.ledger.get(SUGAR) ? PROTEIN : SUGAR;
   // material when the nest is short of it and food is comfortable
-  const matGroups = colony.factionId === 'leafcutters' ? 2 : 1;
-  const want = colony.ledger.get(MATERIAL) < 12 && colony.ledger.get(food) > 4 && (claimed.get('_mat') ?? 0) < matGroups ? MATERIAL : food;
+  const matGroups = colony.faction.ai?.material_parties ?? 1;
+  const needsMat = !factionHasRule(colony.faction, 'no_chambers');
+  const want = needsMat && colony.ledger.get(MATERIAL) < 12 && colony.ledger.get(food) > 4 && (claimed.get('_mat') ?? 0) < matGroups ? MATERIAL : food;
   let best: ResourceNode | null = null;
   let bestScore = Infinity;
   for (const n of Object.values(world.nodes)) {
     if (n.amount < 1 || n.layer !== Layer.SURFACE) continue;
     if (enemyAt(world, colony, onLayer(n, Layer.SURFACE))) continue;
     let score = distance(from.layer === Layer.SURFACE ? from : colony.entrance, n) + (from.layer === Layer.UNDERGROUND ? 1 : 0);
-    if (n.type !== want) score += n.type === MATERIAL ? (colony.factionId === 'leafcutters' ? 1 : 3) : 2;
+    if (n.type !== want) score += n.type === MATERIAL ? (!needsMat ? 8 : matGroups > 1 ? 1 : 3) : 2;
     score += 3 * (claimed.get(n.id) ?? 0);
     score -= Math.min(n.amount, 30) / 10;
     // keep away from enemy nests

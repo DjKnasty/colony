@@ -19,7 +19,7 @@
  *
  * Deterministic: no dice, so the preview is exact.
  */
-import { caste, chamber, hasTag } from './defs';
+import { caste, chamber, factionHasRule, hasTag } from './defs';
 import { bonus, hasEffect, techSum } from './effects';
 import { Colony, ColonyMember, MemberState, memberDef, memberRole } from './entities';
 import { Layer, distance, neighbors } from './hex';
@@ -61,9 +61,34 @@ function nearHome(c: Colony, at: HexOnLayer, r = 2): boolean {
   return distance(c.entrance, at) <= r || (at.layer === Layer.UNDERGROUND && distance(c.royal, at) <= r);
 }
 
-export function effAttack(world: World, c: Colony, m: ColonyMember, at: HexOnLayer, target: HexOnLayer): number {
+/** Bullet Striker Shock: consecutive attack turns (this one included) */
+export function shockStreak(world: World, m: ColonyMember): number {
+  const last = Number(m.data.struck_turn ?? -9);
+  const streak = Number(m.data.streak ?? 0);
+  if (last === world.turn) return streak; // already struck this turn
+  return last === world.turn - 1 ? streak + 1 : 1;
+}
+export const SHOCK_FALLOFF = 0.3;
+export const CLEAVE_MULT = 1.5;
+export const RAIDER_MULT = 1.5;
+export const PLUNDER_PROTEIN = 1.5;
+
+/** light stack = nothing on it that fights for a living (Sting cleave target) */
+function isLight(members: ColonyMember[]): boolean {
+  return members.length > 0 && members.every((m) => !['soldier', 'specialist', 'royal'].includes(memberRole(m)));
+}
+
+export function effAttack(world: World, c: Colony, m: ColonyMember, at: HexOnLayer, target: HexOnLayer, targetMembers?: ColonyMember[]): number {
   const d = memberDef(m);
   let a = d.attack;
+  // Army Ants' Fanged Soldiers: bonus against nests (entrance mound or tunnels of another colony)
+  if (hasTag(d, 'raider')) {
+    const t = world.map.get(target, target.layer);
+    if (t && t.owner && t.owner !== c.id) a *= RAIDER_MULT;
+  }
+  // Bullet Striker: Sting cleave vs light stacks, Shock exhaustion when it keeps fighting
+  if (hasTag(d, 'cleave') && targetMembers && isLight(targetMembers)) a *= CLEAVE_MULT;
+  if (hasTag(d, 'shock') && targetMembers) a *= Math.max(0.4, 1 - SHOCK_FALLOFF * (shockStreak(world, m) - 1));
   if (d.role === 'worker') a += techSum(c, 'worker_attack');
   if (hasTag(d, 'swarm_sting_bonus')) {
     let allies = 0;
@@ -148,7 +173,7 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
   const defUnits = foe.members;
   const underground = to.layer === Layer.UNDERGROUND;
 
-  const A: Fighter[] = atkUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, c, m, from, false) / ARMOR_SCALE, atk: effAttack(world, c, m, from, to) }));
+  const A: Fighter[] = atkUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, c, m, from, false) / ARMOR_SCALE, atk: effAttack(world, c, m, from, to, defUnits) }));
   const D: Fighter[] = defUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, foe.colony, m, to, true) / ARMOR_SCALE, atk: effAttack(world, foe.colony, m, to, from) }));
   A.sort((x, y) => frontRank(x.m) - frontRank(y.m) || y.hp - x.hp);
   D.sort((x, y) => frontRank(x.m) - frontRank(y.m) || y.hp - x.hp);
@@ -183,6 +208,10 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
     if (f.m.hp <= 0) f.m.state = MemberState.DEAD;
   }
   for (const m of atkUnits) {
+    if (hasTag(memberDef(m), 'shock')) {
+      m.data.streak = shockStreak(world, m);
+      m.data.struck_turn = world.turn;
+    }
     m.data.mp_used = maxMP(m, c);
     if (m.data.job === 'forage' || m.data.job === undefined) m.data.job = 'hold';
   }
@@ -194,6 +223,10 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
       m.layer = to.layer;
     }
   }
+  // Army Ants live off their raids: every kill feeds the colony
+  if (factionHasRule(c.faction, 'plunder') && defenderLosses.length) c.ledger.add('protein', defenderLosses.length * PLUNDER_PROTEIN, 'plunder');
+  if (factionHasRule(foe.colony.faction, 'plunder') && attackerLosses.length) foe.colony.ledger.add('protein', attackerLosses.length * PLUNDER_PROTEIN, 'plunder');
+  if (queenKilled) foe.colony.flags.killed_by = Number(c.id.replace(/\D/g, '')) || 0;
   c.stats.kills += defenderLosses.length;
   c.stats.losses += attackerLosses.length;
   c.stats.battles += 1;

@@ -130,7 +130,11 @@ export function MapView({ world, version, layer, art, selected, highlights, focu
     () => (wx: number, wy: number) => {
       const { onSelect: cb, world: w, layer: l } = latest.current;
       const h = layout.fromPixel(wx, wy);
-      cb(w.map.has(h, l) ? h : null);
+      try {
+        cb(w.map.has(h, l) ? h : null);
+      } catch (e) {
+        console.error('tap handler failed', e);
+      }
     },
     [layout],
   );

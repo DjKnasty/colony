@@ -43,6 +43,7 @@ export function maxMP(m: ColonyMember, colony?: Colony): number {
   if (mp <= 0 || !colony) return mp;
   if (d.role === 'worker' || d.role === 'scout') mp += bonus(colony, 'worker_mp');
   if (d.role === 'soldier') mp += bonus(colony, 'soldier_mp');
+  if (colony.flags.nomadic) mp += 1; // Army Ants on the march
   return mp;
 }
 
