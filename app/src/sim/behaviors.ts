@@ -42,6 +42,15 @@ const royal: Behavior = (m, phase, ctx) => {
 const worker: Behavior = (m, phase, ctx) => {
   if (phase !== Phase.FORAGE) return;
   if (m.state === MemberState.NURSING || m.state === MemberState.GUARDING) return;
+  if (m.data.hold) {
+    // player-moved: forage only the node it stands on (no teleporting)
+    const here = ctx.world.nodesAt(m, m.layer).find((n) => n.amount > 0);
+    if (here) {
+      m.state = MemberState.FORAGING;
+      ctx.colony.ledger.add(here.type, harvestNode(here, casteExtra<number>(memberDef(m), 'gather_per_turn', 1)), 'forage');
+    }
+    return;
+  }
   const node = ctx.world.findNodeFor(ctx.colony);
   if (!node) {
     m.state = MemberState.IDLE;
@@ -56,7 +65,7 @@ const worker: Behavior = (m, phase, ctx) => {
 
 /** Soldiers: newly hatched ones march up and guard beside the entrance. */
 const soldier: Behavior = (m, phase, ctx) => {
-  if (phase === Phase.COLONY && m.state === MemberState.IDLE) {
+  if (phase === Phase.COLONY && m.state === MemberState.IDLE && !m.data.hold) {
     m.state = MemberState.GUARDING;
     placeMember(m, add(ctx.colony.entrance, DIRECTIONS[1]), Layer.SURFACE);
   }
@@ -65,7 +74,7 @@ const soldier: Behavior = (m, phase, ctx) => {
 
 /** Scouts: deterministic wander, one hex per turn (same result on every client). */
 const scout: Behavior = (m, phase, ctx) => {
-  if (phase !== Phase.FORAGE) return;
+  if (phase !== Phase.FORAGE || m.data.hold) return;
   m.state = MemberState.MOVING;
   const h = hashString(`${m.id}:${ctx.turn}`);
   const nxt = add(m, DIRECTIONS[h % 6]);

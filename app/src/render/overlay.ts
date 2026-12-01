@@ -70,12 +70,12 @@ export function collectStacks(world: World, layer: Layer): Map<string, Stack[]> 
   return out;
 }
 
-export function buildOverlay(world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null): SkPicture {
+export function buildOverlay(world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null, reachable: Hex[] = []): SkPicture {
   const b: Rect = mapBounds(world, layout, 2.5);
-  return createPicture((canvas) => drawOverlay(canvas, world, layer, art, layout, selected), Skia.XYWHRect(b.x, b.y, b.w, b.h));
+  return createPicture((canvas) => drawOverlay(canvas, world, layer, art, layout, selected, reachable), Skia.XYWHRect(b.x, b.y, b.w, b.h));
 }
 
-function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null) {
+function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, layout: HexLayout, selected: Hex | null, reachable: Hex[]) {
   const s = layout.size;
   const stacks = collectStacks(world, layer);
   const nodesHere = new Map<string, ResourceNode>();
@@ -83,7 +83,8 @@ function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
   const tiles = world.map.tiles(layer).slice().sort((a, b) => layout.toPixel(a).y - layout.toPixel(b).y);
   const d = new Draw(canvas, art);
 
-  // selection underlay (fill) so units stay readable on top
+  // movement range + selection underlay (fills) so units stay readable on top
+  if (reachable.length) d.reachable(layout, reachable);
   if (selected) d.selectionFill(layout, selected);
 
   for (const t of tiles) {
@@ -249,6 +250,22 @@ class Draw {
     for (let i = 1; i < 6; i++) p.lineTo(pts[i].x, pts[i].y);
     p.close();
     return p.build();
+  }
+
+  /** Movement range: lit hexes with a soft rim (Civ-style blue-white). */
+  reachable(layout: HexLayout, hexes: Hex[]) {
+    const fillP = this.paint('rgba(170,225,255,0.2)');
+    const rim = this.paint('rgba(200,240,255,0.75)', 2);
+    for (const h of hexes) {
+      const inner = layout.corners(h, 0.9);
+      const pb = Skia.PathBuilder.Make();
+      pb.moveTo(inner[0].x, inner[0].y);
+      for (let i = 1; i < 6; i++) pb.lineTo(inner[i].x, inner[i].y);
+      pb.close();
+      const p = pb.build();
+      this.canvas.drawPath(p, fillP);
+      this.canvas.drawPath(p, rim);
+    }
   }
 
   selectionFill(layout: HexLayout, h: Hex) {

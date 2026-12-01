@@ -13,3 +13,4 @@ export * from './simulation';
 export * from './tick';
 export * from './serializer';
 export * from './rng';
+export * from './movement';

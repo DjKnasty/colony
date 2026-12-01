@@ -9,7 +9,10 @@
  * submit 'end_turn' to Supabase turn_actions and resolve once every seat has ended.
  */
 import { Emitter } from '../sim/events';
-import { Hex, Layer, Simulation, TickMode, TickSystem, TurnReport, World, newMatch } from '../sim';
+import {
+  Hex, HexOnLayer, Layer, MoveResult, Simulation, TickMode, TickSystem, TurnReport, World,
+  executeInstantOrder, groupAt, groupMP, moveOrder, newMatch, reachable,
+} from '../sim';
 import { loadLocal, saveAll, saveLocal } from '../net/saveService';
 
 export type GameEvents = {
@@ -75,6 +78,28 @@ export class GameController {
   submitOrder(type: string, payload: Record<string, unknown> = {}): void {
     this.sim.submitOrder({ colony: this.localColonyId, type, payload });
     this.bump();
+  }
+
+  /** Local colony's group on a hex (empty array if none). */
+  localGroupAt(at: HexOnLayer) {
+    return groupAt(this.localColony, at);
+  }
+
+  /** Hexes (any layer) the local group at `at` can still reach this turn. */
+  reachableFrom(at: HexOnLayer): HexOnLayer[] {
+    const g = this.localGroupAt(at);
+    const mp = groupMP(g);
+    if (!g.length || mp <= 0) return [];
+    return [...reachable(this.world, this.localColony, at, mp).values()].map((v) => v.at);
+  }
+
+  /** Instant order: move the local group now (plain-data order, replayable via ORDER_HANDLERS). */
+  moveGroup(from: HexOnLayer, to: HexOnLayer): MoveResult {
+    if (this.resolving) return { ok: false, error: 'turn resolving' };
+    const res = executeInstantOrder(this.world, moveOrder(this.localColonyId, from, to));
+    // TODO(MP): also submitAction(gameId, turn, seq, order) to Supabase turn_actions.
+    if (res.ok) this.bump();
+    return res;
   }
 
   endTurn(): void {

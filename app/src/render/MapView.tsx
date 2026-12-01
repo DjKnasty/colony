@@ -2,16 +2,17 @@
  * MapView: the touch hex map. Terrain is baked once per layer into an image,
  * the dynamic overlay is one SkPicture rebuilt on world changes; pan / pinch
  * only change a Reanimated transform on the UI thread (smooth on phones).
- * Gestures: one-finger drag pans, pinch zooms around the fingers, tap selects a hex.
+ * Gestures: one-finger drag pans, pinch zooms around the fingers, tap selects a hex / moves a group.
  */
 import { Canvas, Fill, Group, Image, Picture } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
-  GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
+  GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
 } from 'react-native-gesture-handler';
-import { useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Hex, HexLayout, Layer, World } from '../sim';
+import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
 import { buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, bakeTerrain, mapBounds } from './terrain';
 import type { Art } from './useArt';
@@ -25,12 +26,14 @@ interface Props {
   layer: Layer;
   art: Art;
   selected: Hex | null;
+  /** hexes the selected group can move to (any layer; only the shown layer is drawn) */
+  reachable: HexOnLayer[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
   onSelect: (h: Hex | null) => void;
 }
 
-export function MapView({ world, version, layer, art, selected, focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, reachable, focus, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -43,9 +46,9 @@ export function MapView({ world, version, layer, art, selected, focus, onSelect 
   }, [world, layer, art, layout]);
 
   const overlay = useMemo(
-    () => buildOverlay(world, layer, art, layout, selected),
+    () => buildOverlay(world, layer, art, layout, selected, reachable.filter((h) => h.layer === layer)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [world, version, layer, art, layout, selected?.q, selected?.r],
+    [world, version, layer, art, layout, selected?.q, selected?.r, reachable],
   );
 
   // Camera: screen = world * zoom + (tx, ty)
@@ -87,8 +90,12 @@ export function MapView({ world, version, layer, art, selected, focus, onSelect 
     ty.value = Math.min(maxY, Math.max(minY, ty.value));
   };
 
+  // All gesture callbacks are UI-thread worklets (one Reanimated detector for the
+  // whole composition); taps hop to JS with scheduleOnRN. Mixing a runOnJS tap into
+  // the same composition is what we avoid here, since it behaved differently on native.
   const pan = usePanGesture({
-    minDistance: 6,
+    minDistance: 8,
+    maxPointers: 2,
     onUpdate: (e) => {
       'worklet';
       tx.value += e.changeX;
@@ -109,38 +116,29 @@ export function MapView({ world, version, layer, art, selected, focus, onSelect 
     },
   });
 
-  const selectAt = (x: number, y: number, tX: number, tY: number, z: number) => {
-    const h = layout.fromPixel((x - tX) / z, (y - tY) / z);
+  const selectAt = (wx: number, wy: number) => {
+    const h = layout.fromPixel(wx, wy);
     onSelect(world.map.has(h, layer) ? h : null);
   };
 
   const tap = useTapGesture({
-    runOnJS: true,
-    onActivate: (e) => {
-      selectAt(e.x, e.y, tx.value, ty.value, zoom.value);
-    },
-  });
-
-  const doubleTapZoom = useTapGesture({
-    numberOfTaps: 2,
+    maxDistance: 10,
     onActivate: (e) => {
       'worklet';
-      const nz = zoom.value < 1.2 ? Math.min(MAX_ZOOM, zoom.value * 1.8) : Math.max(MIN_ZOOM, zoom.value / 1.8);
-      const k = nz / zoom.value;
-      tx.value = withTiming(e.x - (e.x - tx.value) * k, { duration: 220 });
-      ty.value = withTiming(e.y - (e.y - ty.value) * k, { duration: 220 });
-      zoom.value = withTiming(nz, { duration: 220 });
+      scheduleOnRN(selectAt, (e.x - tx.value) / zoom.value, (e.y - ty.value) / zoom.value);
     },
   });
 
-  const gesture = useSimultaneousGestures(pan, pinch, tap, doubleTapZoom);
+  // Race: a quick touch is a tap (select / move); any drag or pinch wins instead.
+  const panZoom = useSimultaneousGestures(pan, pinch);
+  const gesture = useCompetingGestures(panZoom, tap);
 
   const transform = useDerivedValue(() => [{ translateX: tx.value }, { translateY: ty.value }, { scale: zoom.value }]);
 
   return (
     <GestureDetector gesture={gesture}>
       <View style={styles.fill} onLayout={onLayout} collapsable={false}>
-        <Canvas style={styles.fill}>
+        <Canvas style={styles.fill} pointerEvents="none">
           <Fill color={layer === Layer.SURFACE ? '#14100b' : '#0b0806'} />
           <Group transform={transform}>
             {terrain && (

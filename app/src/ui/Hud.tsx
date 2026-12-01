@@ -8,7 +8,7 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Hex, Layer, PROTEIN, SUGAR, World, biomes, phaseName } from '../sim';
+import { ColonyMember, Hex, HexOnLayer, Layer, PROTEIN, SUGAR, World, biomes, groupMP, phaseName } from '../sim';
 import { CASTE_LABEL, RESOURCE_ICONS } from '../render/art';
 
 const GOLD = '#d8b25a';
@@ -71,9 +71,9 @@ export function BottomBar({ layer, onToggleLayer, onEndTurn, resolving, info }: 
 
 /** One-line description of the selected hex: terrain, nest, food, units. */
 export function describeHex(world: World, h: Hex | null, layer: Layer): string {
-  if (!h) return 'Tap a hex';
+  if (!h) return 'Tap a group to move';
   const t = world.map.get(h, layer);
-  if (!t) return 'Tap a hex';
+  if (!t) return 'Tap a group to move';
   const parts: string[] = [];
   let name = BIOME_LABEL[t.biome] ?? t.biome;
   if (t.f === 'chamber') name = t.entrance ? 'Royal Chamber' : 'Chamber';
@@ -94,6 +94,21 @@ export function describeHex(world: World, h: Hex | null, layer: Layer): string {
   }
   for (const [f, rec] of byCol) parts.push(`${f}: ${Object.entries(rec).map(([k, v]) => `${k} ×${v}`).join(', ')}`);
   return parts.join('\n');
+}
+
+/** Info line for a selected local unit group: composition, moves left, what to tap. */
+export function describeGroup(members: ColonyMember[], reach: HexOnLayer[], layer: Layer, at: HexOnLayer): string {
+  if (!members.length) return 'Tap a group to move';
+  const counts: Record<string, number> = {};
+  for (const m of members) counts[CASTE_LABEL[m.caste] ?? m.caste] = (counts[CASTE_LABEL[m.caste] ?? m.caste] ?? 0) + 1;
+  const what = Object.entries(counts).map(([k, v]) => `${k} ×${v}`).join(', ');
+  const mp = groupMP(members);
+  if (mp <= 0) return `${what}\nNo moves left this turn`;
+  if (at.layer !== layer) return `${what} · ${mp} moves\nSwitch layer to see it`;
+  const here = reach.some((h) => h.layer === layer);
+  const other = reach.some((h) => h.layer !== layer);
+  const hint = here ? (other ? 'Tap a lit hex · or switch layer' : 'Tap a lit hex to move') : other ? 'Switch layer to move' : 'Nowhere to move';
+  return `${what} · ${mp} move${mp === 1 ? '' : 's'}\n${hint}`;
 }
 
 const styles = StyleSheet.create({

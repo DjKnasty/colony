@@ -1,13 +1,13 @@
 /** The single game screen: map + HUD. Wires GameController to the views. */
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapView } from './render/MapView';
 import { useArt } from './render/useArt';
-import { Hex, Layer, TurnReport } from './sim';
+import { Hex, HexOnLayer, Layer, TurnReport, groupMP, hkey } from './sim';
 import { useGame } from './state/useGame';
-import { BottomBar, TopBar, describeHex } from './ui/Hud';
+import { BottomBar, TopBar, describeGroup, describeHex } from './ui/Hud';
 import { Toast } from './ui/Toast';
 import { CASTE_LABEL } from './render/art';
 
@@ -17,6 +17,39 @@ export default function GameScreen() {
   const insets = useSafeAreaInsets();
   const [layer, setLayer] = useState<Layer>(Layer.SURFACE);
   const [selected, setSelected] = useState<Hex | null>(null);
+  /** the local unit group picked for movement (kept across layer toggles) */
+  const [group, setGroup] = useState<HexOnLayer | null>(null);
+
+  const reach = useMemo(
+    () => (game && group && !game.resolving ? game.reachableFrom(group) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [game, group, version],
+  );
+  const reachKeys = useMemo(() => new Set(reach.map(hkey)), [reach]);
+
+  const onTapHex = useCallback(
+    (h: Hex | null) => {
+      if (!game) return;
+      if (!h) {
+        setSelected(null);
+        setGroup(null);
+        return;
+      }
+      const at: HexOnLayer = { ...h, layer };
+      if (group && reachKeys.has(hkey(at))) {
+        const res = game.moveGroup(group, at);
+        if (res.ok) {
+          setSelected(h);
+          setGroup(groupMP(game.localGroupAt(at)) > 0 ? at : null);
+          return;
+        }
+      }
+      const mine = game.localGroupAt(at);
+      setSelected(h);
+      setGroup(mine.length ? at : null);
+    },
+    [game, group, reachKeys, layer],
+  );
   const [toast, setToast] = useState({ text: '', stamp: 0 });
 
   useEffect(() => {
@@ -36,6 +69,7 @@ export default function GameScreen() {
     if (!game) return;
     const doNew = () => {
       setSelected(null);
+      setGroup(null);
       game.newGame();
     };
     if (Platform.OS === 'web') {
@@ -68,17 +102,21 @@ export default function GameScreen() {
         layer={layer}
         art={art}
         selected={selected}
+        reachable={reach}
         focus={game.localColony.entrance}
-        onSelect={setSelected}
+        onSelect={onTapHex}
       />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={onMenu} />
       <Toast text={toast.text} stamp={toast.stamp} bottom={insets.bottom + 86} />
       <BottomBar
         layer={layer}
         resolving={game.resolving}
-        info={describeHex(world, selected, layer)}
+        info={group ? describeGroup(game.localGroupAt(group), reach, layer, group) : describeHex(world, selected, layer)}
         onToggleLayer={() => setLayer((l) => (l === Layer.SURFACE ? Layer.UNDERGROUND : Layer.SURFACE))}
-        onEndTurn={() => game.endTurn()}
+        onEndTurn={() => {
+          setGroup(null);
+          game.endTurn();
+        }}
       />
     </View>
   );

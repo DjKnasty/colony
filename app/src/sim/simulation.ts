@@ -8,6 +8,7 @@ import { runMemberPhase } from './behaviors';
 import { Colony, regenNode } from './entities';
 import { Emitter } from './events';
 import { Amounts, LARVAE, TurnFlow } from './ledger';
+import { resetMovement } from './movement';
 import { applyPendingOrders } from './orders';
 import { Phase } from './phases';
 import { planAI } from './systems/ai';
@@ -93,6 +94,7 @@ export class Simulation {
   // ---------------------------------------------------------------------------
   private beginTurn(): void {
     this.report = { turn: this.world.turn, colonies: {} };
+    resetMovement(this.world);
     for (const c of this.world.colonyList()) {
       c.ledger.quantize();
       c.ledger.resetTurnFlow();

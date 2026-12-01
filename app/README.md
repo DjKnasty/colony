@@ -43,6 +43,7 @@ app/
       phases.ts           DAWN, COLONY, FORAGE, CONFLICT, DUSK
       behaviors.ts        per-role behavior (queen lays eggs, workers forage, soldiers guard, scouts wander)
       orders.ts           order registry (queue_brood, set_research); applied in the COLONY phase
+      movement.ts         group movement: MP per caste, Dijkstra reach, entrance layer switch, `move_group` instant order
       simulation.ts       one tick = one phase; per-phase hooks; turn report; victory hook
       tick.ts             TickSystem: TURN/AUTO clock decoupled from rendering
       systems/            upkeep, ai (autopilot brood), scent decay, stubs (conflict, research, events, victory)
@@ -84,7 +85,7 @@ app/
 | Feature | Where to plug in |
 |---|---|
 | New order types (`move_column`, `lay_trail`, `build_chamber`, `attack`, ...) | `registerOrder(type, handler)` in `src/sim/orders.ts`. UI: `game.submitOrder(type, payload)` |
-| Unit movement / pathing | `ColonyMember.data` (movement points, path), `biomes[*].move_cost`, `HexMap.get/has`, `neighbors()`. Resolve in the FORAGE phase via `sim.addPhaseHook(Phase.FORAGE, ...)` or `registerBehavior(role, fn)` |
+| Unit movement / pathing | Basic version in `src/sim/movement.ts`: tap a group, then tap a lit hex. Movement points come from caste `move_points` (falling back to `speed`), cost is `biomes[*].move_cost`, entrances switch layer, and points reset in `beginTurn`. A moved unit holds its hex (`data.hold`) for the turn. Extend it there (multi-turn paths, ZOC, trails). |
 | Combat | `resolveConflict` in `src/sim/systems/stubs.ts` (CONFLICT phase); `takeDamage()` in entities.ts; the caste tag `swarm_sting_bonus` |
 | Research | `advanceResearch` (COLONY phase), `colony.research {current, progress, known}`, order `set_research`; add `src/data/techs.json` |
 | AI | `planAI` in `src/sim/systems/ai.ts` (it currently runs a brood autopilot for every colony, including the player's). Emit orders only |
