@@ -1,24 +1,16 @@
-/**
- * FORAGE-phase autopilot (both colonies, deterministic): groups follow their
- * job with whatever MP they have left after the player/AI acted, then every
- * gatherer standing on (or, for Media Cutters, next to) a food node harvests.
- */
+/** FORAGE resolves hauling trips and the remaining movement for muster and exploration jobs. */
 import { casteExtra, factionHasRule } from './defs';
-import { techSum } from './effects';
-import { Colony, ColonyMember, memberDef, memberRole } from './entities';
-import { Hex, Layer, distance, neighbors } from './hex';
+import { Colony, ColonyMember, harvestNode, memberDef, memberRole } from './entities';
+import { Layer, distance, eq, neighbors } from './hex';
 import { jobOf } from './jobs';
 import { MATERIAL, PROTEIN, SUGAR } from './ledger';
 import {
-  HexOnLayer, distanceField, enemyAt, groupMP, hkey, moveGroup, mpLeft, onLayer, reachable,
+  HexOnLayer, distanceField, enemyAt, groupMP, hkey, maxMP, moveGroup, mpLeft, onLayer, reachable,
 } from './movement';
-import { isBesieged } from './nest';
+import { nestEntrances } from './nest';
 import { hashString } from './rng';
 import type { ResourceNode } from './entities';
 import type { World } from './world';
-
-/** gatherers per foraging party */
-export const PARTY = 4;
 
 type FieldCache = Map<string, Map<string, number>>;
 
@@ -31,13 +23,18 @@ function fieldTo(world: World, colony: Colony, target: HexOnLayer, cache: FieldC
 /** Move the members of `group` (all on `from`) as far toward `target` as MP allows. Returns where they ended. */
 export function stepToward(world: World, colony: Colony, from: HexOnLayer, members: ColonyMember[], target: HexOnLayer, cache: FieldCache, stopAdjacent = false): HexOnLayer {
   const mp = groupMP(members, colony);
-  if (mp <= 0) return from;
+  if (mp <= 0 || hkey(from) === hkey(target)) return from;
+  const choices = reachable(world, colony, from, mp, members);
+  if (!stopAdjacent && choices.has(hkey(target))) {
+    const move = moveGroup(world, colony.id, from, target, undefined, { manual: false, ids: members.map(m => m.id) });
+    return move.ok ? target : from;
+  }
   const field = fieldTo(world, colony, target, cache);
   const here = field.get(hkey(from)) ?? Infinity;
   let best: HexOnLayer | null = null;
   let bestD = here;
   let bestCost = 0;
-  for (const { at, cost } of reachable(world, colony, from, mp).values()) {
+  for (const { at, cost } of choices.values()) {
     if (stopAdjacent && hkey(at) === hkey(target)) continue;
     const d = field.get(hkey(at)) ?? Infinity;
     if (d < bestD - 1e-9 || (Math.abs(d - bestD) < 1e-9 && best && cost < bestCost)) {
@@ -51,38 +48,87 @@ export function stepToward(world: World, colony: Colony, from: HexOnLayer, membe
   return r.ok ? best : from;
 }
 
-/** Food nodes a gatherer at `at` can harvest (Media Cutters reach adjacent hexes). */
-export function nodesInReach(world: World, m: ColonyMember, at: Hex): ResourceNode[] {
-  const range = casteExtra<number>(memberDef(m), 'harvest_range', 0);
-  const out = world.nodesAt(at, Layer.SURFACE).filter((n) => n.amount > 0);
-  if (range > 0) for (const n of neighbors(at)) out.push(...world.nodesAt(n, Layer.SURFACE).filter((x) => x.amount > 0));
-  return out;
-}
-
-/** Pick the node a forage group should head for. */
-function pickNode(world: World, colony: Colony, from: HexOnLayer, claimed: Map<string, number>): ResourceNode | null {
-  const food = colony.ledger.get(PROTEIN) < colony.ledger.get(SUGAR) ? PROTEIN : SUGAR;
-  // material when the nest is short of it and food is comfortable
-  const matGroups = colony.faction.ai?.material_parties ?? 1;
-  const needsMat = !factionHasRule(colony.faction, 'no_chambers');
-  const want = needsMat && colony.ledger.get(MATERIAL) < 12 && colony.ledger.get(food) > 4 && (claimed.get('_mat') ?? 0) < matGroups ? MATERIAL : food;
-  let best: ResourceNode | null = null;
+/** Allocate the next load using stocks plus deliveries already on the way. */
+function chooseNode(world: World, colony: Colony, m: ColonyMember, reserved: Map<string, number>, stocks: Record<string, number>, materialTarget: number) {
+  const only = memberDef(m).cargo_resource;
+  const food = stocks[PROTEIN] < stocks[SUGAR] ? PROTEIN : SUGAR;
+  const needMaterial = !factionHasRule(colony.faction, 'no_chambers') && stocks[MATERIAL] < materialTarget &&
+    stocks[SUGAR] + stocks[PROTEIN] > 25;
+  const want = only ?? (needMaterial ? MATERIAL : food);
+  let best: ResourceNode | undefined;
   let bestScore = Infinity;
   for (const n of Object.values(world.nodes)) {
-    if (n.amount < 1 || n.layer !== Layer.SURFACE) continue;
+    if (n.layer !== Layer.SURFACE || (only && n.type !== only) || n.amount - (reserved.get(n.id) ?? 0) < 1) continue;
+    if (stocks[n.type] >= (colony.ledger.caps[n.type] ?? Infinity)) continue;
     if (enemyAt(world, colony, onLayer(n, Layer.SURFACE))) continue;
-    let score = distance(from.layer === Layer.SURFACE ? from : colony.entrance, n) + (from.layer === Layer.UNDERGROUND ? 1 : 0);
-    if (n.type !== want) score += n.type === MATERIAL ? (!needsMat ? 8 : matGroups > 1 ? 1 : 3) : 2;
-    score += 3 * (claimed.get(n.id) ?? 0);
-    score -= Math.min(n.amount, 30) / 10;
-    // keep away from enemy nests
-    for (const o of world.colonyList()) if (o.id !== colony.id && !o.eliminated && distance(o.entrance, n) <= 1) score += 6;
-    if (score < bestScore) {
-      bestScore = score;
-      best = n;
-    }
+    const load = Math.min(casteExtra<number>(memberDef(m), 'carry', 2), n.amount - (reserved.get(n.id) ?? 0));
+    const tripCost = 1 + (distance(m, n) + distance(colony.entrance, n)) / memberDef(m).speed;
+    const score = tripCost / load +
+      (n.type === want ? 0 : n.type === MATERIAL ? 12 : 4);
+    if (score < bestScore) { best = n; bestScore = score; }
   }
   return best;
+}
+
+function forage(world: World, colony: Colony, cache: FieldCache): number {
+  const workers = colony.living().filter(m => memberRole(m) === 'worker');
+  // On generated maps the local honeydew can be on rock, beyond a replete's
+  // movement until workers lay a trail. Refill at most three worker loads of
+  // material before the first deliveries so the other workers can bring food.
+  const openingOnGeneratedMap = colony.stats.food_gathered === 0 && world.colonyList().length > 2;
+  const materialTarget = openingOnGeneratedMap ? 6 : 12;
+  const gates = nestEntrances(world, colony).filter(g => !world.colonyList().some(other =>
+    other.id !== colony.id && other.living().some(m => eq(m, g))));
+  const reserved = new Map<string, number>();
+  const stocks = colony.ledger.totals();
+  for (const m of workers) {
+    if (m.data.cargo) stocks[m.data.cargo.resource] += m.data.cargo.amount;
+  }
+  let delivered = 0;
+  for (const m of workers) {
+    const at = onLayer(m, m.layer);
+    const cargo = m.data.cargo;
+    if (cargo) {
+      const gate = gates.length > 1 ? gates.slice().sort((a, b) => {
+        const steps = (g: typeof a) => fieldTo(world, colony, onLayer(g, Layer.SURFACE), cache).get(hkey(at)) ?? Infinity;
+        return steps(a) - steps(b);
+      })[0] : gates[0];
+      if (!gate) continue;
+      const dest = onLayer(gate, Layer.SURFACE);
+      if (hkey(at) !== hkey(dest) && jobOf(m) === 'forage') stepToward(world, colony, at, [m], dest, cache);
+      if (m.layer === Layer.SURFACE && eq(m, gate)) {
+        const space = (colony.ledger.caps[cargo.resource] ?? Infinity) - colony.ledger.get(cargo.resource);
+        const unloaded = Math.min(cargo.amount, Math.max(0, space));
+        colony.ledger.add(cargo.resource, unloaded, 'delivery');
+        delivered += unloaded;
+        cargo.amount -= unloaded;
+        if (cargo.amount <= 0) delete m.data.cargo;
+      }
+      continue;
+    }
+    if (jobOf(m) !== 'forage') { m.target = ''; continue; }
+    const capacity = casteExtra<number>(memberDef(m), 'carry', 2);
+    let node: ResourceNode | undefined = world.nodes[m.target];
+    if (!node || node.amount < 1 || enemyAt(world, colony, onLayer(node, Layer.SURFACE))) {
+      node = chooseNode(world, colony, m, reserved, stocks, materialTarget);
+    }
+    m.target = node?.id ?? '';
+    if (!node) continue;
+    stocks[node.type] += capacity;
+    if (m.layer === Layer.SURFACE && eq(m, node)) {
+      // Loading occupies the whole turn. A unit moved by an order must wait.
+      if (Number(m.data.mp_used ?? 0) > 0) continue;
+      const amount = harvestNode(node, capacity);
+      m.data.cargo = { resource: node.type, amount };
+      m.target = '';
+      m.data.mp_used = maxMP(m, colony);
+    } else {
+      reserved.set(node.id, (reserved.get(node.id) ?? 0) + capacity);
+      stepToward(world, colony, at, [m], onLayer(node, Layer.SURFACE), cache);
+    }
+  }
+  colony.stats.food_gathered += delivered;
+  return delivered;
 }
 
 function groupsByHex(colony: Colony, filter: (m: ColonyMember) => boolean): Map<string, { at: HexOnLayer; members: ColonyMember[] }> {
@@ -97,30 +143,12 @@ function groupsByHex(colony: Colony, filter: (m: ColonyMember) => boolean): Map<
   return out;
 }
 
-export function runAutopilot(world: World): void {
+export function runAutopilot(world: World): Record<string, number> {
+  const deliveries: Record<string, number> = {};
   const cache: FieldCache = new Map();
   for (const colony of world.colonyList()) {
     if (colony.eliminated) continue;
-    const claimed = new Map<string, number>();
-    // forage: parties of up to PARTY gatherers spread over the food nodes
-    const enoughMat = colony.ledger.get(MATERIAL) >= 20;
-    for (const { at, members } of groupsByHex(colony, (m) => jobOf(m) === 'forage' && mpLeft(m, colony) > 0).values()) {
-      members.sort((a, b) => (a.id < b.id ? -1 : 1));
-      for (let i = 0; i < members.length; i += PARTY) {
-        const party = members.slice(i, i + PARTY);
-        const here = at.layer === Layer.SURFACE ? nodesInReach(world, party[0], at) : [];
-        const stay = here.find((n) => n.amount >= party.length * 1.5 && (claimed.get(n.id) ?? 0) < 2 && !(n.type === MATERIAL && enoughMat));
-        if (stay) {
-          claimed.set(stay.id, (claimed.get(stay.id) ?? 0) + 1);
-          continue;
-        }
-        const node = pickNode(world, colony, at, claimed);
-        if (!node) continue;
-        claimed.set(node.id, (claimed.get(node.id) ?? 0) + 1);
-        if (node.type === MATERIAL) claimed.set('_mat', (claimed.get('_mat') ?? 0) + 1);
-        stepToward(world, colony, at, party, onLayer(node, Layer.SURFACE), cache);
-      }
-    }
+    deliveries[colony.id] = forage(world, colony, cache);
     // muster -> guard at the entrance
     const gate = onLayer(colony.entrance, Layer.SURFACE);
     for (const { at, members } of groupsByHex(colony, (m) => jobOf(m) === 'muster').values()) {
@@ -139,34 +167,5 @@ export function runAutopilot(world: World): void {
       stepToward(world, colony, at, members, target, cache);
     }
   }
-}
-
-/** Gatherers on/next to nodes harvest. Food can't get in while the nest is besieged. */
-export function harvest(world: World): Record<string, number> {
-  const got: Record<string, number> = {};
-  for (const colony of world.colonyList()) {
-    if (colony.eliminated) continue;
-    const blocked = isBesieged(world, colony);
-    got[colony.id] = 0;
-    for (const m of colony.living()) {
-      if (m.layer !== Layer.SURFACE || memberRole(m) !== 'worker') continue;
-      const job = jobOf(m);
-      if (job === 'guard' || job === 'nurse') continue;
-      const nodes = nodesInReach(world, m, m);
-      if (!nodes.length) continue;
-      // prefer the node on our own hex, then the fullest
-      nodes.sort((a, b) => (a.q === m.q && a.r === m.r ? -1 : 0) - (b.q === m.q && b.r === m.r ? -1 : 0) || b.amount - a.amount);
-      const n = nodes[0];
-      let want = casteExtra<number>(memberDef(m), 'gather_per_turn', 1);
-      if (n.type === SUGAR) want += techSum(colony, 'sugar_gather');
-      const take = Math.min(want, n.amount);
-      n.amount = Math.round((n.amount - take) * 1000) / 1000;
-      if (!blocked) {
-        colony.ledger.add(n.type, take, 'forage');
-        colony.stats.food_gathered += take;
-        got[colony.id] += take;
-      }
-    }
-  }
-  return got;
+  return deliveries;
 }

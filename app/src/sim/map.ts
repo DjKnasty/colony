@@ -25,6 +25,7 @@ export interface HexTile {
   scent: Record<string, number>;
   /** chamber type built on this tile (e.g. "granary"); extension point for nest building */
   chamber?: string;
+  convertFood?: true;
 }
 
 export const NOISE_FREQ = 0.11;
@@ -167,5 +168,6 @@ export function makeTile(c: Hex, layer: Layer, biome: string, h: number): HexTil
 function tileJSON(t: HexTile): HexTile {
   const o: HexTile = { q: t.q, r: t.r, layer: t.layer, biome: t.biome, entrance: t.entrance, h: snap3(t.h), f: t.f, owner: t.owner, scent: { ...t.scent } };
   if (t.chamber) o.chamber = t.chamber;
+  if (t.convertFood) o.convertFood = true;
   return o;
 }

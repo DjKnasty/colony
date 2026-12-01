@@ -14,25 +14,27 @@
     "minim",
     "soldier",
     "ember_swarm",
-    "scout"
+    "scout",
+    "replete"
    ],
    "unique_unit": "ember_swarm",
    "unique_chamber": "raft_chamber",
    "default_government": "queens_court",
    "start_resources": {
-    "sugar": 15,
-    "protein": 12,
+    "sugar": 25,
+    "protein": 22,
     "material": 8,
     "larvae": 3,
     "knowledge": 0
    },
    "start_members": {
     "queen": 1,
-    "worker": 5,
+    "worker": 8,
     "minim": 2,
     "ember_swarm": 2,
     "soldier": 1,
-    "scout": 1
+    "scout": 1,
+    "replete": 2
    },
    "rule_bends": {},
    "start_chambers": [],
@@ -92,24 +94,26 @@
     "media_cutter",
     "minim",
     "atta_major",
-    "scout"
+    "scout",
+    "replete"
    ],
    "unique_unit": "media_cutter",
    "unique_chamber": "fungus_garden",
    "default_government": "queens_court",
    "start_resources": {
-    "sugar": 16,
-    "protein": 10,
+    "sugar": 26,
+    "protein": 20,
     "material": 10,
     "larvae": 3,
     "knowledge": 0
    },
    "start_members": {
     "queen": 1,
-    "media_cutter": 5,
+    "media_cutter": 8,
     "minim": 3,
     "atta_major": 1,
-    "scout": 1
+    "scout": 1,
+    "replete": 2
    },
    "rule_bends": {
     "food_from_gardens": true,
@@ -174,24 +178,26 @@
     "minim",
     "soldier",
     "crumb_scout",
-    "scout"
+    "scout",
+    "replete"
    ],
    "unique_unit": "crumb_scout",
    "unique_chamber": "pantry_satellite",
    "start_resources": {
-    "sugar": 15,
-    "protein": 9,
+    "sugar": 25,
+    "protein": 19,
     "material": 8,
     "larvae": 3,
     "knowledge": 0
    },
    "start_members": {
     "queen": 1,
-    "worker": 5,
+    "worker": 8,
     "minim": 2,
     "soldier": 1,
     "crumb_scout": 1,
-    "scout": 1
+    "scout": 1,
+    "replete": 2
    },
    "start_chambers": [],
    "start_techs": [
@@ -253,23 +259,25 @@
     "worker",
     "minim",
     "fanged_soldier",
-    "scout"
+    "scout",
+    "replete"
    ],
    "unique_unit": "fanged_soldier",
    "unique_chamber": "",
    "start_resources": {
-    "sugar": 12,
-    "protein": 16,
+    "sugar": 22,
+    "protein": 26,
     "material": 4,
     "larvae": 4,
     "knowledge": 0
    },
    "start_members": {
     "queen": 1,
-    "worker": 5,
+    "worker": 8,
     "minim": 2,
     "fanged_soldier": 3,
-    "scout": 1
+    "scout": 1,
+    "replete": 2
    },
    "start_chambers": [],
    "eggs_bonus": 1,
@@ -326,24 +334,26 @@
     "minim",
     "soldier",
     "bullet_striker",
-    "scout"
+    "scout",
+    "replete"
    ],
    "unique_unit": "bullet_striker",
    "unique_chamber": "venom_gallery",
    "start_resources": {
-    "sugar": 14,
-    "protein": 14,
+    "sugar": 24,
+    "protein": 24,
     "material": 8,
     "larvae": 3,
     "knowledge": 0
    },
    "start_members": {
     "queen": 1,
-    "worker": 5,
+    "worker": 8,
     "minim": 2,
     "soldier": 1,
     "bullet_striker": 1,
-    "scout": 1
+    "scout": 1,
+    "replete": 2
    },
    "start_chambers": [
     "venom_gallery"

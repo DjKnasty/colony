@@ -31,7 +31,7 @@
    "hp": 6,
    "attack": 1,
    "defense": 1,
-   "speed": 3,
+   "speed": 2,
    "damage_type": "bite",
    "upkeep": {
     "sugar": 0.25
@@ -41,8 +41,31 @@
     "sugar": 1
    },
    "mature_turns": 2,
-   "gather_per_turn": 2,
-   "blurb": "Gathers food, digs tunnels, builds chambers. Fights as militia."
+   "blurb": "Gathers food, digs tunnels, builds chambers. Fights as militia.",
+   "carry": 2
+  },
+  {
+   "id": "replete",
+   "name": "Replete",
+   "role": "worker",
+   "faction": null,
+   "hp": 6,
+   "attack": 1,
+   "defense": 1,
+   "speed": 1,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.25
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 1,
+    "sugar": 1
+   },
+   "mature_turns": 2,
+   "blurb": "Carries up to six honeydew home at half worker speed.",
+   "carry": 6,
+   "cargo_resource": "sugar"
   },
   {
    "id": "minim",
@@ -61,12 +84,12 @@
     "larvae": 1
    },
    "mature_turns": 1,
-   "gather_per_turn": 1,
    "tags": [
     "nurse",
     "escort"
    ],
-   "blurb": "Tiny nurse. Speeds brood at home; escorts carriers against parasitic flies."
+   "blurb": "Tiny nurse. Speeds brood at home; escorts carriers against parasitic flies.",
+   "carry": 2
   },
   {
    "id": "soldier",
@@ -154,12 +177,11 @@
     "sugar": 2
    },
    "mature_turns": 2,
-   "gather_per_turn": 2,
-   "harvest_range": 1,
    "tags": [
     "hitchhiker_minim"
    ],
-   "blurb": "Cuts leaves from 1 hex away; its hitchhiker minim wards off parasitic flies."
+   "blurb": "Hauls leaves and food; its hitchhiker minim wards off parasitic flies.",
+   "carry": 2
   },
   {
    "id": "atta_major",

@@ -243,6 +243,8 @@ function placeStartMembers(c: Colony, dirIdx: number): void {
         if (hasTag(memberDef(m), 'nurse')) {
           placeMember(m, c.royal, Layer.UNDERGROUND);
           m.state = MemberState.NURSING;
+        } else if (m.caste === 'replete') {
+          placeMember(m, c.entrance, Layer.SURFACE);
         } else {
           placeMember(m, add(c.entrance, towardCenter), Layer.SURFACE);
         }

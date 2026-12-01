@@ -39,7 +39,11 @@ export function checkVictory(world: World): string | null {
         spoils += got;
       }
       for (const layer of [Layer.SURFACE, Layer.UNDERGROUND]) {
-        for (const t of world.map.tiles(layer)) if (t.owner === c.id) t.owner = victor.id;
+        for (const t of world.map.tiles(layer)) {
+          if (t.owner !== c.id) continue;
+          t.owner = victor.id;
+          delete t.convertFood;
+        }
       }
     }
     world.logEvent({ kind: 'victory', colonies: [c.id], text: `${c.faction.name}' queen is dead. Their nest falls${victor ? ` to ${victor.faction.name}` : ''}${spoils ? ` (${spoils} stores plundered)` : ''}.` });

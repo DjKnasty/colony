@@ -24,6 +24,14 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
   const jobs = [...new Set(active.map(jobOf))];
   const trail = active.some((m) => m.data.trail);
   const gatherers = active.some((m) => memberDef(m).role === 'worker');
+  const loads = new Map<string, number>();
+  for (const m of active) {
+    if (memberDef(m).role !== 'worker') continue;
+    const cargo = m.data.cargo;
+    const load = cargo ? `${cargo.amount} ${cargo.resource === 'sugar' ? 'honeydew' : cargo.resource}` : 'empty';
+    const label = `${casteName(m.caste)} · ${load}`;
+    loads.set(label, (loads.get(label) ?? 0) + 1);
+  }
   const hint = active.length === 0
     ? 'The queen never leaves the Royal Chamber. Pick other castes to move.'
     : mp <= 0 ? 'No moves left this turn.'
@@ -42,9 +50,10 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
         })}
       </View>
       <Text style={styles.status}>
-        {active.length ? `${mp} move${mp === 1 ? '' : 's'} · ${jobs.map((j) => JOB_LABEL[j]).join('/')} · HP ${Math.round((100 * hp) / Math.max(mx, 1))}%${trail ? ' · laying trail' : ''}` : 'Royal Chamber'}
+        {active.length ? `${Number(mp.toFixed(2))} move${mp === 1 ? '' : 's'} · ${jobs.map((j) => JOB_LABEL[j]).join('/')} · HP ${Math.round((100 * hp) / Math.max(mx, 1))}%${trail ? ' · laying trail' : ''}` : 'Royal Chamber'}
         {at.layer === 1 ? ' · underground' : ''}
       </Text>
+      {loads.size > 0 && <Text style={styles.hint}>Cargo: {[...loads].map(([load, n]) => `${n} × ${load}`).join(' / ')}</Text>}
       <Text style={styles.hint}>{hint}</Text>
       {active.length > 0 && (
         <View style={[ui.row, { marginTop: 8, gap: 8 }]}>

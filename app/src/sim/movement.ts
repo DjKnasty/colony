@@ -11,7 +11,7 @@
  *  - Underground: only dug tiles (tunnel/chamber), any colony's.
  *  - Entrance tiles link the layers (switching costs 1 MP).
  *  - Hexes holding another colony's units block movement: attack them instead.
- *  - Scent trails: stepping onto your own trail (scent >= 1) costs half.
+ *  - Scent trails: stepping onto your own trail (scent >= 1) discounts movement according to caste.
  *  - MP used is member.data.mp_used, reset at the end of every turn (DUSK).
  *  - A manual move sets job 'hold' (autopilots stop steering the group); groups
  *    with data.trail lay scent along the path (needs Pheromone Trails).
@@ -40,8 +40,8 @@ export const onLayer = (h: Hex, layer: Layer): HexOnLayer => ({ q: h.q, r: h.r, 
 export function maxMP(m: ColonyMember, colony?: Colony): number {
   const d = memberDef(m);
   let mp = Number(casteExtra<number>(d, 'move_points', d.speed));
-  if (mp <= 0 || !colony) return mp;
-  if (d.role === 'worker' || d.role === 'scout') mp += bonus(colony, 'worker_mp');
+  if (mp <= 0 || !colony || d.role === 'worker') return mp;
+  if (d.role === 'scout') mp += bonus(colony, 'worker_mp');
   if (d.role === 'soldier') mp += bonus(colony, 'soldier_mp');
   if (colony.flags.nomadic) mp += 1; // Army Ants on the march
   return mp;
@@ -76,7 +76,7 @@ export function enemyAt(world: World, colony: Colony, at: HexOnLayer): { colony:
 }
 
 /** Terrain cost of entering `to` (ignores units), or Infinity. */
-export function terrainCost(world: World, colony: Colony | null, to: HexOnLayer): number {
+export function terrainCost(world: World, colony: Colony | null, to: HexOnLayer, trailRate?: number): number {
   const t = world.map.get(to, to.layer);
   if (!t) return Infinity;
   if (to.layer === Layer.UNDERGROUND && t.f === '') return Infinity;
@@ -85,13 +85,13 @@ export function terrainCost(world: World, colony: Colony | null, to: HexOnLayer)
     if (colony && t.biome === 'puddle' && hasEffect(colony, 'cross_water')) cost = 2;
     else return Infinity;
   }
-  if (colony && (t.scent[colony.id] ?? 0) >= 1 && hasEffect(colony, 'trails')) cost *= 0.5;
+  if (colony && (t.scent[colony.id] ?? 0) >= 1) cost *= trailRate ?? (hasEffect(colony, 'trails') ? 0.5 : 1);
   return cost;
 }
 
 /** Cost to step onto `to`, or Infinity if not enterable by `colony` (enemy units block). */
-export function stepCost(world: World, colony: Colony, to: HexOnLayer): number {
-  const c = terrainCost(world, colony, to);
+export function stepCost(world: World, colony: Colony, to: HexOnLayer, trailRate?: number): number {
+  const c = terrainCost(world, colony, to, trailRate);
   if (!Number.isFinite(c)) return c;
   if (enemyAt(world, colony, to)) return Infinity;
   return c;
@@ -113,7 +113,11 @@ export type Reach = Map<string, { at: HexOnLayer; cost: number; prev: string }>;
  * Dijkstra over both layers. Returns hkey -> {cost, prev} for every hex the
  * group can reach with `mp` points (the start hex is excluded).
  */
-export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: number): Reach {
+export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: number, group = moversAt(colony, from)): Reach {
+  // One and two trail steps on alternating turns gives repletes half a worker's trail speed.
+  const rates = group.map(m => memberDef(m).role !== 'worker' ? (hasEffect(colony, 'trails') ? 0.5 : 1)
+    : m.caste === 'replete' ? (world.turn % 2 ? 1 : 0.5) : 2 / 3);
+  const trailRate = rates.length ? Math.max(...rates) : 1;
   const best: Reach = new Map();
   best.set(hkey(from), { at: from, cost: 0, prev: '' });
   const open: { at: HexOnLayer; cost: number }[] = [{ at: from, cost: 0 }];
@@ -122,7 +126,7 @@ export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: nu
     const cur = open.shift()!;
     if (cur.cost > (best.get(hkey(cur.at))?.cost ?? Infinity)) continue;
     for (const e of edges(world, cur.at)) {
-      const sc = stepCost(world, colony, e.to);
+      const sc = stepCost(world, colony, e.to, trailRate);
       if (!Number.isFinite(sc)) continue;
       const total = cur.cost + (e.extra ?? sc);
       if (total > mp + 1e-9) continue;
@@ -194,7 +198,7 @@ export function moveGroup(world: World, colonyId: string, from: HexOnLayer, to: 
   const group = moversAt(colony, from, castes, opts.ids);
   if (!group.length) return { ok: false, error: 'no group there' };
   const mp = groupMP(group, colony);
-  const r = reachable(world, colony, from, mp);
+  const r = reachable(world, colony, from, mp, group);
   const dest = r.get(hkey(to));
   if (!dest) return { ok: false, error: 'out of range' };
   const path = [from, ...pathTo(r, to)];
