@@ -1,6 +1,13 @@
 {
   "_comment": "Biome palette + texture ids (art/terrain/<texture>.jpg). 'color' is the untextured fallback.",
   "biomes": {
+    "great_tree": {
+      "layer": "surface",
+      "move_cost": 1,
+      "color": "#446735",
+      "texture": "roots",
+      "tint": [0.85, 1.05, 0.8]
+    },
     "grass": {
       "layer": "surface",
       "move_cost": 1,

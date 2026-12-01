@@ -160,7 +160,7 @@ function clamp01(v: number) {
   return Math.min(1, Math.max(0, v));
 }
 
-function makeTile(c: Hex, layer: Layer, biome: string, h: number): HexTile {
+export function makeTile(c: Hex, layer: Layer, biome: string, h: number): HexTile {
   return { q: c.q, r: c.r, layer, biome, entrance: false, h: snap3(h), f: '', owner: '', scent: {} };
 }
 
