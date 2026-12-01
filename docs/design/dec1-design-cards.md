@@ -49,12 +49,35 @@ Caste Evolution's proposed escorts and hunt bonus are military-track perks; they
 
 **Naming note:** on the call Thomas said **"Specialization track."** He later confirmed that was a mispronunciation of **Speciation** — the same evolution victory track, not a fifth path.
 
+## Match pacing
+
+One match is **one continuous age**. There are **no era transitions**: no age change, reset, or new rules mid-game. The model is a **single era of Civilization 6 at standard speed**.
+
+| Marker | Rule |
+|---|---|
+| Length | **50–80 turns** total. |
+| **Turn 50** | Earliest expected victories. All four victory tracks are tuned so they can complete from here (Great Tree fruits at turn 50). |
+| **Turn 80** | Hard cap. If more than one colony is still alive, the highest score wins. This matches `TURN_LIMIT = 80` in `app/src/sim/systems/victory.ts`. |
+
+**Rhythm table** (targets for how a match should *feel*, not formal phases and not a mid-game rules change):
+
+| Turns | What should be happening |
+|---|---|
+| 1–15 | Scout; build the Nursery and Food Chamber; raise the first workers. |
+| 15–35 | First Young Queen / second nest; War Chamber or Living Lab; first trade. |
+| 35–50 | Tier 2 castes; scent push; Great Tree milestones; first wars. |
+| 50–80 | Victory pushes. Great Tree fruits at turn 50. |
+
+**Tech groups** such as Founding and Expansion are **research groupings**, not eras. Unlocking a group does not change the age or rewrite the rules.
+
+**Balance target:** most matches should end between turns 50 and 80. Current 5-colony sims have a **median of turn 57**.
+
 ## 1. Current win rules (what the game does today)
 
 A match is 3 to 5 colonies (player picks; default 4).
 
 - **Domination:** a colony is eliminated when its queen dies (killed in her Royal Chamber, or starved). The killer captures the nest (tunnels take the victor's scent; about 75% of stores are plundered). Capture every rival Royal Chamber — last colony standing — to win. If your own queen dies, you lose at once.
-- **Score safety net:** if more than one colony is still alive at **turn 80**, the highest score wins. Score is based on living ants, chambers, known techs, and kills.
+- **Score safety net:** if more than one colony is still alive at **turn 80**, the highest score wins. Score is based on living ants, chambers, known techs, and kills. See **Match pacing** above: turn 50 is the earliest expected victory, turn 80 is the hard cap (`TURN_LIMIT` in code).
 
 There is no culture, economic, or speciation victory in the current build.
 
@@ -122,7 +145,7 @@ The evolution **win** is **Speciation**: your colony becomes a new species. It i
 | Main building | **War Chamber** (trains evolved fighters) | **Scent Gallery** | Tree camps / foraging infrastructure around the tree (open details) | **Living Lab**, then **Breakthrough Chamber** |
 | Currency | Protein + secretions (for caste tiers); larvae for armies | Scent + secretions | Food, material, sap, trade | **Knowledge + Genome points** |
 | How you earn it | Fighting, training, upgrading units | Spreading and maintaining scent | Foraging, trade, holding the tree | Non-combat lab work only |
-| Typical species lean | Fire Ants, Army Ants, Bullet Ants | Sugar Ants | Leafcutters, trade-heavy play | Leafcutters and research-leaning play |
+| Typical species lean | Red Ants, Army Ants, Bullet Ants | Sugar Ants | Leafcutters, trade-heavy play | Leafcutters and research-leaning play |
 | Counterplay | Trace the raid, Cave-In the tunnel, meet them with units | Scent Refresh, Nestmate Recognition, killing galleries | Contest the tree, raid trade routes (replete ambushes) | Raid the Breakthrough Chamber so the hold pauses |
 
 A player can work on more than one path, but every larva, secretion, and turn spent on one is not spent on another.
@@ -174,21 +197,65 @@ A pure military build — even one that reaches Super-Major or Inferno Swarm —
 
 ### 3.1 Caste Evolution details
 
-Your species evolves its fighters through **three caste tiers**, unlocked in the **War Chamber**.
+The full **Military Tree** — unlocks, costs, upkeep, upgrades, side rewards, the per-species tier table, the counter cycle, and how this plays with units-only defense — is in the next section. The short version: three caste tiers, unlocked in the **War Chamber**; Tier 2 costs 10 protein + 6 secretions; Tier 3 costs 20 protein + 12 secretions and requires Tier 2; veteran/elite upgrades fold into this tree. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants."
 
-Examples:
+## Military Tree
 
-- Soldier → Major → Super-Major
-- Fire Ants: Ember Swarm → Venom Brood → Inferno Swarm
+Draft section from the December 1, 2026, 3:47 PM ET (America/New_York) design card. **Numbers are pending balance sims.** This is military *progression* (Caste Evolution), not a victory condition. It must stay separate from Speciation (section 3).
 
-| Tier | Cost | Notes |
-|---|---|---|
-| Tier 2 | 10 protein + 6 secretions | Unlocked in the War Chamber |
-| Tier 3 | 20 protein + 12 secretions, and Tier 2 already done | Late-game elite fighters |
+### Unlock, costs, upkeep, upgrades, side rewards, separation
 
-Evolved castes are stronger at **both defending and attacking**. Existing units can be upgraded to the new tier. The older "veteran / elite" upgrades **fold into** this system rather than sitting beside it.
+| Rule | Detail |
+|---|---|
+| **Unlock** | Caste tiers unlock in the **War Chamber** (10 material + 4 secretions). Nursery still trains Tier 1 Soldiers, Doorkeepers, and Tremor Sentries. |
+| **Tier 2 cost** | 10 protein + 6 secretions. |
+| **Tier 3 cost** | 20 protein + 12 secretions, and Tier 2 already done. |
+| **Upkeep** | Higher tiers cost more upkeep (sugar and protein). Exact per-caste amounts are pending balance sims; today's slice already has per-unit upkeep on each caste (for example Ember Swarm is 0.25 sugar + 0.20 protein). Upgraded units pay the new tier's upkeep. |
+| **Upgrades** | Existing units can be upgraded to the new tier. The older veteran / elite upgrades **fold into** this tree rather than sitting beside it. |
+| **Side rewards** (kept even if you never finish a domination win) | **Tier 2:** unlocks **Forager Escort** (safer caravans). **Tier 3:** **+1 protein from hunts**. These do not grant Genome points or Speciation progress. |
+| **Separation** | Caste tiers give zero Genome points. Kills give zero Knowledge / Genome toward Speciation. Speciation techs never buff **combat** units. The two tracks share no currency, building, or tech. |
 
-Species flavor still applies on top of tiers (Bullet Ant dug-in Strikers, Fire Ant stacked stings, Leafcutter majors, Army Ant mobile phalanx, and so on). Those are unit behaviors, not buildings.
+Evolved castes are stronger at **both attacking and defending**. Late-game defense is these units, not buildings.
+
+### Per-species tier table
+
+The shared Soldier line is the baseline **Heavy** infantry any colony can climb. Each faction also has a signature line. Tier 1 names below match `app/src/data/castes.json` and `factions.json` where those units already exist. Tier 2–3 names for the Red Ants swarm line and the shared Soldier line were already on earlier Dec 1 cards; other Tier 2–3 names are draft labels for review (numbers and names pending balance sims).
+
+| Faction | Role in the cycle | Tier 1 | Tier 2 | Tier 3 | Signature behavior |
+|---|---|---|---|---|---|
+| **Shared Soldier line** | Heavy | Soldier (in data: "Major Worker") | Major | Super-Major | Solid frontline. The baseline heavy infantry. |
+| **Red Ants** (`red_ants`) | Swarm | Ember Swarm | Venom Brood | Inferno Swarm | Cheap stinging infantry; attack bonuses stack with nearby friends (`swarm_sting_bonus`). Raft Chamber lets them raft brood out of floods. |
+| **Leafcutter Ants** | Heavy | Atta Major | Atta Elite (draft name) | Fortress Major (draft name) | Huge-headed defenders; +armor when defending. Majors can also act as attacking Doorkeepers. Media Cutters stay a worker/harvest caste, not a combat tier. |
+| **Sugar Ants** | Stealth (specialist) | Light soldiers + Crumb Scout | Veteran infiltrators (draft) | Hidden elite (draft) | Weakest fair-fight army. They specialize in stealth, Pantry Raid, and Quiet Takeover rather than climbing a heavy combat tree. |
+| **Army Ants** | Raiders (specialist) | Fanged Soldier | Column Major (draft name) | Raid Elite (draft name) | +50% attack against nests. No permanent nest defenses; the bivouac is a living fortress, and soldiers can count as a phalanx wherever the column stops. |
+| **Bullet Ants** | Striker | Bullet Striker | Veteran Striker (draft name) | Apex Striker (draft name) | Glass cannon. Bonus vs light stacks; dug-in Strikers sting anything that moves next to them. Needs a Venom Gallery (trains / refills venom; no defensive bonus). |
+
+### Counter cycle
+
+The main triangle is **Swarm > Heavy > Striker > Swarm**:
+
+| Matchup | Why |
+|---|---|
+| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. Red Ant Ember / Inferno lines are the model Swarm. |
+| **Heavy beats Striker** | Armor and hit points absorb the burst. Shared Super-Majors and Leafcutter Atta Majors are the model Heavy. |
+| **Striker beats Swarm** | A glass-cannon sting deletes or punishes light stacks (Bullet Strikers already deal bonus damage to stacks with no soldiers). |
+
+Two specialists sit **off** that triangle:
+
+- **Raiders** (Army Ants): bonus damage to nests and tunnels; they raid economy and chambers rather than winning the open-field triangle.
+- **Stealth** (Sugar Ants): they avoid fair fights, strip pantries, and flip nests from inside.
+
+A player who only climbs their own line can still be beaten by the next one in the cycle, or by a specialist who ignores the front line.
+
+### Units-only defense interplay
+
+Nothing in this tree is a building that attacks or grants a passive armor buff. Defense at every stage is units:
+
+- **Early:** Nursery Soldiers, Doorkeepers, Alarm Pheromone, rally points at a threatened entrance, the 2-attackers-per-tunnel-hex terrain rule.
+- **Mid:** Phalanx, Trap-Jaw Pickets, Acid Spray, Sticky Venom, Tremor Sentries, first Tier 2 castes (and Forager Escort on the trade routes you are defending).
+- **Late:** Tier 3 fighters, Burst Guards, Digger Cave-Ins, and the same unit abilities — paid for with larvae, protein, and secretions.
+
+A War Chamber is a *trainer*, not a turret. If it is empty, it does nothing in a fight.
 
 ---
 
@@ -225,7 +292,7 @@ The original December 1 base-building card listed **eight** core nest structures
 
 **Deployment:** Nursery and War Chamber do not dump units on the queen's tile only. The player sets a rally point at the entrance or on any owned tunnel hex, so new ants can be produced and sent to a border or a threatened doorway — "archers behind the wall," except the wall is ants.
 
-Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Fire Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
+Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Red Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
 
 ### 5.2 Suggested build order
 
@@ -310,7 +377,7 @@ Strong defense pulls from offense and culture because secretions and larvae are 
 
 - **Bullet Ants:** dug-in Strikers sting anything that moves next to them. That is unit behavior, not a turret building.
 - **Army Ants:** no fixed nest defenses. The bivouac is a living fortress; every soldier in it can count as a phalanx wherever the column stops.
-- **Fire Ants:** venom stings stack. They can raft brood out of floods (existing Raft Chamber is a movement / event tool, not a defensive tower).
+- **Red Ants:** Ember Swarm sting bonuses stack with nearby friends (the existing `swarm_sting_bonus` behavior). They can raft brood out of floods (Raft Chamber is already their unique chamber — a movement / event tool, not a defensive tower).
 - **Leafcutters:** majors can double as Doorkeepers that also attack.
 - **Sugar Ants:** they spread out, evacuate, and use scent tricks rather than a heavy home army.
 
@@ -349,7 +416,7 @@ Revealed markers last **5 turns**, then fade unless you keep listening.
 - Tunnels **being dug** or **with units moving in them** are detected at full range.
 - **Empty, quiet** tunnels are detected at 1 hex less.
 - **Scent Masking** (culture / Sugar Ants) makes those tunnels read only as faint to rivals, never clear.
-- Optional techs from the cards: **Quiet Steps** or Fire Ant soldiers can lower the noise your units make; **Keen Antennae** can extend a Sentry's range by 1.
+- Optional techs from the cards: **Quiet Steps** can lower the noise your units make; **Keen Antennae** can extend a Sentry's range by 1. (An earlier card also gave quieter movement to "Fire Ant" soldiers. That faction is **Red Ants** in data; quieter Red Ant soldiers have no current `red_ants` rule-bend — see Open questions.)
 
 Real basis: ants sense ground vibrations through organs in their legs. Leafcutters stridulate; the sound travels through soil, including as a buried-ant distress call.
 
@@ -395,7 +462,8 @@ A long offensive tunnel still costs material and time and makes noise while it i
 14. **Rally-point UI** on a phone-first map: how you set and change the Nursery / War Chamber rally hex.
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
 16. **Side-reward contents still TBD.** Great Tree milestone *contents* at 10/25/40%; the proposed Caste Evolution perks (Forager Escort at Tier 2, +1 protein from hunts at Tier 3); and the four proposed Speciation worker-only lab steps. Confirm, replace, or cost them.
-17. **Military tree** (castes, tiers, per-species counters) is not yet designed in depth. Next design session.
+17. **Military Tree numbers and some Tier 2–3 names** are drafted but pending balance sims (upkeep amounts; Leafcutter / Sugar Ant / Army Ant / Bullet Ant Tier 2–3 names are draft labels).
+18. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
 
 ---
 
@@ -415,4 +483,6 @@ Later rows win when they conflict with earlier ones.
 10. **Final override:** **no defensive structures at all.** Guard Gallery cut; Nursery trains the basic defense units and (with the War Chamber) deploys to a rally point. Acid Galleries become Acid Spray; Collapse Sections become a Digger Cave-In action. Flood Gate, Soil Plug, Ambush Gallery, Listening Post, Royal Retreat, and Guard Post stay cut. Terrain choke of 2 attackers per tunnel hex remains.
 11. **Side rewards on every track.** Every victory path grants small ongoing bonuses along the way; early steps are cheap and strong, later steps expensive and victory-focused; earned bonuses are kept if you abandon the win; side rewards never add progress to another track's victory. Pheromone rewards already specified; Great Tree milestones (10/25/40%, contents TBD) plus Tree quest perks and +1 favor per trade route; proposed Caste Evolution perks (Forager Escort, +1 hunt protein); proposed Speciation worker-only lab steps. Separation rule clarified: Speciation never buffs **combat** units (worker bonuses are allowed).
 12. **"Specialization" is Speciation.** Thomas confirmed that "Specialization track" was a mispronunciation of **Speciation**, the same evolution victory track, not a fifth path. Former open question 16 is settled.
+13. **Military Tree drafted.** Added the December 1, 3:47 PM ET Military Tree section (unlock, costs, upkeep, upgrades, side rewards, separation; per-species tier table; counter cycle Swarm > Heavy > Striker > Swarm, plus Raiders and Stealth specialists; units-only defense interplay). Former open question 17 is settled as **drafted, numbers pending balance sims**. The Ember Swarm / sting-stack / raft faction is named **Red Ants** (`red_ants`) everywhere in this doc, not "Fire Ants."
+14. **Match pacing.** One match is one continuous age with **no era transitions**, modeled on a single Civ 6 era at standard speed. Length 50–80 turns: turn 50 is the earliest expected victories (tracks tuned to complete from here; Great Tree fruits at 50), turn 80 is the hard cap and a score win (`TURN_LIMIT` 80 in code). Rhythm table (1–15 / 15–35 / 35–50 / 50–80) is a target feel, not phases. Founding and Expansion are research groupings, not eras. Balance target: most matches end turns 50–80; current 5-colony sims median turn 57.
 
