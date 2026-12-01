@@ -145,7 +145,7 @@ The evolution **win** is **Speciation**: your colony becomes a new species. It i
 | Main building | **War Chamber** (trains evolved fighters) | **Scent Gallery** | Tree camps / foraging infrastructure around the tree (open details) | **Living Lab**, then **Breakthrough Chamber** |
 | Currency | Protein + secretions (for caste tiers); larvae for armies | Scent + secretions | Food, material, sap, trade | **Knowledge + Genome points** |
 | How you earn it | Fighting, training, upgrading units | Spreading and maintaining scent | Foraging, trade, holding the tree | Non-combat lab work only |
-| Typical species lean | Red Ants, Army Ants, Bullet Ants | Sugar Ants | Leafcutters, trade-heavy play | Leafcutters and research-leaning play |
+| Typical species lean | Fire Ants, Army Ants, Bullet Ants | Sugar Ants | Leafcutters, trade-heavy play | Leafcutters and research-leaning play |
 | Counterplay | Trace the raid, Cave-In the tunnel, meet them with units | Scent Refresh, Nestmate Recognition, killing galleries | Contest the tree, raid trade routes (replete ambushes) | Raid the Breakthrough Chamber so the hold pauses |
 
 A player can work on more than one path, but every larva, secretion, and turn spent on one is not spent on another.
@@ -197,7 +197,7 @@ A pure military build — even one that reaches Super-Major or Red Tide — cann
 
 ### 3.1 Caste Evolution details
 
-The full **Military Tree** and **Unit progression ladder** are in the next sections. Under the **Rome model**, every species can unlock all four military roles (Swarm, Heavy, Striker, Ranged), with one **signature** role that is stronger and unique. The Nursery still trains only a weak, defense-only generic Soldier (plus workers and utility castes). The signature **Tier 1 warrior** is trainable the moment the **War Chamber** is built, with no research. Standard-role T1s take a small unlock (proposed 4 protein + 2 secretions). T2 is 10 protein + 6 secretions per line; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and 1 turn. Upkeep is 0.25 / 0.5 / 1 food by tier. The in-game Ember Swarm / raft faction is **Red Ants** (`red_ants`), not "Fire Ants"; they share the **Swarm** signature with Sugar Ants (aggressive vs evasive). **Giant Amazonian Ants** (*Dinoponera*) are a new, design-only sixth faction whose signature is Heavy.
+The full **Military Tree** and **Unit progression ladder** are in the next sections. Under the **Rome model**, every species can unlock all four military roles (Swarm, Heavy, Striker, Ranged), with one **signature** role that is stronger and unique. The Nursery still trains only a weak, defense-only generic Soldier (plus workers and utility castes). The signature **Tier 1 warrior** is trainable the moment the **War Chamber** is built, with no research. Standard-role T1s take a small unlock (proposed 4 protein + 2 secretions). T2 is 10 protein + 6 secretions per line; T3 is 20 protein + 12 secretions and requires T2. Existing fighters upgrade one tier for 2 protein + 1 secretion and 1 turn. Upkeep is 0.25 / 0.5 / 1 food by tier. The in-game Ember Swarm / raft faction is now named **Fire Ants** (*Solenopsis invicta*); they share the **Swarm** signature with Sugar Ants (aggressive vs evasive). The code faction id remains `red_ants` for now. **Giant Amazonian Ants** (*Dinoponera*) are a design-only Heavy signature; the roster now has 12 species, of which the 6 newest are also design-only.
 
 ## Military Tree
 
@@ -225,7 +225,7 @@ Evolved castes are stronger at **both attacking and defending**. Late-game defen
 
 **This whole ladder is a proposed draft** (names and numbers included) for balance sims.
 
-**The Rome model.** Every species can unlock and build all **four military roles**: Swarm, Heavy, Striker, and Ranged. Each species has **one signature role** with unique abilities and stat bonuses. Its signature units are stronger in that role than other species' versions. Its **non-signature** roles are **standard** versions — fully buildable, fully usable for countering, normal stats, and no unique abilities. Standard units **count fully** in the counter cycle. **Two species may share a signature role** and still play differently (Red Ants and Sugar Ants both have Swarm, aggressive vs evasive).
+**The Rome model.** Every species can unlock and build all **four military roles**: Swarm, Heavy, Striker, and Ranged. Each species has **one signature role** with unique abilities and stat bonuses. Its signature units are stronger in that role than other species' versions. Its **non-signature** roles are **standard** versions — fully buildable, fully usable for countering, normal stats, and no unique abilities. Standard units **count fully** in the counter cycle. **Two species may share a signature role** and still play differently (Fire Ants and Sugar Ants both have Swarm, aggressive vs evasive).
 
 This replaces the earlier "one species, one role" structure. The old shared Soldier / Major / Super-Major climb stays removed. There is still **no combat unit below the tiers**. The **Nursery** still trains a weak, **defense-only generic Soldier** so a player is not defenseless before the War Chamber; that Soldier is not a rung on any ladder and does not evolve into a T1 warrior.
 
@@ -241,33 +241,78 @@ This replaces the earlier "one species, one role" structure. The old shared Sold
 | Species | Signature role | Tier 1 | Tier 2 | Tier 3 | Notes |
 |---|---|---|---|---|---|
 | **Leafcutters** | **Ranged** | **Leaf Slinger** (name that can anchor the line; T1–T3 names otherwise TBD) | TBD | TBD | Leaf-blade projectiles. Real leafcutters cut and carry leaves rather than throw them — this is a **game liberty**. Atta / Shield / Colossus Majors are **no longer** their signature line. |
-| **Sugar Ants** | **Swarm (evasive)** | **Sugar Soldier** (T1 placeholder) | TBD | TBD | Cheap and numerous, with scent tricks and stealth as **signature abilities** on this Swarm line, not a fifth role. T2 and T3 names still TBD. They **share** the Swarm signature with Red Ants. |
+| **Sugar Ants** | **Swarm (evasive)** | **Sugar Soldier** (T1 placeholder) | TBD | TBD | Cheap and numerous, with scent tricks and stealth as **signature abilities** on this Swarm line, not a fifth role. T2 and T3 names still TBD. They **share** the Swarm signature with Fire Ants. |
 | **Army Ants** | **Raider** (their take on Striker) | **Fanged Soldier:** +50% vs nests, raids brood | Raid Column | Hook-Jaw Major | Column marches, nest assaults, brood raids. Raider is their signature version of Striker, which keeps the system at four roles. |
 | **Bullet Ants** | Striker | **Bullet Striker:** one big sting, fragile; about **−10%** vs a standard Striker, **no** signature bonus | Venom Striker (**+15%** signature switches on) | Agony Striker | Back-loaded power curve: weakest basics early, dominant late. Full kit below. Model Striker in the counter cycle. |
-| **Red Ants** | **Swarm (aggressive)** | **Ember Swarm** | Sting Brigade | Red Tide | Stacked stings and overwhelming numbers. Fire ants are the real-world mass-swarm ant. They **share** the Swarm signature with Sugar Ants. This closes the old Red Ants-signature open question; the Ranged proposal is dropped. |
-| **Giant Amazonian Ants** (*Dinoponera*) (new) | Heavy | TBD | TBD | TBD | Among the largest ants on Earth (workers about 3 cm), heavily armored, with a painful sting, and a distinct species. Model Heavy in the counter cycle. Line names TBD. **Idea, not a decision:** real *Dinoponera* colonies have no queen (a dominant worker breeds), which could become a signature ability (the colony survives if its "queen" falls). **Runner-up rejected:** Giant Forest Ants (*Camponotus gigas*), because they are the same genus as Sugar Ants. Design only for now; this would be a 6th faction in `factions.json` when implemented. |
+| **Fire Ants** | **Swarm (aggressive)** | **Ember Swarm** | Sting Brigade | Red Tide | Stacked stings and overwhelming numbers. Fire ants are the real-world mass-swarm ant. They **share** the Swarm signature with Sugar Ants. This closes the old Fire Ants-signature open question; the Ranged proposal is dropped. |
+| **Giant Amazonian Ants** (*Dinoponera gigantea*) (new) | Heavy | TBD | TBD | TBD | Among the largest ants on Earth (workers about 3–3.6 cm), heavily armored, with a painful sting, and a distinct species. Model Heavy in the counter cycle. Line names TBD. **Idea, not a decision:** real *Dinoponera* colonies have no queen (a dominant worker breeds), which could become a signature ability (the colony survives if its "queen" falls). **Runner-up rejected:** Giant Forest Ants (*Camponotus gigas*), because they are the same genus as Sugar Ants. Design only for now (not in `factions.json`). |
+| **Weaver Ants** (*Oecophylla*) (new) | Ranged (acid) | TBD | TBD | TBD | Biologically honest acid ranged; territorial border wars. Design only. |
+| **Trap-Jaw Ants** (*Odontomachus*) (new) | Striker | TBD | TBD | TBD | One-hex knockout snap; jump to escape or close gaps. Design only. |
+| **Exploding Ants** (*Colobopsis explodens*) (new) | Defense specialist | TBD | TBD | TBD | Living bombs that hold a hex at the cost of the unit; majors block nest doors. Design only. |
+| **Turtle Ants** (*Cephalotes*) (new) | Heavy (fortress) | TBD | TBD | TBD | Near-unbreakable nest door (phragmosis); weak in the open. Design only. |
+| **Matabele Ants** (*Megaponera analis*) (new) | Raider | TBD | TBD | TBD | Medic raiders: wounded units are retrieved and return to fight. Design only. |
+| **Tawny Crazy Ants** (*Nylanderia fulva*) (new) | Swarm (detox) | TBD | TBD | TBD | **Hard counter** to Fire Ants (proposed; see roster note). Design only. |
 
 #### Standard lines (every species can unlock these)
 
 | Role | Tier 1 | Tier 2 | Tier 3 | Notes |
 |---|---|---|---|---|
-| Swarm | Swarmer | Swarmer II | Swarmer III | Used by everyone except Red Ants and Sugar Ants, who use their named Swarm lines instead. |
-| Heavy | Brute | Brute II | Brute III | Used by everyone except Giant Amazonian Ants, who use their named Heavy line instead. |
-| Striker | Striker | Striker II | Striker III | Used by everyone except Bullet Ants (named Striker line) and Army Ants (Raider, their take on Striker). |
-| Ranged | Spitter | Spitter II | Spitter III | The **standard Ranged line** for species whose signature is not Ranged. A ranged unit attacks from **2 hexes**, has about **−40% HP**, **cannot capture nests**, and stays the fourth element in the counter cycle and the defensive living turret. Older names such as Acid Sprayer, Bivouac Biter, Venom Spitter, and Ember Spitter are **looks** on this line (spit or mandible — see the animation note). **Leaf Slinger** is no longer a look: it anchors the Leafcutters' **signature** Ranged line. |
+| Swarm | Swarmer | Swarmer II | Swarmer III | Used by everyone except Fire Ants, Sugar Ants, and Tawny Crazy Ants, who use their named Swarm lines instead. |
+| Heavy | Brute | Brute II | Brute III | Used by everyone except Giant Amazonian Ants and Turtle Ants, who use their named Heavy lines instead. |
+| Striker | Striker | Striker II | Striker III | Used by everyone except Bullet Ants and Trap-Jaw Ants (named Striker lines) and Army Ants and Matabele Ants (Raider lines, a take on Striker). |
+| Ranged | Spitter | Spitter II | Spitter III | The **standard Ranged line** for species whose signature is not Ranged (Leafcutters and Weaver Ants have their own signature Ranged lines). A ranged unit attacks from **2 hexes**, has about **−40% HP**, **cannot capture nests**, and stays the fourth element in the counter cycle and the defensive living turret. Older names such as Acid Sprayer, Bivouac Biter, Venom Spitter, and Ember Spitter are **looks** on this line (spit or mandible — see the animation note). **Leaf Slinger** is no longer a look: it anchors the Leafcutters' **signature** Ranged line. |
 
 ### Species roster
 
-Six factions in the design (five are in today's `factions.json`; Giant Amazonian Ants are design-only until implemented).
+Thomas approved expanding the roster to **12 species**. The first five already exist in today's `factions.json` (the Fire Ants faction id remains `red_ants` for now). **Giant Amazonian Ants** and the six newest species are **design-only** until they are added to data. Ember Swarm / Sting Brigade / Red Tide stay the Fire Ants' aggressive Swarm tiers.
 
-| Species | Signature role | Signature identity |
-|---|---|---|
-| **Bullet Ants** | Striker | The most painful sting of any ant, delivered as burst damage. Signature bonus starts at **T2** (back-loaded; see species kit). |
-| **Army Ants** | Raider (their take on Striker) | Column marches, nest assaults, brood raids. |
-| **Red Ants** | Swarm (aggressive) | Stacked stings, overwhelming numbers. |
-| **Sugar Ants** | Swarm (evasive) | Cheap numbers, scent tricks, stealth. |
-| **Leafcutters** | Ranged | Leaf-blade projectiles, fungus economy. |
-| **Giant Amazonian Ants** (new, *Dinoponera*) | Heavy | Huge armored bodies. A colony without a queen is an **idea**, not a decision, and is not assumed in the table's identity beyond this note. |
+| Species (genus) | Signature role | Worker size | Weapon | Real behavior | Gameplay hook |
+|---|---|---|---|---|---|
+| **Bullet Ants** (*Paraponera clavata*) | Striker | 18–30 mm | The most painful sting known (Schmidt 4.0+, pain up to ~24 h) | Calm until the nest is threatened, then they stridulate and sting hard | Burst damage plus Agony; back-loaded (see kit) |
+| **Army Ants** (*Eciton burchellii*) | Raider (their take on Striker) | 3–12 mm | Sting and hooked mandibles | Nomadic swarm raids that prey heavily on other ants, especially *Camponotus* | Column march, bonus vs nests and brood |
+| **Fire Ants** (*Solenopsis invicta*) | Swarm (aggressive) | 1.5–6 mm | Repeated venomous alkaloid stings | Pour out of the mound, climb on together and sting together | Mass sting stacking; mound defense |
+| **Sugar Ants** (*Camponotus*) | Swarm (evasive) | 6–13 mm | Bite plus formic acid | Large cautious foragers, frequent prey of army ants | Cheap numbers, scent tricks, stealth |
+| **Leafcutters** (*Atta*) | Ranged | 12–18 mm | Powerful cutting mandibles | Farm fungus on cut leaves | Leaf-blade ranged (game liberty) and fungus economy |
+| **Giant Amazonian Ants** (*Dinoponera gigantea*) | Heavy | 32–36 mm | Painful sting (up to ~48 h) | Among the largest ants; no queen caste, a mated worker (gamergate) lays the eggs | Armored tank; queenless-colony idea |
+| **Weaver Ants** (*Oecophylla*) NEW | Ranged (acid) | Majors 8–10 mm | Bite plus formic acid spray | Sew leaf nests with larval silk; territorial border wars with a "no-ant's-land" | Biologically honest acid ranged; border-war territory |
+| **Trap-Jaw Ants** (*Odontomachus*) NEW | Striker | 6–20 mm | Ballistic mandibles (36–64 m/s) plus a sting | Ambush predators; jump by firing their jaws at the ground | One-hex knockout snap; jump to escape or close gaps |
+| **Exploding Ants** (*Colobopsis explodens*) NEW | Defense specialist | 5–9 mm | Autothysis: rupture and spray sticky irritant | Minors burst themselves onto territorial rivals (documented vs weaver ants); majors block nest doors | Living bombs that hold a hex at the cost of the unit |
+| **Turtle Ants** (*Cephalotes*) NEW | Heavy (fortress) | Often 4–8 mm | Armor plus a disc-shaped soldier head | Soldiers plug nest entrances with their heads (phragmosis) | Near-unbreakable nest door; weak in the open |
+| **Matabele Ants** (*Megaponera analis*) NEW | Raider | 5–18 mm | Sting | Organized column raids on termites; carry injured nestmates home and treat wounds | Medic raiders: wounded units are retrieved and return to fight |
+| **Tawny Crazy Ants** (*Nylanderia fulva*) NEW | Swarm (detox) | ~2 mm | Formic acid, no sting | Groom formic acid onto themselves to detoxify fire-ant venom and displace *S. invicta* | **Hard counter** to Fire Ants |
+
+**Role tally:** 3 Swarm, 2 Striker, 2 Raider, 2 Ranged, 2 Heavy, 1 Defense specialist.
+
+#### Crazy Ants hard-counter Fire Ants
+
+This is a **deliberate exception** to the soft-counters principle ("counters are an edge, not a guarantee"). It is grounded in real biology (LeBrun et al., *Science* 2014): tawny crazy ants detoxify fire-ant venom with formic acid and can displace *Solenopsis invicta*. The exception is **proposed for balance** and should be tuned so it is a real hard counter without making Crazy Ants an automatic pick into every Fire Ant game.
+
+#### Real rivalries (matchup flavor)
+
+- **Crazy Ants vs Fire Ants** — venom detox (the hard-counter exception above).
+- **Army Ants vs Sugar Ants** — *Eciton* raid *Camponotus* brood.
+- **Exploding Ants vs Weaver Ants** — *C. explodens* minors rupture onto *Oecophylla*; in one documented bout three exploding minors and the weaver all died.
+- **Matabele Ants vs driver ants** — *Megaponera* workers pull *Dorylus* off nestmates.
+- **Weaver vs Weaver** — territorial wars.
+
+#### Runner-ups (not in the core 12)
+
+Bull Ants (*Myrmecia*, a possible Australian swap for *Dinoponera*), Driver Ants (*Dorylus*, a regional skin for Army Ants), slave-makers (*Polyergus*, if captured brood becomes a mechanic), Honeypot Ants (*Myrmecocystus*, economy), and Argentine Ants.
+
+#### Sources
+
+- [LeBrun et al., *Science* 2014, chemical weaponry of *Nylanderia fulva*](https://www.science.org/doi/10.1126/science.1245833)
+- [Texas A&M Fire Ant FAQ](https://fireant.tamu.edu/manage/faq/)
+- [Weaver ant (Wikipedia)](https://en.wikipedia.org/wiki/Weaver_ant)
+- [Patek et al., *BMC Biology* 2006 — trap-jaw strikes](https://pmc.ncbi.nlm.nih.gov/articles/PMC1568925/)
+- [Larabee, Smith & Suarez, *J Exp Biol / PMC* — trap-jaw jumps](https://pmc.ncbi.nlm.nih.gov/articles/PMC5919914/)
+- [Larabee, Jain & Suarez, *PNAS* 2019? / mandible kinematics](https://www.pnas.org/doi/full/10.1073/pnas.1913750117)
+- [Frank et al., *Science Advances* — Matabele rescue](https://www.science.org/doi/10.1126/sciadv.1602187)
+- [UF/IFAS — tawny crazy ant](https://edis.ifas.ufl.edu/publication/IN1071)
+- [Laciny et al., *J Hymenoptera Research* — *Colobopsis explodens*](https://doi.org/10.3897/jhr.31.4335)
+- [NHM — Schmidt pain index](https://www.nhm.ac.uk/discover/schmidt-pain-index-insect-stings.html)
+- [*Eciton burchellii*, Animal Diversity Web](https://animaldiversity.org/accounts/Eciton_burchellii/)
+- [Myrmecological News — *Dinoponera*](https://myrmecologicalnews.org/cms/index.php?filename=volume10%2Fmn10_27-28_printable.pdf)
 
 ### Bullet Ants: species kit (draft)
 
@@ -320,7 +365,7 @@ The main triangle is **Swarm > Heavy > Striker > Swarm**:
 
 | Matchup | Why |
 |---|---|
-| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. The model Swarm comes in two shared-role flavors: **Red Ants** (aggressive: Ember Swarm / Sting Brigade / Red Tide) and **Sugar Ants** (evasive: Sugar Soldier placeholder). Other species use the standard Swarmer line. |
+| **Swarm beats Heavy** | Numbers and stacked sting / surround chew through armored elites. The model Swarm comes in two shared-role flavors: **Fire Ants** (aggressive: Ember Swarm / Sting Brigade / Red Tide) and **Sugar Ants** (evasive: Sugar Soldier placeholder). Other species use the standard Swarmer line. |
 | **Heavy beats Striker** | Armor and hit points absorb the burst. **Giant Amazonian Ants** (*Dinoponera*) are the model Heavy (line names TBD); other species use the standard Brute line. |
 | **Striker beats Swarm** | A glass-cannon sting deletes or punishes light stacks. Bullet Ants' signature Striker line (Bullet / Venom / Agony Striker) is the model Striker. Army Ant Raiders are their take on Striker. Other species use the standard Striker line. |
 
@@ -360,7 +405,7 @@ flowchart LR
 
 Thomas's decision. Counter matchups are **statistical advantages**, not hard counters.
 
-Winning a matchup gives a **moderate edge** (proposed, for balance sims to tune: about **+25% damage dealt** and **−25% damage taken**). It is never an automatic win. A losing matchup can still win through **positioning** (chokes, flanks, the defender's center hex), **numbers** (3 Heavies can beat 1 Swarm), or **terrain** (tunnel hexes, high ground, cover). No unit type is unbeatable, and none is useless.
+Winning a matchup gives a **moderate edge** (proposed, for balance sims to tune: about **+25% damage dealt** and **−25% damage taken**). It is never an automatic win. A losing matchup can still win through **positioning** (chokes, flanks, the defender's center hex), **numbers** (3 Heavies can beat 1 Swarm), or **terrain** (tunnel hexes, high ground, cover). No unit type is unbeatable, and none is useless. **Exception (proposed):** Tawny Crazy Ants are a biology-grounded **hard counter** to Fire Ants (see the roster note).
 
 **Design goal: skill expression through mixed armies.** The game should reward a **signature core** plus **standard units** that cover weak spots, and switching compositions mid-match. Going all-in on the signature role is still a **valid, readable plan**, but it should be beatable, never a dominant strategy. Existing support for that:
 
@@ -416,7 +461,7 @@ The original December 1 base-building card listed **eight** core nest structures
 
 The War Chamber **does** have a rally point, as an **optional auto-move** (this closes the old open question). If a rally point is set, newly popped-out units **march there automatically**. If it is unset, they **stay hidden underground**. That preserves the stealth choice (surface enemies cannot see what you are building) without forcing micromanagement. From there, the route up to the nest's **center hex** is the exit to the surface, and a natural choke.
 
-Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Red Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
+Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Fire Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
 
 ### 5.2 Suggested build order
 
@@ -519,7 +564,7 @@ Strong defense pulls from offense and culture because secretions and larvae are 
 
 - **Bullet Ants:** see the species kit for current sting rules (**Don't Touch** is a T2 military passive: 1 sting damage back to a melee attacker, once every 2 turns). That is unit behavior, not a turret building.
 - **Army Ants:** no fixed nest defenses. The bivouac is a living fortress; every soldier in it can count as a phalanx wherever the column stops.
-- **Red Ants:** Ember Swarm sting bonuses stack with nearby friends (the existing `swarm_sting_bonus` behavior). They can raft brood out of floods (Raft Chamber is already their unique chamber — a movement / event tool, not a defensive tower).
+- **Fire Ants:** Ember Swarm sting bonuses stack with nearby friends (the existing `swarm_sting_bonus` behavior). They can raft brood out of floods (Raft Chamber is already their unique chamber — a movement / event tool, not a defensive tower).
 - **Leafcutters:** their signature is now **Ranged** (leaf-blade projectiles), not Heavy. If they field standard Heavy units (Brutes), large majors doubling as attacking Doorkeepers can remain a Heavy-line flavor; Atta / Shield / Colossus Majors are not their signature line.
 - **Sugar Ants:** they spread out, evacuate, and use scent tricks rather than a heavy home army.
 
@@ -558,7 +603,7 @@ Revealed markers last **5 turns**, then fade unless you keep listening.
 - Tunnels **being dug** or **with units moving in them** are detected at full range.
 - **Empty, quiet** tunnels are detected at 1 hex less.
 - **Scent Masking** (culture / Sugar Ants) makes those tunnels read only as faint to rivals, never clear.
-- Optional techs from the cards: **Quiet Steps** can lower the noise your units make; **Keen Antennae** can extend a Sentry's range by 1. (An earlier card also gave quieter movement to "Fire Ant" soldiers. That faction is **Red Ants** in data; quieter Red Ant soldiers have no current `red_ants` rule-bend — see Open questions.)
+- Optional techs from the cards: **Quiet Steps** can lower the noise your units make; **Keen Antennae** can extend a Sentry's range by 1. (An earlier card also gave quieter movement to Fire Ant soldiers. The code faction id is still `red_ants`; quieter Fire Ant soldiers have no current `red_ants` rule-bend — see Open questions.)
 
 Real basis: ants sense ground vibrations through organs in their legs. Leafcutters stridulate; the sound travels through soil, including as a buried-ant distress call.
 
@@ -604,9 +649,9 @@ A long offensive tunnel still costs material and time and makes noise while it i
 14. *(Settled — see decision log item 16.)* The War Chamber has an **optional rally point**: units still pop out in their chamber; if a rally is set they march there automatically; if it is unset they stay hidden underground.
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
 16. **Side-reward contents still TBD** for the Great Tree milestone *contents* at 10/25/40%, and for the four proposed Speciation worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
-17. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
+17. **Quieter Fire Ant soldiers.** An earlier card asked whether Fire Ant soldiers can lower digging/movement noise (with or instead of the Quiet Steps tech). The design name is now **Fire Ants** (*Solenopsis invicta*); the code faction id is still `red_ants`, and there is no current `red_ants` rule-bend for this. Confirm it as a Fire Ant trait, keep it only as the Quiet Steps tech, or drop it.
 18. *(Settled — see decision log item 22.)* The **Rome model**: every species can unlock all four roles (Swarm, Heavy, Striker, Ranged), with one signature role and standard versions of the rest. This replaces the earlier (a)/(c) lean.
-19. *(Settled — see decision log item 23.)* **Red Ants' signature is Swarm (aggressive).** They share the role with Sugar Ants (evasive Swarm). The old Ranged proposal is dropped. Ember Swarm / Sting Brigade / Red Tide are their signature line again.
+19. *(Settled — see decision log item 23.)* **Fire Ants' signature is Swarm (aggressive).** They share the role with Sugar Ants (evasive Swarm). The old Ranged proposal is dropped. Ember Swarm / Sting Brigade / Red Tide are their signature line again.
 20. *(Settled — see decision log item 23.)* **Raider is Army Ants' take on Striker**, which keeps the system at four roles.
 
 ---
@@ -627,7 +672,7 @@ Later rows win when they conflict with earlier ones.
 10. **Final override:** **no defensive structures at all.** Guard Gallery cut; Nursery trains the basic defense units and (with the War Chamber) deploys to a rally point. Acid Galleries become Acid Spray; Collapse Sections become a Digger Cave-In action. Flood Gate, Soil Plug, Ambush Gallery, Listening Post, Royal Retreat, and Guard Post stay cut. Terrain choke of 2 attackers per tunnel hex remains.
 11. **Side rewards on every track.** Every victory path grants small ongoing bonuses along the way; early steps are cheap and strong, later steps expensive and victory-focused; earned bonuses are kept if you abandon the win; side rewards never add progress to another track's victory. Pheromone rewards already specified; Great Tree milestones (10/25/40%, contents TBD) plus Tree quest perks and +1 favor per trade route; proposed Caste Evolution perks (Forager Escort, +1 hunt protein); proposed Speciation worker-only lab steps. Separation rule clarified: Speciation never buffs **combat** units (worker bonuses are allowed).
 12. **"Specialization" is Speciation.** Thomas confirmed that "Specialization track" was a mispronunciation of **Speciation**, the same evolution victory track, not a fifth path. Former open question 16 is settled.
-13. **Military Tree first-draft numbers.** The posted card's exact caste names, costs, upkeep, and upgrade rules are in the Military Tree section: War Chamber 10 material + 4 secretions; without it only Tier 1 from the Nursery; Tier 2 = 10 protein + 6 secretions (one-time per caste line); Tier 3 = 20 protein + 12 secretions + Tier 2; new fighters hatch at the unlocked tier; existing fighters upgrade in the War Chamber for 2 protein + 1 secretion and 1 turn; upkeep per fighter is 0.25 / 0.5 / 1 food; Tier 2 unlocks Forager Escort; Tier 3 grants +1 protein from hunts; no tier or kill gives Knowledge or Genome. Lines: Soldier / Major / Super-Major; Red Ants Ember Swarm / Sting Brigade / Red Tide; Leafcutters Atta Major / Shield Major / Colossus Major; Sugar Ants Crumb Scout / Shadow Forager / Stink Cloud; Army Ants Fanged Soldier / Raid Column / Hook-Jaw Major; Bullet Ants Bullet Striker / Venom Striker / Agony Striker. Names and numbers are a first draft for balance sims. The Ember Swarm / raft faction is named **Red Ants** (`red_ants`).
+13. **Military Tree first-draft numbers.** The posted card's exact caste names, costs, upkeep, and upgrade rules are in the Military Tree section: War Chamber 10 material + 4 secretions; without it only Tier 1 from the Nursery; Tier 2 = 10 protein + 6 secretions (one-time per caste line); Tier 3 = 20 protein + 12 secretions + Tier 2; new fighters hatch at the unlocked tier; existing fighters upgrade in the War Chamber for 2 protein + 1 secretion and 1 turn; upkeep per fighter is 0.25 / 0.5 / 1 food; Tier 2 unlocks Forager Escort; Tier 3 grants +1 protein from hunts; no tier or kill gives Knowledge or Genome. Lines: Soldier / Major / Super-Major; Fire Ants Ember Swarm / Sting Brigade / Red Tide; Leafcutters Atta Major / Shield Major / Colossus Major; Sugar Ants Crumb Scout / Shadow Forager / Stink Cloud; Army Ants Fanged Soldier / Raid Column / Hook-Jaw Major; Bullet Ants Bullet Striker / Venom Striker / Agony Striker. Names and numbers are a first draft for balance sims. The Ember Swarm / raft faction is named **Fire Ants** (`red_ants`).
 14. **Match pacing.** One match is one continuous age with **no era transitions**, modeled on a single Civ 6 era at standard speed. Length 50–80 turns: turn 50 is the earliest expected victories (tracks tuned to complete from here; Great Tree fruits at 50), turn 80 is the hard cap and a score win (`TURN_LIMIT` 80 in code). Rhythm table (1–15 / 15–35 / 35–50 / 50–80) is a target feel, not phases. Founding and Expansion are research groupings, not eras. Balance target: most matches end turns 50–80; current 5-colony sims median turn 57.
 15. **Visible larvae underground.** On the queen's turn she lays visible larvae in the Royal Chamber, or the Nursery once built (rate from the food-driven brood meter). The player taps a larva while underground, picks its unit, and pays the cost (a T1 warrior or generic Soldier = 1 larva + 2 protein + 1 honeydew). It grows in place with turns-left shown, then pops out instantly in that chamber. The player may keep it underground (surface enemies cannot see what is being built) or move it up via the route to the nest's center hex, the exit to the surface. The top-bar larvae counter and decorative brood pile are removed. Counter-scouting can reveal underground building; the center hex is a choke. Phalanx and the 2-attackers-per-tunnel-hex terrain rule are unchanged.
 16. **War Chamber rally point, settled.** Units still pop out in the chamber where they grew. The War Chamber has an **optional rally point** used as an auto-move: if it is set, new units march there automatically; if it is unset, they stay hidden underground. That keeps the stealth choice without micromanagement. Former open question 14 is closed.
@@ -637,6 +682,7 @@ Later rows win when they conflict with earlier ones.
 20. **Ranged in the counter cycle (proposal).** Ranged sits outside the core triangle as a fourth element; Swarm > Heavy > Striker > Swarm is unchanged. Ranged beats Heavy (slow walk through 2 hexes of fire); Striker beats Ranged (closes the gap in one move; ranged is helpless up close); Ranged is even with Swarm (single-target shots soaked by cheap bodies). Army Ant Raiders and Sugar Ant Stealth both beat ranged. Ranged vs ranged is even, with the nest-center defender winning ties. The triangle still decides open-field fights; ranged is a defense question whose answers lead back into the triangle. The ranged variant now takes the **Ranged role** regardless of species, instead of inheriting its species line's melee role.
 21. **Counters are an edge, not a guarantee.** Matchups are statistical advantages, not hard counters. A winning matchup gives a moderate edge (proposed about +25% damage dealt and −25% damage taken, for balance sims to tune), never an automatic win. A losing matchup can still win through positioning, numbers, or terrain. No unit type is unbeatable or useless. The design goal is skill expression through mixed armies and mid-match composition switches; going all-in on one type should be readable and beatable, never dominant. Existing support: the cheap 1-turn upgrade, scouting and underground stealth, and ranged needing melee in front.
 22. **Rome model.** Every species can unlock and build all four military roles (Swarm, Heavy, Striker, Ranged). Each has one **signature** role (named line, proposed +15% main stats, unique abilities; its T1 is free with the War Chamber) and **standard** versions of the other three (generic Swarmer / Brute / Striker / Spitter lines, normal stats, no unique abilities, fully usable in the counter cycle). A proposed 4 protein + 2 secretions unlocks each standard role's T1, so the signature is the natural opener. T2/T3/upgrade/upkeep costs are unchanged and paid per line. Two species may share a signature role. Mixed-army play is a signature core plus standard units to cover weak spots; all-in on the signature is still a valid, readable plan. Counters remain an edge, not a guarantee. Former open question 18 is closed. Signature assignments in this entry were later updated by item 23.
-23. **Signature roster update.** Leafcutters' signature is **Ranged**, not Heavy: leaf-blade projectiles (a game liberty — real leafcutters cut and carry leaves, they do not throw them); named line TBD, anchored by **Leaf Slinger**; Atta / Shield / Colossus Majors are no longer their signature line. **Giant Amazonian Ants** (*Dinoponera*) are a new, design-only sixth faction whose signature is **Heavy** (largest-ant scale, heavy armor, painful sting; line names TBD). Idea, not a decision: a queenless colony led by a dominant worker, so the colony could survive if its "queen" falls. Runner-up Giant Forest Ants (*Camponotus gigas*) rejected as the same genus as Sugar Ants. **Red Ants** are **Swarm (aggressive)** and **share** that role with **Sugar Ants (evasive Swarm)**; the Red Ants Ranged proposal is dropped, and Ember Swarm / Sting Brigade / Red Tide are their signature line again. Former open questions 19 and 20 are closed: Army Ant Raider is their take on Striker. A Species roster table lists all six factions. (The "no Bullet Ant passives" note in this entry is superseded by item 24.)
+23. **Signature roster update.** Leafcutters' signature is **Ranged**, not Heavy: leaf-blade projectiles (a game liberty — real leafcutters cut and carry leaves, they do not throw them); named line TBD, anchored by **Leaf Slinger**; Atta / Shield / Colossus Majors are no longer their signature line. **Giant Amazonian Ants** (*Dinoponera*) are a new, design-only sixth faction whose signature is **Heavy** (largest-ant scale, heavy armor, painful sting; line names TBD). Idea, not a decision: a queenless colony led by a dominant worker, so the colony could survive if its "queen" falls. Runner-up Giant Forest Ants (*Camponotus gigas*) rejected as the same genus as Sugar Ants. **Fire Ants** are **Swarm (aggressive)** and **share** that role with **Sugar Ants (evasive Swarm)**; the Fire Ants Ranged proposal is dropped, and Ember Swarm / Sting Brigade / Red Tide are their signature line again. Former open questions 19 and 20 are closed: Army Ant Raider is their take on Striker. A Species roster table lists all six factions. (The "no Bullet Ant passives" note in this entry is superseded by item 24.)
 24. **Bullet Ants species kit (draft).** Back-loaded power curve: weakest basics early, solid mid-game, dominant late. T1 Bullet Striker is about −10% vs a standard Striker, with no signature bonus and no military passives. The signature +15% switches on at T2 (Venom Striker), which also unlocks 24-Hour Agony (−12% attack and healing halved for 1 turn, refresh on a new hit, no stack) and Don't Touch (1 sting damage back to a melee attacker, once every 2 turns; nests only after T3). T3 Agony Striker unlocks Dread Reputation (−5% attack aura on T3 units only; a kill Shakes only 1 adjacent enemy, −1 move, for 1 turn). These military passives are nerfed from an earlier draft. Non-military passives: Canopy Foragers (+15% protein and honeydew gathering), Venom Refinement (War Chamber tier research costs 25% fewer secretions; upgrades are instant), and Hardened by Pain (each evolution grants permanent +1 attack and +1 HP, so a T1→T3 veteran beats a fresh T3). All numbers are proposals for balance sims. The Bullet Ant signature bonus starting at T2 is the exception to the usual signature-from-T1 rule.
+25. **12-species roster; Red Ants renamed Fire Ants.** The design name of the aggressive Swarm faction is now **Fire Ants** (*Solenopsis invicta*); Ember Swarm / Sting Brigade / Red Tide stay, and the code faction id remains `red_ants` for now. The Species roster expands to 12, with columns for genus, signature role, worker size, weapon, real behavior, and gameplay hook. New design-only species: Weaver Ants (*Oecophylla*, Ranged/acid), Trap-Jaw Ants (*Odontomachus*, Striker), Exploding Ants (*Colobopsis explodens*, Defense specialist), Turtle Ants (*Cephalotes*, Heavy/fortress), Matabele Ants (*Megaponera analis*, Raider), and Tawny Crazy Ants (*Nylanderia fulva*, Swarm/detox). Role tally: 3 Swarm, 2 Striker, 2 Raider, 2 Ranged, 2 Heavy, 1 Defense specialist. Crazy Ants hard-countering Fire Ants is a deliberate, biology-grounded exception to the soft-counters principle (LeBrun et al., *Science* 2014), proposed for balance. Real-rivalry flavor and runner-ups (Bull Ants, Driver Ants, *Polyergus*, Honeypot Ants, Argentine Ants) are listed, with sources.
 
