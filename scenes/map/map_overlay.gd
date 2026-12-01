@@ -196,7 +196,7 @@ func _draw_stack(st: Dictionary, c: Vector2, s: float) -> void:
 	for i in shown:
 		var m: ColonyMember = members[shown - 1 - i]
 		var tex := ArtLibrary.unit(col.faction_id, m.caste_id)
-		var size := s * 0.95 * ArtLibrary.unit_scale(m.caste_id)
+		var size := s * 0.95 * ArtLibrary.unit_scale(m.caste_id, col.faction_id)
 		var p: Vector2 = c + slots[i] * s * spread * 1.35
 		var jitter := (absi(hash(m.id)) % 100 / 100.0 - 0.5) * 0.35
 		_shadow(p + Vector2(size * 0.08, size * 0.22), size * 0.36, 0.33)

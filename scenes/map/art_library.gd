@@ -13,13 +13,21 @@ const PROP_DIR := "res://art/props/"
 
 ## caste id -> [sprite caste, scale relative to a worker]
 const CASTE_SPRITES := {
-	"queen": ["queen", 1.55],
+	"queen": ["queen", 1.8],
 	"worker": ["worker", 1.0],
 	"minim": ["worker", 0.72],
 	"media_cutter": ["worker", 1.12],
 	"soldier": ["soldier", 1.22],
 	"ember_swarm": ["soldier", 0.95],
 	"scout": ["scout", 0.95],
+}
+
+## Per-faction size overrides (real biology): fire ant workers vary only
+## ~2-6 mm with no discrete soldier caste, while Atta runs from tiny minims
+## to huge-headed majors (head width ~0.6 mm to >3 mm).
+const FACTION_SCALE := {
+	"red_ants": {"soldier": 1.15, "minim": 0.75},
+	"leafcutters": {"soldier": 1.45, "minim": 0.6, "media_cutter": 1.1},
 }
 
 static var _cache: Dictionary = {}
@@ -39,7 +47,10 @@ static func unit(faction_id: String, caste_id: String) -> Texture2D:
 		tex = _load("%sred_ants_%s.png" % [UNIT_DIR, sprite], true)
 	return tex
 
-static func unit_scale(caste_id: String) -> float:
+static func unit_scale(caste_id: String, faction_id := "") -> float:
+	var over: Dictionary = FACTION_SCALE.get(faction_id, {})
+	if over.has(caste_id):
+		return float(over[caste_id])
 	return float(CASTE_SPRITES.get(caste_id, ["worker", 1.0])[1])
 
 static func prop(name: String) -> Texture2D:

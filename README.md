@@ -84,6 +84,7 @@ Desktop testing: mouse click/drag act as touch (`emulate_touch_from_mouse`), whe
   - `art/_source/` — raw generated images (`.gdignore`d, not imported). Re-process with
     `/home/box/venvs/art/bin/python tools/process_art.py` (seamless cross-fade tiling for terrain;
     rembg `isnet-general-use` + alpha matting cutouts for sprites). `tools/contact_sheet.py` builds the sprite sheet.
+- **Faction read.** `process_art.py` regrades Leafcutter sprites to matte rust (greens/leaf untouched); `ArtLibrary.FACTION_SCALE` sets per-faction caste sizes (Leafcutter majors 1.45×, minims 0.6×; fire-ant majors only 1.15×). Biology rationale: `docs/biology-brief.md`.
 - **Phone budget.** ~1.9 MB of runtime art, textures ≤512px, sprites 256px, ~15 terrain draw calls per layer.
   TODO: pack units/props into one atlas, ETC2/ASTC VRAM compression per export preset, LOD flags at low zoom.
 - **Screenshots.** `xvfb-run -a -s "-screen 0 720x1280x24" godot --path . --rendering-driver opengl3 --resolution 720x1280 --script res://tests/render_shots.gd`
