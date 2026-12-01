@@ -18,7 +18,7 @@ The playable Expo slice on `agent/expo-port` does **not** match this design. In 
 
 | Topic | In today's code | In this design |
 |---|---|---|
-| Victory | **Domination only**: last colony standing (queen death eliminates a colony; killer captures the nest). Safety net: highest **score** at turn 80. | **Three** victory paths: **Domination** (capture every rival capital queen; capital / satellite model), **Pheromone** (>50% influence centered on the Great Tree, then a 10-turn hold), and **Knowledge / Evolution** (finish the evolution tree, then a 10-turn timer). Turn 80 remains a hard cap; whether highest score still wins then is OPEN. |
+| Victory | **Domination only**: last colony standing (queen death eliminates a colony; killer captures the nest). Safety net: highest **score** at turn 80. | **Three** victory paths: **Domination** (capture every rival capital queen; capital / satellite model), **Pheromone** (hold **50%+** / more than 50% influence centered on the Great Tree for a **10-turn fuse**), and **Knowledge / Evolution** (finish the evolution tree, then survive a **10-turn fuse**). Turn 80 remains a hard cap; whether highest score still wins then is OPEN. |
 | Fog of war | None. Either player can flip to the underground layer and see every nest and tunnel. A render comment marks fog as a future extension. | Fog of war. Rival tunnels are hidden from the surface by default. |
 | Egg rate | **Flat**: the queen lays about 1 egg a turn (faction bonuses and a Nursery `eggs` bonus can add more) up to a larvae cap of 6, +4 if a Nursery is built. Eggs stop if the queen dies. | **Food-driven growth**: more of your species' main food supports a higher egg rate, rather than a flat drip. |
 | Guard Post | Exists in `app/src/data/chambers.json`: 6 material, max 2, `tile_defense: 3`, `entrance_defense: 1`. | **Removed entirely.** No chamber grants a passive stat buff. |
@@ -32,7 +32,7 @@ The playable Expo slice on `agent/expo-port` does **not** match this design. In 
 
 ## Core design principle: side rewards on every track
 
-Every victory track — and the Great Tree hub — gives **small ongoing bonuses along the way**. Investment is never wasted if you later abandon that victory: **earned bonuses are kept**. Early steps are cheap and strong; later steps are expensive and victory-focused. Side rewards **never add progress to another track's victory** (a Tree-hub bonus must not complete the Pheromone timer or the Knowledge tree, and so on).
+Every victory track — and the Great Tree hub — gives **small ongoing bonuses along the way**. Investment is never wasted if you later abandon that victory: **earned bonuses are kept**. Early steps are cheap and strong; later steps are expensive and victory-focused. Side rewards **never add progress to another track's victory** (a Tree-hub bonus must not complete the Pheromone fuse or the Knowledge fuse, and so on).
 
 This is meant so a player can dip into a path for useful perks without being locked into finishing it, while the expensive end of each track still exists to actually win.
 
@@ -40,10 +40,10 @@ This is meant so a player can dip into a path for useful perks without being loc
 
 | Track | Status | Side rewards |
 |---|---|---|
-| **Pheromone** | Already specified as a **win path** (>50% influence + 10-turn hold). | Trail vision under fog; a movement bonus on your trails; faster Emissaries; Tree-root spread (scent can travel along Great Tree roots). These help influence; they do not by themselves start the timer. |
+| **Pheromone** | Already specified as a **win path** (hold **50%+** / more than 50% influence, then a 10-turn fuse). | Trail vision under fog; a movement bonus on your trails; faster Emissaries; Tree-root spread (scent can travel along Great Tree roots). These help influence; they do not by themselves start the fuse. |
 | **Great Tree hub** (not a win path) | Mostly specified | Milestone rewards for developing the Tree (the old 10% / 25% / 40% *contents* are still TBD, and they are **hub bonuses**, not percent of an economic victory); Tree quest perks; **+1 favor per trade route**. Never completes a win. |
 | **Military / Caste Evolution** | Not a win path. Partly TBD. | **Proposed:** Tier 2 unlocks **Forager Escort** (safer caravans). Tier 3 grants **+1 protein from hunts**. Confirm or replace at review. |
-| **Knowledge / Evolution** (formerly Speciation) | Win path: finish the evolution tree, then a 10-turn timer. Side rewards TBD. | **Proposed, worker-only lab steps** — these never buff combat units: (1) **Efficient Foragers:** +1 per gathering trip. (2) **Skilled Diggers:** nest projects and tunnels cost less Labor (exact value OPEN; older wording was "1 turn faster," minimum 1). (3) **Lean Metabolism:** worker upkeep 0.25 → 0.15 honeydew. (4) **Hardy Brood:** brood meter +15%. |
+| **Knowledge / Evolution** (formerly Speciation) | Win path: finish the evolution tree, then survive a 10-turn fuse (timer). Side rewards TBD. | **Proposed, worker-only lab steps** — these never buff combat units: (1) **Efficient Foragers:** +1 per gathering trip. (2) **Skilled Diggers:** nest projects and tunnels cost less Labor (exact value OPEN; older wording was "1 turn faster," minimum 1). (3) **Lean Metabolism:** worker upkeep 0.25 → 0.15 honeydew. (4) **Hardy Brood:** brood meter +15%. |
 
 Caste Evolution's proposed escorts and hunt bonus are military-track perks; they do not grant Genome points or Knowledge / Evolution progress. Knowledge-track lab steps help workers, digging, upkeep, and brood only. That matches the clarified separation rule in section 3: **the Knowledge / Evolution track never buffs combat units.**
 
@@ -66,7 +66,7 @@ One match is **one continuous age**. There are **no era transitions**: no age ch
 | 1–15 | Scout; build the Nursery and Food Chamber; raise the first workers. |
 | 15–35 | First Young Queen / second nest; War Chamber or Living Lab; first trade. |
 | 35–50 | Tier 2 castes; influence / scent push; contest the Great Tree as a hub; first wars. |
-| 50–80 | Victory pushes. Pheromone or Knowledge 10-turn timers can start from turn 50. |
+| 50–80 | Victory pushes. Pheromone or Knowledge 10-turn fuses (timers) can start from turn 50. |
 
 **Tech groups** such as Founding and Expansion are **research groupings**, not eras. Unlocking a group does not change the age or rewrite the rules.
 
@@ -105,26 +105,26 @@ The design has exactly **three** win paths. Killing a single queen **never** win
 
 ### 2.2 Pheromone
 
-Win by holding **more than 50% of the map's influence**, centered on the **central Great Tree** economic node.
+Win by holding **50%+** of the map's influence (meaning **more than 50%** — exactly 50% does not count), centered on the **central Great Tree** economic node.
 
-- Reaching that threshold starts a **10-turn timer**.
+- Reaching that threshold starts a **10-turn fuse** (timer).
 - If nobody **disrupts the hold** for those 10 turns, you win.
-- Opponents can **upgrade their pheromone output** to contest influence and break or prevent the timer.
+- Opponents can **upgrade their pheromone output** to contest influence and break or prevent the fuse.
 - **Scent Gallery** is the pheromone building. It spends **secretions** (the same scarce resource as caste upgrades and some abilities), so a heavy Pheromone push trades off military evolution and some defense tools.
 - **Scent Masking**, trails, Emissaries, and Sugar Ant scent tricks are how you spread or hide influence — not a separate culture win. Sugar Ants still get Scent Masking for free. Their old "Hidden Supercolony" / Quiet Takeover, if kept, is a **species way to gain or conceal influence**, not a fourth path.
 
 Real basis: colony identity is chemical. Trails, borders, and "are you one of us?" are all scent.
 
-**OPEN:** the exact influence formula (tiles, trail strength, Tree weight), what counts as disrupting the 10-turn hold, and the cost of pheromone-output upgrades.
+**OPEN:** the exact influence formula (tiles, trail strength, Tree weight), what counts as disrupting the 10-turn fuse, and the cost of pheromone-output upgrades.
 
 ### 2.3 Knowledge / Evolution
 
 Win by researching the **entire evolution tree**. This is the same track previously called **Speciation**. It is **not** the same thing as Caste Evolution (stronger soldiers). ("Specialization" on the call was a mispronunciation of Speciation, confirmed as this same track.)
 
-- Completing the tree starts a **10-turn timer**.
+- Completing the tree starts a **10-turn fuse** (timer). You win if you **survive** that fuse with progress intact.
 - If nobody **destroys your progress** during those 10 turns, you win.
 - **Living Lab** is the building. You spend **Knowledge** and feed the lab non-combat inputs (fungus, honeydew, **Great Tree sap**, studying neutral species) to produce **Genome points**.
-- The older "Breakthrough Chamber, hold 10 turns" rule is absorbed into this timer. Side rewards on this track, if any, are worker-only and never buff combat units.
+- The older "Breakthrough Chamber, hold 10 turns" rule is absorbed into this fuse. Side rewards on this track, if any, are worker-only and never buff combat units.
 
 **Hard separation from military evolution is mandatory.** The rules are in section 3.
 
@@ -138,7 +138,7 @@ Win by researching the **entire evolution tree**. This is the same track previou
 
 | | Domination | Pheromone | Knowledge / Evolution |
 |---|---|---|---|
-| How you win | Capture **every** rival capital queen | Hold **>50%** map influence (centered on the Great Tree) for a **10-turn** uninterrupted timer | Research the **entire evolution tree**, then a **10-turn** timer unless progress is destroyed |
+| How you win | Capture **every** rival capital queen | Hold **50%+** (more than 50%) map influence, centered on the Great Tree, for a **10-turn** uninterrupted fuse | Research the **entire evolution tree**, then **survive a 10-turn fuse** unless progress is destroyed |
 | Main building | **War Chamber** (trains evolved fighters; does not itself win) | **Scent Gallery** | **Living Lab** |
 | Currency | Protein + secretions (for caste tiers); larvae for armies | Scent / influence + secretions | **Knowledge + Genome points** |
 | How you earn it | Fighting, training, upgrading units | Spreading and maintaining influence, especially around the Tree | Non-combat lab work only |
@@ -156,14 +156,20 @@ The Great Tree is a **unique central landmark**: the richest food and sap source
 - **Domination:** the tree is a place worth fighting over (food, sap, denying it). Winning a battle there does not win Pheromone or Knowledge by itself.
 - Investing in the Tree still grants **side rewards** (see the side-rewards table). Those bonuses never complete a victory on their own.
 
-### 2.7 Inter-colony trade — Trail Runners and repletes
+### 2.7 Inter-colony trade — essential routes
 
-Colonies can trade along surface trails (and quiet underground routes) using:
+**Trade routes are essential**, not optional flavor. Resource nodes are **evenly spread but unevenly rich**, and every nest start has **some** resource types nearby but **not all of them**, so players must trade for what they lack. (Seeding rules that enforce this are in §4.1 and §5.9; the exact nearby / missing-type rule is **OPEN**.)
+
+A trade route **opens only when a fully explored path** connects the two nests. There must be **no unexplored or fogged gap**. Until fog ships, "explored" is the tiles your colony has actually visited (OPEN: or treat the surface as explored in the no-fog slice).
+
+Carriers stay as already specified:
 
 - **Trail Runners** — fast workers that carry goods between nests or to the Great Tree.
 - **Repletes** — living storage ants (honeypot-style) that move or park food. A loaded replete on a trade route is a tempting ambush target.
 
-Trade can feed a lab (honeydew, fungus, sap) or a Scent Gallery, and it supports Tree-hub side rewards, but trade volume does not itself win Pheromone, Knowledge, or Domination. Catching a replete ambush is a **unit** job: station soldiers or a Tremor Sentry along the route.
+**Raiding or blocking** a rival's supply line **damages their economy**: cargo can be interrupted or stolen (same as raiders killing a loaded worker in §5.9), and **route income is lost while the path is blocked**. Defending a route is a **unit** job (soldiers, Tremor Sentries, Forager Escort). Each open trade route still grants the Tree-hub side reward of **+1 favor**.
+
+The Great Tree **economic win is gone**, but trade still **feeds Pheromone** (resources that become secretions / Scent Gallery work) and **Knowledge** (lab inputs such as honeydew, fungus, sap) and those side rewards. Trade volume does not itself win any of the three paths.
 
 ---
 
@@ -176,10 +182,10 @@ This was a hard requirement from the later call. Capture it as a rule, not a sug
 
 | | Caste Evolution (military progression) | Knowledge / Evolution (victory) |
 |---|---|---|
-| Building | **War Chamber** | **Living Lab** (completing the evolution tree starts the 10-turn timer) |
+| Building | **War Chamber** | **Living Lab** (completing the evolution tree starts the 10-turn fuse) |
 | Currency | Protein + secretions | Knowledge + Genome points |
 | How you earn it | Training and upgrading fighters | Research plus **non-combat** lab inputs: fungus, honeydew, Great Tree sap, studying neutral species |
-| Finish | Strongest army (helps you fight; does not win by itself) | Complete the evolution tree, then a 10-turn timer unless progress is destroyed |
+| Finish | Strongest army (helps you fight; does not win by itself) | Complete the evolution tree, then survive a 10-turn fuse unless progress is destroyed |
 | What it does | Unlocks stronger unit types | You become a new species and win |
 
 **Separation rules (all of these must hold):**
@@ -411,6 +417,22 @@ Winning a matchup gives a **moderate edge** (proposed, for balance sims to tune:
 - Scouting and underground stealth make "what's the enemy building?" a real question.
 - Ranged needs melee in front of it, so a pure turret line is incomplete.
 
+### Simultaneous combat resolution
+
+Thomas's decision. Combat is **simultaneous**: both sides deal damage **at the same instant**. There is **no attacker-first advantage**. A unit that will die in the exchange still delivers its full strike this exchange. Soft-counter edges, Phalanx defense, and other modifiers apply to both sides' strike pools before damage is applied.
+
+**Parting shot.** If a unit **retreats or disengages from melee**, the unit(s) it leaves contact with get a **parting shot at half strength**. This is not melee-range shooting as you walk away from a 2-hex ranged attack — only leaving **melee** contact. The retreating unit does not strike back in that parting shot (unless an ability says otherwise). Soft-counter edges apply to the parting shot.
+
+**How this interacts with other combat rules:**
+
+- **Soft counters.** The +25%/−25% edge (PLACEHOLDER) is applied to each side's simultaneous strike, and to a parting shot. It is not initiative.
+- **Phalanx.** Three or more soldiers on one choke hex still get +1 defense each and **cannot move that turn**, so they cannot disengage the same turn they hold the Phalanx. The defense bonus applies to incoming simultaneous damage (and would apply to a parting shot if they later drop the formation and leave).
+- **2 attackers per tunnel hex.** This only limits how many attackers may enter or strike that hex. The units that are in the fight still resolve **simultaneously**. Today's code allows the 8 strongest (`TUNNEL_WIDTH = 8`); that count MUST change to 2 attackers.
+- **Don't Touch** (Bullet Ants, T2). This is a thorn on being hit in melee, not a "second strike after the attacker goes." It **MAY** proc in the same exchange against a melee unit that damaged that Bullet Ant, including on a parting shot taken while leaving. If the Bullet Ant dies in the exchange, Don't Touch **SHOULD** still proc (they were alive at the start of the simultaneous strike). It does not replace their normal simultaneous attack, and it is still once every 2 turns; nests only after T3.
+- **Ranged, no counterattack.** A ranged unit shooting from 2 hexes is **not** in melee; the target does not melee back, and walking out of 2-hex range is **not** a disengage (no parting shot). When a melee unit is **adjacent**, the ranged unit does almost no damage and gets **no counterattack** — that is a unit property, not attacker-first initiative: in the simultaneous exchange the ranged strike is nearly zero and they do not strike back in melee. If that ranged unit then **leaves melee**, the melee unit gets a half-strength parting shot.
+
+**Where today's code differs (`app/src/sim/combat.ts`):** one exchange already builds both strike pools from **pre-battle** HP and soaks each side independently, so raw damage is not "attacker hits, then survivors swing." But the defender's counter is multiplied by **`COUNTER_MULT = 0.8`** (100% only if someone's job is `guard`). That **is** an attacker advantage and **MUST be removed**. Underground defenders also get +10% (a position bonus, not initiative; whether it stays is already OPEN). Attacking spends all remaining MP. There is **no** retreat or parting-shot rule. Guard Post armor in `effArmor` must go with the Guard Post.
+
 ### Units-only defense interplay
 
 Nothing in this tree is a building that attacks or grants a passive armor buff. Defense at every stage is units:
@@ -423,13 +445,26 @@ A War Chamber is a *trainer*, not a turret. If it is empty, it does nothing in a
 
 ---
 
-## 4. Fog of war
+## 4. Map, layers, and fog of war
+
+### 4.1 One fixed, hand-crafted map
+
+Thomas's decision. There is **one fixed, hand-crafted map** for every match.
+
+- **Identical every match:** rivers, terrain shape, chambers (the pre-placed nest shells), and nest **starting spots**. The **Great Tree** stays **fixed at the center**.
+- **Varies each match:** protein and honeydew resource nodes (**prey nodes**, **aphid herds**, **nectar flowers**) are **randomly seeded**, deterministically from the **match seed**. The board shape is the same; resource placement is not. Material nodes and the Tree itself stay with the fixed map.
+- Seeding **MUST** support essential trade (§5.9 / §2.7): nodes are **evenly spread but unevenly rich**, and every start has **some** resource types nearby but is **missing at least one**, so players must trade for what they lack. The **exact** nearby-types / missing-type / richness rule is **OPEN**.
+- **OPEN:** map size; fairness rules (for example a minimum number of nodes within N hexes of each start); how matches of **3, 4, or 5** colonies use the fixed start spots (which spots are occupied, and whether unused spots stay empty).
+
+**Where today's code differs (`app/src/sim/map.ts`, `worldFactory.ts`):** there is no hand-crafted map and no Great Tree. `HexMap.generate(radius, seed)` builds both layers from simplex noise (surface biomes such as puddle, grass, flower_meadow, rock_flat; underground soil, clay, bedrock, and so on). Radius is `5 + max(2, colonyCount)` (4 colonies → radius 9). Start positions are computed on a ring each match; each nest is dug procedurally (`digNest`), and nearby puddles are flattened to grass. Resource nodes are also generated every match (`Rng(seed + 1)`): a fair set near each nest, the rest scattered, amounts ~25–50, regenerating in place; 2-player placement is mirrored. **What would change:** load a fixed map asset (rivers, terrain, Tree at center, start spots, starter chamber shells, material nodes). Keep using the match seed only to place prey / aphid / nectar nodes under the fairness / trade constraints. Stop generating a new landform and a new radius per match.
+
+### 4.2 Fog of war
 
 In the design, the map is not fully visible.
 
 - **Surface:** you see terrain, your units, and whatever your ants have vision on. Rival interiors are hidden until scouted.
 - **Underground:** **rival tunnels are fully hidden from the surface by default.** You never see another player's nest layout just by flipping layers.
-- **Today's build has no fog**, so this entire section arrives with the fog-of-war work. Detection and stealth rules below depend on it.
+- **Today's build has no fog**, so this entire subsection arrives with the fog-of-war work. Detection and stealth rules below depend on it. Trade routes also depend on it: a route opens only along a **fully explored** path (§5.9).
 
 Passive clues and detection units are in section 7.
 
@@ -451,7 +486,7 @@ The original December 1 base-building card listed **eight** core nest structures
 | **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
 | **War Chamber** | 10 material + 4 secretions + **20 Labor** (placeholder) | Unlocks the Rome-model combat ladder: the signature T1 warrior is trainable immediately (no research); each standard role's T1 takes a small unlock; T2 and T3 unlock per line as Labor projects. Existing fighters upgrade one tier here (2 protein + 1 secretion, **4 Labor** placeholder). Grants **+2 Labor** to military projects. New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
 | **Scent Gallery** | Secretions (exact cost open) + **20 Labor** (placeholder) | **Pheromone** building (influence). |
-| **Living Lab** | Resource cost open + **25 Labor** (placeholder) | **Knowledge / Evolution** building. Completing the evolution tree starts the 10-turn win timer. |
+| **Living Lab** | Resource cost open + **25 Labor** (placeholder) | **Knowledge / Evolution** building. Completing the evolution tree starts the 10-turn win fuse (timer). |
 | *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
 
 **Where new ants appear, and the War Chamber rally point:** When the Labor on a cocoon fills, the unit **pops out instantly in the chamber where the project was** (the Royal Chamber, or the Nursery once built). It never appears already standing on a rally hex.
@@ -631,6 +666,10 @@ Thomas's decision. **All numbers in this section are PLACEHOLDERS for tuning.** 
 
 Honeydew is the same ledger resource as **sugar** in today's code unless a split is later approved. The older phrase "upkeep in food" is now specified as **honeydew**. **OPEN:** or the species' main food instead.
 
+#### Placement on the fixed map
+
+The landform is fixed (§4.1). **Protein and honeydew nodes** (prey, aphid herds, nectar flowers) are **seeded each match** from the match seed. Material nodes and Great Tree sap stay on the hand-crafted map. Seeding **SHOULD** place nodes **evenly across the board but unevenly rich**, and **MUST** leave every start with **some** nearby types and **at least one type missing**, so trade is required. The exact rule (which types, how close, how rich) is **OPEN**.
+
 #### Sources
 
 **Protein**
@@ -676,6 +715,11 @@ Honeydew is the same ledger resource as **sugar** in today's code unless a split
 - Army Ants already gain protein from kills (`plunder`, `PLUNDER_PROTEIN = 1.5` in `combat.ts`) — a species rule, not a global "bodies after fights" grant.
 - Queen eggs already cost **1 protein** (`egg_cost` on the queen caste). Upkeep is typed per caste and any shortfall is paid from generic food (`consumeFood` spends sugar first, then protein).
 - Secretion conversion does not exist.
+- There is **no trade-route system**, no "fully explored path" check, and no route income. `worldFactory.ts` places a fair set of every basic resource type near each nest, which would work against essential trade and must change.
+
+#### Trade routes (essential)
+
+See also §2.7. A route between two nests opens only on a **fully explored** connecting path (no fogged gap). Trail Runners and repletes carry the goods. Raiding or blocking the line interrupts or steals cargo and **cuts route income while blocked**. **+1 favor per open trade route** remains a side reward. Trade feeds Pheromone and Knowledge and hub bonuses; it is not a win path.
 
 ---
 
@@ -787,9 +831,9 @@ A long offensive tunnel still costs material and time and makes noise while it i
 ### 7.4 How this plays on each victory path
 
 - **Domination:** attackers scout, dig quietly, and strike the **capital** before they are traced. Defenders listen, rally units to the path, and Cave-In if they have a Digger in reach. Killing a capital queen eliminates that colony; you still have to take every remaining rival queen to win the match.
-- **Pheromone:** Scent Masking keeps your routes faint. A stealthy Emissary or Sugar Ant infiltration helps spread or hide influence, especially toward the Great Tree. Contesting or disrupting a 10-turn influence hold can happen above or below.
+- **Pheromone:** Scent Masking keeps your routes faint. A stealthy Emissary or Sugar Ant infiltration helps spread or hide influence, especially toward the Great Tree. Contesting or disrupting a 10-turn influence fuse can happen above or below.
 - **Trade / Tree hub:** Tremor Sentries and soldiers, not posts, watch trade routes for replete ambushers.
-- **Knowledge / Evolution:** the lab (and the 10-turn timer after the tree is complete) is a raid target. A Sentry and a standing force nearby are the insurance. How progress is destroyed is OPEN (§2.3).
+- **Knowledge / Evolution:** the lab (and the 10-turn fuse after the tree is complete) is a raid target. A Sentry and a standing force nearby are the insurance. How progress is destroyed is OPEN (§2.3).
 
 ---
 
@@ -800,13 +844,13 @@ A long offensive tunnel still costs material and time and makes noise while it i
 3. **Great Tree hub details.** The Tree is not a win path. How unique is it (one central tree is the current rule)? What are the side-reward milestone *contents*? How much does the Tree weigh in the Pheromone influence formula?
 4. **Secretions and Genome points.** New ledger resources, or can secretions fold into an existing one without breaking the Speciation / Caste Evolution split? (Genome points must stay separate.)
 5. **Genome point rates** and Living Lab cost — not specified on the call.
-6. **Scent Gallery resource cost** and the Pheromone **influence formula** (the win threshold is **>50%**, already decided). What counts as disrupting the 10-turn hold? What do pheromone-output upgrades cost?
+6. **Scent Gallery resource cost** and the Pheromone **influence formula** (the win threshold is **50%+**, meaning **more than 50%**, already decided). What counts as disrupting the 10-turn fuse? What do pheromone-output upgrades cost?
 7. **Is Tremor Sentry + dirt piles + nest vibration enough** now that the Listening Post is cut? If detection feels too weak, the answer should still be a unit or a tech, not a building.
 8. **Cave-In in enemy tunnels.** Can a Digger use it offensively under a rival nest, or only as a home defense action?
 9. **Phalanx, Trap-Jaw Picket, Burst Guard, Quiet Steps, Keen Antennae** — kept here as unit tactics / techs from earlier cards; confirm they are in scope.
 10. **Army Ants and permanent buildings.** They still should not build a normal nest. How do Nursery / War Chamber / Living Lab map onto a bivouac, if at all?
 11. **Pantry Satellite.** Rebuild the hidden launch-point design, or keep the current simple chamber until after this review?
-12. **Knowledge / Evolution timer — destroying progress.** Completing the evolution tree starts a 10-turn timer. Is progress destroyed by capturing the **Living Lab**, the **capital**, or both? What happens if units are fighting on its hex? (This replaces the older Breakthrough-Chamber pause question.)
+12. **Knowledge / Evolution fuse — destroying progress.** Completing the evolution tree starts a 10-turn fuse (timer). You win if you survive it with progress intact. Is progress destroyed by capturing the **Living Lab**, the **capital**, or both? What happens if units are fighting on its hex? (This replaces the older Breakthrough-Chamber pause question.)
 13. **Fog of war priority.** Almost all of section 7 depends on it.
 14. *(Settled — see decision log item 16.)* The War Chamber has an **optional rally point**: units still pop out in their chamber; if a rally is set they march there automatically; if it is unset they stay hidden underground.
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
@@ -827,6 +871,9 @@ A long offensive tunnel still costs material and time and makes noise while it i
 30. **Ranged attack animation** (mandible launch vs spit vs a mix) is still OPEN for the standard line.
 31. **Army Ants — buildings and the proposed once-per-match queen move** under threat. How do Nursery / War Chamber / Living Lab map onto a bivouac, if at all?
 32. Bullet Ant kit numbers, the Crazy Ants hard-counter magnitude, the +25%/−25% soft-counter edge, signature +15%, and all other numeric proposals remain balance-sim placeholders.
+33. **Fixed map:** size; fairness seeding (minimum nodes within N hexes of each start); how 3 / 4 / 5 colonies use the fixed start spots.
+34. **Trade seeding and income.** Exact rule that each start has some nearby types but is missing at least one (which types, distance, richness). What "route income" is (a flat bonus, shipped resources per turn, or both). How "fully explored path" is defined once fog exists, and what to do in the current no-fog slice.
+35. Underground defender +10% already in `combat.ts` — keep as a position bonus under simultaneous resolution, or drop it with the 80% counter multiplier?
 
 ---
 
@@ -861,7 +908,12 @@ Later rows win when they conflict with earlier ones.
 25. **12-species roster; Red Ants renamed Fire Ants.** The design name of the aggressive Swarm faction is now **Fire Ants** (*Solenopsis invicta*); Ember Swarm / Sting Brigade / Red Tide stay, and the code faction id remains `red_ants` for now. The Species roster expands to 12, with columns for genus, signature role, worker size, weapon, real behavior, and gameplay hook. New design-only species: Weaver Ants (*Oecophylla*, Ranged/acid), Trap-Jaw Ants (*Odontomachus*, Striker), Exploding Ants (*Colobopsis explodens*, Defense specialist), Turtle Ants (*Cephalotes*, Heavy/fortress), Matabele Ants (*Megaponera analis*, Raider), and Tawny Crazy Ants (*Nylanderia fulva*, Swarm/detox). Role tally: 3 Swarm, 2 Striker, 2 Raider, 2 Ranged, 2 Heavy, 1 Defense specialist. Crazy Ants hard-countering Fire Ants is a deliberate, biology-grounded exception to the soft-counters principle (LeBrun et al., *Science* 2014), proposed for balance. Real-rivalry flavor and runner-ups (Bull Ants, Driver Ants, *Polyergus*, Honeypot Ants, Argentine Ants) are listed, with sources.
 26. **Production (Labor).** Each nest generates Labor points and runs its own project queue (max 5). Resources are paid at start; Labor is build time; leftover Labor rolls forward. A tapped larva *is* the unit project and is shown as a cocoon with a progress ring; when Labor fills, the unit pops out in the chamber (this replaces "grows N turns"). Upgrade time is 4 Labor, not 1 turn. Bullet Ants' Venom Refinement is "upgrades cost half the Labor," not instant. All Labor numbers are placeholders. Swapping, refunds, combat Labor penalties, and pacing targets are in §5.7.
 27. **Resource loop.** Protein comes from prey nodes (hold 12, respawn elsewhere after 8 turns), hunts (+3), and enemy bodies. Honeydew comes from aphid herds (2/turn, max 10), nectar flowers (hold 8, return after 6 turns), and Great Tree sap. Secretions are not gathered: each nest converts 1 protein + 1 honeydew into 1 secretion per turn (toggleable); the War Chamber adds a second slot. Gathering is a load-and-return trip (worker carries 2, replete 6 honeydew at half speed; workers move 2 hexes/turn, 3 on own trail). Foraging workers do not add Labor. Design intent: protein is war fuel, honeydew runs the colony, secretions are the planned bottleneck. Upkeep is specified as honeydew (OPEN: or the species' main food). Material stays as-is. All numbers are placeholders. Today's code differs (in-place node regen, instant harvest, worker speed 3, half-MP trails, no secretions).
-28. **Three victory paths (supersedes four).** The only wins are (1) **Domination**, capital and satellite model: you must capture **all** enemy capital queens, not just one; a captured queen eliminates that colony and the attacker takes its capital; (2) **Pheromone**: hold **>50%** of map influence, centered on the central Great Tree, then a 10-turn timer if nobody disrupts the hold; opponents can upgrade pheromone output to contest it; (3) **Knowledge / Evolution**: research the entire evolution tree, then a 10-turn timer if nobody destroys your progress. The stand-alone culture / Supercolony win and the Great Tree economic win are removed as win paths; culture tools fold into Pheromone; the Tree remains a node and side-reward hub. There is no majority-hold-of-chambers rule. Everyone can see when a player is close to a win. Turn 80 remains the hard cap. OPEN: (a) is highest score still the winner at turn 80? (b) is Knowledge progress destroyed by capturing the Living Lab / capital? (c) what happens to satellite nests when their capital falls?
+28. **Three victory paths (supersedes four).** The only wins are (1) **Domination**, capital and satellite model: you must capture **all** enemy capital queens, not just one; a captured queen eliminates that colony and the attacker takes its capital; (2) **Pheromone**: hold **50%+** (more than 50%) of map influence, centered on the central Great Tree, then a 10-turn fuse (timer) if nobody disrupts the hold; opponents can upgrade pheromone output to contest it; (3) **Knowledge / Evolution**: research the entire evolution tree, then survive a 10-turn fuse if nobody destroys your progress. The stand-alone culture / Supercolony win and the Great Tree economic win are removed as win paths; culture tools fold into Pheromone; the Tree remains a node and side-reward hub. There is no majority-hold-of-chambers rule. Everyone can see when a player is close to a win. Turn 80 remains the hard cap. OPEN: (a) is highest score still the winner at turn 80? (b) is Knowledge progress destroyed by capturing the Living Lab / capital? (c) what happens to satellite nests when their capital falls?
 29. **AI under threat.** Alert at an enemy within 3 hexes of the center hex; crisis when an enemy is inside the nest. All species: recall fighters within 6 hexes, fire Alarm Pheromone, jump the queue to emergency T1 warriors, switch workers to Tend. Species overlays: Fire Ants swarm out and never retreat; Sugar Ants evacuate (bud a minor queen, Scent Masking); Army Ants counter-raid (proposed: move the queen once per match); Bullet Ants' Strikers dive, nest Don't Touch if T3 is researched; Leafcutters turtle up with ranged on the center hex and Digger Cave-Ins; Giant Amazonian Heavies hold the line (idea: a new breeder after 3 turns, once per match). Other design-only species use the shared rules until their kits exist. A threatened rival queen gets +30% targeting weight.
+36. **Fixed hand-crafted map.** One map for every match: rivers, chambers, and nest starting spots are identical; the Great Tree is fixed at the center. Protein and honeydew nodes (prey, aphid herds, nectar flowers) are randomly seeded from the match seed, so the board shape is the same but those resources move. Material stays on the fixed map. OPEN: map size, fairness seeding, and how 3/4/5 colonies use the fixed starts. Today's `map.ts` / `worldFactory.ts` generate a new noise landform, a radius from colony count, procedural nests, and in-place regen nodes — that all changes.
+37. **Simultaneous combat.** Both sides deal damage at the same instant; no attacker-first advantage. Retreating or disengaging from melee grants the other side a parting shot at half strength. Soft counters, Phalanx, 2-attackers-per-tunnel-hex, Don't Touch, and ranged no-counterattack are reconciled in the combat section (they modify the simultaneous pools or define melee vs. 2-hex fire; they are not initiative). Code today already soaks from pre-battle HP but applies `COUNTER_MULT = 0.8` to the defender unless guarding — that attacker advantage must go. No parting shot exists in code.
+38. **Fuse wording (victory consistency).** The three paths are unchanged in substance. Pheromone: hold **50%+** (more than 50%) influence, centered on the Great Tree, for a 10-turn **fuse** (timer). Knowledge / Evolution: complete the evolution tree, then **survive a 10-turn fuse**. Domination: capture all rival capital queens. "Fuse" is used alongside "timer."
+39. **Trade routes are essential.** Nodes are evenly spread but unevenly rich; every start has some nearby types but is missing at least one (exact seeding rule OPEN), so players must trade. A route opens only on a fully explored path between nests (no fogged gap). Raiding or blocking a supply line interrupts or steals cargo and cuts route income while blocked. Trail Runners, repletes, +1 favor per open route, and cargo theft remain. The Great Tree economic win is gone; trade still feeds Pheromone, Knowledge, and side rewards, and is not itself a win.
+
 
 
