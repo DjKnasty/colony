@@ -1,0 +1,159 @@
+/**
+ * HexTile + HexMap: both map layers (surface + underground) keyed by "q,r".
+ * Port of map/hex_tile.gd + map/hex_map.gd. Worldgen is deterministic per seed.
+ */
+import { DIRECTIONS, Hex, HexLayout, Layer, add, dirIndex, key, spiral } from './hex';
+import { Noise2D } from './noise';
+import { Rng } from './rng';
+
+export type TileFeature = '' | 'tunnel' | 'chamber';
+
+export interface HexTile {
+  q: number;
+  r: number;
+  layer: Layer;
+  /** id into data/biomes.json */
+  biome: string;
+  /** tunnel entrance linking both layers (GDD 3.2) */
+  entrance: boolean;
+  /** 0..1 terrain elevation from worldgen noise (drives shading) */
+  h: number;
+  /** underground excavation */
+  f: TileFeature;
+  /** territory owner colony id ("" = none) */
+  owner: string;
+  /** scent strength per colony id (see systems/scent) */
+  scent: Record<string, number>;
+  /** chamber type built on this tile (e.g. "granary"); extension point for nest building */
+  chamber?: string;
+}
+
+export const NOISE_FREQ = 0.11;
+const snap3 = (v: number) => Math.round(v * 1000) / 1000;
+
+export function surfaceBiome(h: number, m: number, d: number): string {
+  if (h < -0.38 && m > -0.1) return 'puddle';
+  if (h > 0.42) return 'rock_flat';
+  if (m < -0.28) return 'leaf_litter';
+  if (m < -0.12 && d > 0.15) return 'bare_soil';
+  if (m > 0.22 && d > 0.05) return 'flower_meadow';
+  return 'grass';
+}
+
+export function undergroundBiome(s: number, d: number, surface: string): string {
+  if (s > 0.45) return 'bedrock';
+  if (s > 0.2) return 'clay';
+  if (s < -0.42) return 'sand';
+  if ((surface === 'grass' || surface === 'flower_meadow') && d > 0.2) return 'root_tangle';
+  return 'soil';
+}
+
+export class HexMap {
+  radius = 0;
+  seed = 0;
+  layers: [Record<string, HexTile>, Record<string, HexTile>] = [{}, {}];
+
+  generate(radius: number, seed: number): void {
+    this.radius = radius;
+    this.seed = seed;
+    const height = new Noise2D(seed, NOISE_FREQ);
+    const moist = new Noise2D(seed + 101, NOISE_FREQ * 1.3);
+    const detail = new Noise2D(seed + 202, NOISE_FREQ * 2.6);
+    const strata = new Noise2D(seed + 303, NOISE_FREQ * 1.1);
+    const unit = new HexLayout(1);
+    this.layers = [{}, {}];
+    for (const c of spiral({ q: 0, r: 0 }, radius)) {
+      const p = unit.toPixel(c);
+      const h = height.get(p.x, p.y);
+      const m = moist.get(p.x, p.y);
+      const dn = detail.get(p.x, p.y);
+      const st = strata.get(p.x, p.y);
+      const surf = surfaceBiome(h, m, dn);
+      this.layers[Layer.SURFACE][key(c)] = makeTile(c, Layer.SURFACE, surf, clamp01(h * 0.5 + 0.5));
+      this.layers[Layer.UNDERGROUND][key(c)] = makeTile(c, Layer.UNDERGROUND, undergroundBiome(st, dn, surf), clamp01(st * 0.5 + 0.5));
+    }
+  }
+
+  get(c: Hex, layer: Layer): HexTile | undefined {
+    return this.layers[layer][key(c)];
+  }
+
+  has(c: Hex, layer: Layer): boolean {
+    return key(c) in this.layers[layer];
+  }
+
+  tiles(layer: Layer): HexTile[] {
+    return Object.values(this.layers[layer]);
+  }
+
+  /** Mark a tunnel entrance on both layers (nests dug below, forage above). */
+  setEntrance(c: Hex, colonyId: string): void {
+    for (const layer of [Layer.SURFACE, Layer.UNDERGROUND]) {
+      const t = this.get(c, layer);
+      if (!t) continue;
+      t.entrance = true;
+      t.owner = colonyId;
+      t.biome = layer === Layer.SURFACE ? 'bare_soil' : 'soil';
+    }
+    const below = this.get(c, Layer.UNDERGROUND);
+    if (below) {
+      below.f = 'chamber';
+      below.chamber = 'royal_chamber';
+    }
+  }
+
+  /** Dig a starter tunnel network below `c`: two branches ending in chambers. */
+  digNest(c: Hex, colonyId: string, rng: Rng): void {
+    const dirs = DIRECTIONS.slice();
+    for (let i = 0; i < 2; i++) {
+      let d = dirs[rng.int(dirs.length)];
+      dirs.splice(dirs.indexOf(d), 1);
+      let cur = c;
+      const length = 2 + rng.int(2);
+      for (let step = 0; step < length; step++) {
+        if (step > 0 && rng.next() < 0.4) {
+          d = DIRECTIONS[(dirIndex(d) + (rng.next() < 0.5 ? 1 : 5)) % 6];
+        }
+        const nxt = add(cur, d);
+        const t = this.get(nxt, Layer.UNDERGROUND);
+        if (!t) break;
+        if (t.biome === 'bedrock') t.biome = 'soil';
+        t.f = step === length - 1 ? 'chamber' : 'tunnel';
+        t.owner = colonyId;
+        cur = nxt;
+      }
+    }
+  }
+
+  toJSON() {
+    return {
+      radius: this.radius,
+      seed: this.seed,
+      surface: this.tiles(Layer.SURFACE).map(tileJSON),
+      underground: this.tiles(Layer.UNDERGROUND).map(tileJSON),
+    };
+  }
+
+  static fromJSON(d: { radius: number; seed: number; surface: HexTile[]; underground: HexTile[] }): HexMap {
+    const m = new HexMap();
+    m.radius = d.radius;
+    m.seed = d.seed;
+    for (const t of d.surface ?? []) m.layers[Layer.SURFACE][key(t)] = { ...t, scent: { ...t.scent } };
+    for (const t of d.underground ?? []) m.layers[Layer.UNDERGROUND][key(t)] = { ...t, scent: { ...t.scent } };
+    return m;
+  }
+}
+
+function clamp01(v: number) {
+  return Math.min(1, Math.max(0, v));
+}
+
+function makeTile(c: Hex, layer: Layer, biome: string, h: number): HexTile {
+  return { q: c.q, r: c.r, layer, biome, entrance: false, h: snap3(h), f: '', owner: '', scent: {} };
+}
+
+function tileJSON(t: HexTile): HexTile {
+  const o: HexTile = { q: t.q, r: t.r, layer: t.layer, biome: t.biome, entrance: t.entrance, h: snap3(t.h), f: t.f, owner: t.owner, scent: { ...t.scent } };
+  if (t.chamber) o.chamber = t.chamber;
+  return o;
+}

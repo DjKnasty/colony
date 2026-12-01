@@ -1,0 +1,208 @@
+/**
+ * Core entities: ResourceNode, ColonyMember, Colony. Ports of entities/*.gd.
+ * Plain data + small helpers; role behavior lives in behaviors.ts and the
+ * per-phase rules in systems/. Everything round-trips through toJSON/fromJSON.
+ */
+import { CasteDef, FactionDef, caste, faction } from './defs';
+import { Hex, Layer } from './hex';
+import { Amounts, ResourceLedger } from './ledger';
+
+// --- Resource nodes ----------------------------------------------------------
+export interface ResourceNode {
+  id: string;
+  /** sugar | protein | material */
+  type: string;
+  amount: number;
+  max: number;
+  /** aphids regenerate, carcasses don't */
+  regen: number;
+  q: number;
+  r: number;
+  layer: Layer;
+}
+
+export function makeNode(id: string, type: string, amount: number, regen: number, c: Hex, layer = Layer.SURFACE): ResourceNode {
+  return { id, type, amount, max: amount, regen, q: c.q, r: c.r, layer };
+}
+export function harvestNode(n: ResourceNode, want: number): number {
+  const got = Math.min(want, n.amount);
+  n.amount -= got;
+  return got;
+}
+export function regenNode(n: ResourceNode): void {
+  n.amount = Math.min(n.max, n.amount + n.regen);
+}
+
+// --- Members ----------------------------------------------------------------
+export enum MemberState { IDLE, FORAGING, GUARDING, MOVING, NURSING, FIGHTING, DEAD }
+
+/** One individual of a caste. Species-agnostic on purpose (GDD: no class named Ant). */
+export interface ColonyMember {
+  id: string;
+  caste: string;
+  hp: number;
+  age: number;
+  state: MemberState;
+  q: number;
+  r: number;
+  layer: Layer;
+  /** worker forage target node id */
+  target: string;
+  /** free-form per-member data for future systems (formation, xp, path, movement points...) */
+  data: Record<string, unknown>;
+}
+
+export function makeMember(id: string, casteId: string): ColonyMember {
+  const def = caste(casteId);
+  return { id, caste: casteId, hp: def.hp, age: 0, state: MemberState.IDLE, q: 0, r: 0, layer: Layer.UNDERGROUND, target: '', data: {} };
+}
+export const memberDef = (m: ColonyMember): CasteDef => caste(m.caste);
+export const memberRole = (m: ColonyMember) => memberDef(m).role;
+export const isAlive = (m: ColonyMember) => m.state !== MemberState.DEAD && m.hp > 0;
+export const memberHex = (m: ColonyMember): Hex => ({ q: m.q, r: m.r });
+export function placeMember(m: ColonyMember, c: Hex, layer: Layer): void {
+  m.q = c.q;
+  m.r = c.r;
+  m.layer = layer;
+}
+/** TODO(combat, GDD 6.2): armor vs bite, spray vs armor, sting pierces. */
+export function takeDamage(m: ColonyMember, amount: number, _damageType = 'bite'): void {
+  m.hp -= Math.max(0, amount - memberDef(m).defense * 0.5);
+  if (m.hp <= 0) m.state = MemberState.DEAD;
+}
+
+// --- Colony -------------------------------------------------------------------
+export interface BroodItem {
+  caste: string;
+  turns_left: number;
+}
+
+/** One player's (or AI's) superorganism: ledger, members, brood queue, nest. */
+export class Colony {
+  id = '';
+  /** Supabase auth uid, "local", or "ai:<n>" */
+  owner = '';
+  factionId = '';
+  ledger = new ResourceLedger();
+  members: ColonyMember[] = [];
+  brood: BroodItem[] = [];
+  larvaeCap = 12;
+  starvingTurns = 0;
+  seq = 0;
+  entrance: Hex = { q: 0, r: 0 };
+  /** Built chamber ids (GDD 3.4). Extension point: nest system. */
+  chambers: string[] = ['royal_chamber'];
+  /** Extension points, persisted so saves stay forward-compatible. */
+  government = '';
+  research: { current: string; progress: number; known: string[] } = { current: '', progress: 0, known: [] };
+  diplomacy: Record<string, unknown> = {};
+
+  get faction(): FactionDef {
+    return faction(this.factionId);
+  }
+
+  get isAI(): boolean {
+    return this.owner.startsWith('ai:');
+  }
+
+  nextMemberId(): string {
+    this.seq += 1;
+    return `${this.id}-m${this.seq}`;
+  }
+
+  addMember(casteId: string): ColonyMember {
+    const m = makeMember(this.nextMemberId(), casteId);
+    placeMember(m, this.entrance, Layer.UNDERGROUND);
+    this.members.push(m);
+    return m;
+  }
+
+  living(): ColonyMember[] {
+    return this.members.filter(isAlive);
+  }
+
+  countByCaste(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const m of this.living()) out[m.caste] = (out[m.caste] ?? 0) + 1;
+    return out;
+  }
+
+  queen(): ColonyMember | undefined {
+    return this.living().find((m) => memberRole(m) === 'royal');
+  }
+
+  upkeepPerTurn(): Amounts {
+    const total: Amounts = {};
+    for (const m of this.living()) {
+      const u = memberDef(m).upkeep;
+      for (const res in u) total[res] = (total[res] ?? 0) + Number(u[res]);
+    }
+    return total;
+  }
+
+  /** Raise one larva into `casteId`. Spends cost now, hatches later. */
+  queueBrood(casteId: string): boolean {
+    const def = (() => {
+      try {
+        return caste(casteId);
+      } catch {
+        return undefined;
+      }
+    })();
+    if (!def || !this.faction.castes.includes(casteId)) return false;
+    if (!this.ledger.spend(def.cost as Amounts, `brood:${casteId}`)) return false;
+    this.brood.push({ caste: casteId, turns_left: Math.max(def.mature_turns, 1) });
+    return true;
+  }
+
+  /** Advance brood one turn; returns caste ids that hatched. */
+  matureBrood(): string[] {
+    const hatched: string[] = [];
+    const still: BroodItem[] = [];
+    for (const b of this.brood) {
+      b.turns_left -= 1;
+      if (b.turns_left <= 0) {
+        this.addMember(b.caste);
+        hatched.push(b.caste);
+      } else still.push(b);
+    }
+    this.brood = still;
+    return hatched;
+  }
+
+  toJSON() {
+    return {
+      id: this.id, owner_id: this.owner, faction_id: this.factionId,
+      ledger: this.ledger.toJSON(),
+      members: this.members.filter(isAlive).map((m) => ({ ...m, data: structuredCloneJSON(m.data) })),
+      brood_queue: this.brood.map((b) => ({ ...b })),
+      larvae_cap: this.larvaeCap, starving_turns: this.starvingTurns, seq: this.seq,
+      entrance: { q: this.entrance.q, r: this.entrance.r }, chambers: [...this.chambers],
+      government_id: this.government, research: structuredCloneJSON(this.research),
+      diplomacy: structuredCloneJSON(this.diplomacy),
+    };
+  }
+
+  static fromJSON(d: ReturnType<Colony['toJSON']>): Colony {
+    const c = new Colony();
+    c.id = d.id;
+    c.owner = d.owner_id;
+    c.factionId = d.faction_id;
+    c.ledger = ResourceLedger.fromJSON(d.ledger);
+    c.members = (d.members ?? []).map((m) => ({ ...m, data: structuredCloneJSON(m.data ?? {}) }));
+    c.brood = (d.brood_queue ?? []).map((b) => ({ ...b }));
+    c.larvaeCap = d.larvae_cap ?? 12;
+    c.starvingTurns = d.starving_turns ?? 0;
+    c.seq = d.seq ?? 0;
+    c.entrance = { q: d.entrance.q, r: d.entrance.r };
+    c.chambers = [...(d.chambers ?? ['royal_chamber'])];
+    c.government = d.government_id ?? '';
+    c.research = structuredCloneJSON(d.research ?? c.research);
+    c.diplomacy = structuredCloneJSON(d.diplomacy ?? {});
+    return c;
+  }
+}
+
+export function structuredCloneJSON<T>(v: T): T {
+  return v === undefined ? v : JSON.parse(JSON.stringify(v));
+}

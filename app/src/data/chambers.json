@@ -1,0 +1,12 @@
+{
+  "_comment": "Nest chambers (GDD 3.4). Stub data only; building/effects are TODO in systems/nest_system (not yet created).",
+  "chambers": [
+    {"id": "royal_chamber", "name": "Royal Chamber", "cost": {}, "effects": {"queen_home": true}},
+    {"id": "brood_chamber", "name": "Brood Chamber", "cost": {"material": 6}, "effects": {"larvae_cap": 6}},
+    {"id": "granary", "name": "Granary", "cost": {"material": 8}, "effects": {"storage_cap": 50}},
+    {"id": "barracks_gallery", "name": "Barracks Gallery", "cost": {"material": 10}, "effects": {"soldier_mature_bonus": 1}},
+    {"id": "fungus_garden", "name": "Fungus Garden", "cost": {"material": 10}, "effects": {"protein_per_turn": 2}},
+    {"id": "raft_chamber", "name": "Raft Chamber", "faction": "red_ants", "cost": {"material": 8}, "effects": {"flood_immune": true}},
+    {"id": "fungus_garden_superior", "name": "Fungus Garden (Leafcutter)", "faction": "leafcutters", "cost": {"material": 10}, "effects": {"protein_per_turn": 4}}
+  ]
+}
