@@ -231,7 +231,7 @@ Evolved castes are stronger at **both attacking and defending**. Late-game defen
 - The **Nursery** still trains a weak, **defense-only generic Soldier** so a player is not defenseless before the War Chamber. That generic Soldier is not the start of a shared Heavy line (the old Soldier / Major / Super-Major climb is removed). It does not upgrade into the species T1 warrior.
 - **Crumb Scout** stays a Sugar Ant **Nursery scout** (Pantry Raid, infiltration). **Sugar Soldier** is their T1 warrior: a new, big-jawed major that hits first and stays hidden while still.
 
-**Ranged units are a variant within a tier, not a fourth role in the counter cycle.** Each species line unlocks **one ranged variant** with its **Tier 2** research, at the **same cost as T2**. A ranged unit attacks from **2 hexes**, has about **−40% HP**, **cannot capture nests**, and **keeps its line's role** in the counter cycle (a Leaf Slinger is still Heavy, an Ember Spitter is still Swarm, and so on). Their **intended job**, though, is defense — a living turret at home, not an attack force. See the note below. Sugar Ants really do spray formic acid (*Camponotus*); the other species' ranged attacks are game liberties.
+**Ranged units are a variant within a tier.** Each species line unlocks **one ranged variant** with its **Tier 2** research, at the **same cost as T2**. A ranged unit attacks from **2 hexes**, has about **−40% HP**, and **cannot capture nests**. In the counter cycle it takes the **Ranged role regardless of species** — a Leaf Slinger is not Heavy, and an Ember Spitter is not Swarm. Their **intended job** is defense: a living turret at home, not an attack force. See the notes below. Sugar Ants really do spray formic acid (*Camponotus*); the other species' ranged attacks are game liberties.
 
 | Species (role) | Tier 1 basic warrior | Tier 2 | Tier 3 | Ranged variant (T2; living turret) |
 |---|---|---|---|---|
@@ -274,6 +274,31 @@ Two specialists sit **off** that triangle:
 - **Stealth** (Sugar Ants): they avoid fair fights, strip pantries, and flip nests from inside.
 
 A player who only climbs their own line can still be beaten by the next one in the cycle, or by a specialist who ignores the front line.
+
+### Ranged in the counter cycle (proposal)
+
+**Proposal.** Ranged sits **outside** the core triangle as a **fourth element**. The triangle itself is unchanged: Swarm beats Heavy, Heavy beats Striker, Striker beats Swarm.
+
+| Matchup | Why |
+|---|---|
+| **Ranged beats Heavy** | Heavies are slow and have to walk through 2 hexes of fire before they can swing, so they arrive half-dead. |
+| **Striker beats Ranged** | Fast burst units cross the gap in one move, and ranged can't hit back up close. |
+| **Ranged is even with Swarm** | Single-target shots get soaked by cheap swarm bodies while the rest close in; it's a fair trade, which keeps the triangle from breaking. |
+| **Army Ant Raiders beat Ranged** | They come in as a column straight at the nest. |
+| **Sugar Ant Stealth units beat Ranged** | They reach it unseen. |
+| **Ranged vs Ranged is even** | The defender at the nest center wins ties. |
+
+This keeps the rock-paper-scissors feel because the **triangle still decides open-field fights**. Ranged adds a **defense question** whose answers lead back into the triangle: Heavies get punished, so attackers bring Strikers, and the defender answers with a Heavy in front of the ranged units.
+
+```mermaid
+flowchart LR
+  Swarm -->|beats| Heavy
+  Heavy -->|beats| Striker
+  Striker -->|beats| Swarm
+  Ranged -->|beats| Heavy
+  Striker -->|beats| Ranged
+  Swarm -.->|even| Ranged
+```
 
 ### Units-only defense interplay
 
@@ -534,7 +559,8 @@ Later rows win when they conflict with earlier ones.
 14. **Match pacing.** One match is one continuous age with **no era transitions**, modeled on a single Civ 6 era at standard speed. Length 50–80 turns: turn 50 is the earliest expected victories (tracks tuned to complete from here; Great Tree fruits at 50), turn 80 is the hard cap and a score win (`TURN_LIMIT` 80 in code). Rhythm table (1–15 / 15–35 / 35–50 / 50–80) is a target feel, not phases. Founding and Expansion are research groupings, not eras. Balance target: most matches end turns 50–80; current 5-colony sims median turn 57.
 15. **Visible larvae underground.** On the queen's turn she lays visible larvae in the Royal Chamber, or the Nursery once built (rate from the food-driven brood meter). The player taps a larva while underground, picks its unit, and pays the cost (a T1 warrior or generic Soldier = 1 larva + 2 protein + 1 honeydew). It grows in place with turns-left shown, then pops out instantly in that chamber. The player may keep it underground (surface enemies cannot see what is being built) or move it up via the route to the nest's center hex, the exit to the surface. The top-bar larvae counter and decorative brood pile are removed. Counter-scouting can reveal underground building; the center hex is a choke. Phalanx and the 2-attackers-per-tunnel-hex terrain rule are unchanged.
 16. **War Chamber rally point, settled.** Units still pop out in the chamber where they grew. The War Chamber has an **optional rally point** used as an auto-move: if it is set, new units march there automatically; if it is unset, they stay hidden underground. That keeps the stealth choice without micromanagement. Former open question 14 is closed.
-17. **Unit progression ladder (draft).** The basic warrior **is** Tier 1 and evolves up its species line (T1 → T2 → T3). Swarm / Heavy / Striker (plus Raider and Stealth) are combat **roles**, not tiers. T1 is trainable as soon as the War Chamber is built, with no research. A unit below the tiers was rejected as a dead-end. The Nursery keeps a weak, defense-only generic Soldier for the time before the War Chamber; that Soldier is not a shared Heavy line and does not climb to T2/T3. The old shared Soldier / Major / Super-Major climb is removed. Ranged units are a variant unlocked with T2 (same cost as T2, 2-hex attack, about −40% HP, cannot capture nests, keep their line's role). Sugar Ants get a new T1 **Sugar Soldier**; Crumb Scout stays their Nursery scout. Ranged names: Leaf Slinger, Acid Sprayer (formic acid; *Camponotus* is real, the other ranged attacks are game liberties), Bivouac Biter, Venom Spitter, Ember Spitter. Train T1 = 1 larva + 2 protein + 1 honeydew; T2/ranged unlock 10 protein + 6 secretions; T3 unlock 20 protein + 12 secretions; upgrade one tier 2 protein + 1 secretion and 1 turn; upkeep 0.25 / 0.5 (T2 and ranged) / 1. Proposed draft for balance sims.
+17. **Unit progression ladder (draft).** The basic warrior **is** Tier 1 and evolves up its species line (T1 → T2 → T3). Swarm / Heavy / Striker (plus Raider and Stealth) are combat **roles**, not tiers. T1 is trainable as soon as the War Chamber is built, with no research. A unit below the tiers was rejected as a dead-end. The Nursery keeps a weak, defense-only generic Soldier for the time before the War Chamber; that Soldier is not a shared Heavy line and does not climb to T2/T3. The old shared Soldier / Major / Super-Major climb is removed. Ranged units are a variant unlocked with T2 (same cost as T2, 2-hex attack, about −40% HP, cannot capture nests) and take the **Ranged role** in the counter cycle regardless of species. Sugar Ants get a new T1 **Sugar Soldier**; Crumb Scout stays their Nursery scout. Ranged names: Leaf Slinger, Acid Sprayer (formic acid; *Camponotus* is real, the other ranged attacks are game liberties), Bivouac Biter, Venom Spitter, Ember Spitter. Train T1 = 1 larva + 2 protein + 1 honeydew; T2/ranged unlock 10 protein + 6 secretions; T3 unlock 20 protein + 12 secretions; upgrade one tier 2 protein + 1 secretion and 1 turn; upkeep 0.25 / 0.5 (T2 and ranged) / 1. Proposed draft for balance sims.
 18. **Ranged units as defense.** The intended role of the Tier 2 ranged variant is a **living turret**, not an attack force, consistent with units-only defense. Weak in the open (proposed half melee move speed; almost no damage and no counterattack when a melee unit is adjacent). Strong at home: stacked on the nest center hex, they fire down the approach before melee contact, with Heavy or basic warriors in front; countered by flanking or Strikers. Attackers must mass or go around (Army Ant raids, Sugar Ant tunnels). Gives defenders a reason to research Tier 2 even if they never attack. Numbers are proposals for balance sims.
 19. **Ranged attack animation (concept, choice open).** Two visual options, neither of which changes the defensive-role rules. Option A: mandible launch — the ant fires one front mandible as a spinning projectile; it regrows over time, and the regrow indicator can be the attack cooldown; distinctive, but fantasy (adult insects do not regenerate). Option B: spit — a tinted arc-plus-splash (clear acid, red venom, sticky resin); true to life for Sugar Ants / *Camponotus* formic acid spray. Still open: one option for all species, or a mix (spit for Sugar Ants, mandible for the rest).
+20. **Ranged in the counter cycle (proposal).** Ranged sits outside the core triangle as a fourth element; Swarm > Heavy > Striker > Swarm is unchanged. Ranged beats Heavy (slow walk through 2 hexes of fire); Striker beats Ranged (closes the gap in one move; ranged is helpless up close); Ranged is even with Swarm (single-target shots soaked by cheap bodies). Army Ant Raiders and Sugar Ant Stealth both beat ranged. Ranged vs ranged is even, with the nest-center defender winning ties. The triangle still decides open-field fights; ranged is a defense question whose answers lead back into the triangle. The ranged variant now takes the **Ranged role** regardless of species, instead of inheriting its species line's melee role.
 
