@@ -1,6 +1,6 @@
 import legacySave from './fixtures/m1-duel-turn-2.json';
 import {
-  Layer, Simulation, convertFood, executeInstantOrder, makeNode, makeSeats, moveGroup, newMatch, onLayer,
+  Layer, Phase, Simulation, convertFood, executeInstantOrder, makeNode, makeSeats, moveGroup, newMatch, onLayer,
   resetMovement, runAutopilot, worldFromJSONString, worldToJSONString,
 } from '../src/sim';
 
@@ -98,6 +98,50 @@ test('only owned entrances can receive a load or enable conversion', () => {
   expect(c.ledger.get('secretions')).toBe(1);
 });
 
+test('capturing a nest requires its new owner to opt in to conversion', () => {
+  const w = newMatch(1337, undefined, makeSeats('red_ants', 3));
+  const [victor, defender, survivor] = w.colonyList();
+  const sim = new Simulation(w);
+  const gate = defender.entrance;
+  const enable = (colony: string) => executeInstantOrder(w, {
+    colony, type: 'set_conversion', payload: { at: gate, enabled: true },
+  });
+  expect(enable(defender.id).ok).toBe(true);
+
+  const from = onLayer(gate, Layer.UNDERGROUND);
+  const to = onLayer(defender.royal, Layer.UNDERGROUND);
+  // Stage a breached nest with its wounded queen alone in the Royal Chamber.
+  for (const m of defender.members) {
+    if (m !== defender.queen()) Object.assign(m, onLayer(gate, Layer.SURFACE));
+  }
+  defender.queen()!.hp = 1;
+  Object.assign(victor.addMember('soldier'), from);
+  for (const m of victor.members) m.data.job = 'hold';
+  sim.submitOrder({ colony: victor.id, type: 'attack', payload: { from, to } });
+
+  const advanceToForage = () => {
+    while (w.phase !== Phase.FORAGE) sim.onTick(w.tick + 1);
+  };
+  advanceToForage();
+  expect(defender.eliminated).toBe(true);
+  expect(w.map.get(gate, Layer.SURFACE)?.owner).toBe(victor.id);
+  expect(survivor.queen()).toBeDefined();
+  expect(w.winner).toBeNull();
+
+  const checkConversion = (spent: number) => {
+    const before = victor.ledger.totals();
+    expect(Math.min(before.sugar, before.protein)).toBeGreaterThanOrEqual(1);
+    sim.onTick(w.tick + 1);
+    expect(victor.ledger.get('sugar')).toBe(before.sugar - spent);
+    expect(victor.ledger.get('protein')).toBe(before.protein - spent);
+    expect(victor.ledger.get('secretions')).toBe(before.secretions + spent);
+  };
+  checkConversion(0);
+  expect(enable(victor.id).ok).toBe(true);
+  advanceToForage();
+  checkConversion(1);
+});
+
 test('worker travel covers two grass hexes or three own-trail hexes; repletes move at half speed', () => {
   for (const caste of ['worker', 'replete']) {
     const { w, c, m, gate } = trip(caste);
@@ -127,8 +171,12 @@ test('old saves load with empty carriers and conversion off', () => {
   expect(w.turn).toBe(3);
 });
 
-test.each([1, 7, 19, 42])('CPU nests cover opening upkeep and avoid starvation deaths through turn 20 at seed %i', seed => {
-  const seats = makeSeats('red_ants', 2).map((s, i) => ({ ...s, owner: 'ai:' + i }));
+const cpuStarts = [
+  [2, 1], [2, 7], [2, 19], [2, 42], [2, 1337],
+  [3, 1], [3, 1337], [4, 1], [4, 1337], [5, 1], [5, 1337],
+];
+test.each(cpuStarts)('%i CPU colonies avoid starvation deaths through turn 20 at seed %i', (players, seed) => {
+  const seats = makeSeats('red_ants', players).map((s, i) => ({ ...s, owner: 'ai:' + i }));
   const w = newMatch(seed, undefined, seats);
   const sim = new Simulation(w);
   const starvationDeaths: string[] = [];
@@ -139,7 +187,7 @@ test.each([1, 7, 19, 42])('CPU nests cover opening upkeep and avoid starvation d
     sim.runTurn();
     for (const c of w.colonyList()) {
       expect(c.queen()).toBeDefined();
-      if (i < 12) expect(c.starvingTurns).toBe(0);
+      if (players === 2 && i < 12) expect(c.starvingTurns).toBe(0);
     }
   }
   expect(starvationDeaths).toHaveLength(0);

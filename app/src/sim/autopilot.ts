@@ -49,10 +49,10 @@ export function stepToward(world: World, colony: Colony, from: HexOnLayer, membe
 }
 
 /** Allocate the next load using stocks plus deliveries already on the way. */
-function chooseNode(world: World, colony: Colony, m: ColonyMember, reserved: Map<string, number>, stocks: Record<string, number>) {
+function chooseNode(world: World, colony: Colony, m: ColonyMember, reserved: Map<string, number>, stocks: Record<string, number>, materialTarget: number) {
   const only = memberDef(m).cargo_resource;
   const food = stocks[PROTEIN] < stocks[SUGAR] ? PROTEIN : SUGAR;
-  const needMaterial = !factionHasRule(colony.faction, 'no_chambers') && stocks[MATERIAL] < 12 &&
+  const needMaterial = !factionHasRule(colony.faction, 'no_chambers') && stocks[MATERIAL] < materialTarget &&
     stocks[SUGAR] + stocks[PROTEIN] > 25;
   const want = only ?? (needMaterial ? MATERIAL : food);
   let best: ResourceNode | undefined;
@@ -72,6 +72,11 @@ function chooseNode(world: World, colony: Colony, m: ColonyMember, reserved: Map
 
 function forage(world: World, colony: Colony, cache: FieldCache): number {
   const workers = colony.living().filter(m => memberRole(m) === 'worker');
+  // On generated maps the local honeydew can be on rock, beyond a replete's
+  // movement until workers lay a trail. Refill at most three worker loads of
+  // material before the first deliveries so the other workers can bring food.
+  const openingOnGeneratedMap = colony.stats.food_gathered === 0 && world.colonyList().length > 2;
+  const materialTarget = openingOnGeneratedMap ? 6 : 12;
   const gates = nestEntrances(world, colony).filter(g => !world.colonyList().some(other =>
     other.id !== colony.id && other.living().some(m => eq(m, g))));
   const reserved = new Map<string, number>();
@@ -105,7 +110,7 @@ function forage(world: World, colony: Colony, cache: FieldCache): number {
     const capacity = casteExtra<number>(memberDef(m), 'carry', 2);
     let node: ResourceNode | undefined = world.nodes[m.target];
     if (!node || node.amount < 1 || enemyAt(world, colony, onLayer(node, Layer.SURFACE))) {
-      node = chooseNode(world, colony, m, reserved, stocks);
+      node = chooseNode(world, colony, m, reserved, stocks, materialTarget);
     }
     m.target = node?.id ?? '';
     if (!node) continue;
