@@ -40,7 +40,7 @@ This is meant so a player can dip into a path for useful perks without being loc
 
 | Track | Status | Side rewards |
 |---|---|---|
-| **Pheromone** | Already specified as a **win path** (hold **50%+** / more than 50% influence, then a 10-turn fuse). | Trail vision under fog; a movement bonus on your trails; faster Emissaries; Tree-root spread (scent can travel along Great Tree roots). These help influence; they do not by themselves start the fuse. |
+| **Pheromone** | Already specified as a **win path** (hold **50%+** / more than 50% influence, then a 10-turn fuse). | Trail vision under fog; a movement bonus on your trails; faster Scent Bearers (formerly faster Emissaries); Tree-root spread (scent can travel along Great Tree roots). These help influence; they do not by themselves start the fuse. |
 | **Great Tree hub** (not a win path) | Mostly specified | Milestone rewards for developing the Tree (the old 10% / 25% / 40% *contents* are still TBD, and they are **hub bonuses**, not percent of an economic victory); Tree quest perks; **+1 favor per trade route**. Never completes a win. |
 | **Military / Caste Evolution** | Not a win path. Partly TBD. | **Proposed:** Tier 2 unlocks **Forager Escort** (safer caravans). Tier 3 grants **+1 protein from hunts**. Confirm or replace at review. |
 | **Knowledge / Evolution** (formerly Speciation) | Win path: finish the evolution tree, then survive a 10-turn fuse (timer). Side rewards TBD. | **Proposed, worker-only lab steps** — these never buff combat units: (1) **Efficient Foragers:** +1 per gathering trip. (2) **Skilled Diggers:** nest projects and tunnels cost less Labor (exact value OPEN; older wording was "1 turn faster," minimum 1). (3) **Lean Metabolism:** worker upkeep 0.25 → 0.15 honeydew. (4) **Hardy Brood:** brood meter +15%. |
@@ -87,7 +87,7 @@ There is no Pheromone or Knowledge / Evolution victory in the current build. Cod
 
 The design has exactly **three** win paths. Killing a single queen **never** wins the match by itself. A match has **3–5 colonies** (player picks; default **4**).
 
-**Removed as win paths:** the old stand-alone **culture / Supercolony** victory and the old **Great Tree economic** victory. Culture tools (Scent Gallery, Scent Masking, Emissaries) fold into **Pheromone**. The Great Tree stays on the map as the **central economic node** and a **side-reward hub** that feeds Pheromone influence (and can feed the lab); controlling it is not a win. There is **no** "majority hold of Royal Chambers" rule.
+**Removed as win paths:** the old stand-alone **culture / Supercolony** victory and the old **Great Tree economic** victory. Culture tools (Scent Gallery, Scent Masking, Scent Bearers) fold into **Pheromone**. The Great Tree stays on the map as the **central economic node** and a **side-reward hub** that feeds Pheromone influence (and can feed the lab); controlling it is not a win. There is **no** "majority hold of Royal Chambers" rule.
 
 **Counterplay:** everyone can **see when a player is close to a win**, so opponents can pivot: attack a capital, contest influence around the Great Tree, or hit the lab.
 
@@ -109,13 +109,58 @@ Win by holding **50%+** of the map's influence (meaning **more than 50%** — ex
 
 - Reaching that threshold starts a **10-turn fuse** (timer).
 - If nobody **disrupts the hold** for those 10 turns, you win.
-- Opponents can **upgrade their pheromone output** to contest influence and break or prevent the fuse.
-- **Scent Gallery** is the pheromone building. It spends **secretions** (the same scarce resource as caste upgrades and some abilities), so a heavy Pheromone push trades off military evolution and some defense tools.
-- **Scent Masking**, trails, Emissaries, and Sugar Ant scent tricks are how you spread or hide influence — not a separate culture win. Sugar Ants still get Scent Masking for free. Their old "Hidden Supercolony" / Quiet Takeover, if kept, is a **species way to gain or conceal influence**, not a fourth path.
+
+Influence works like **religion in Civilization 6**: your scent is a pressure on tiles and nests; a dedicated apostle-style unit spreads it; rivals contest, kill the unit, mask, or purge.
+
+#### How influence is counted (PLACEHOLDER weights)
+
+- Every **surface hex** has an influence score per colony (scent points on that tile). The colony with the **highest** score **controls** the hex. Ties (PLACEHOLDER, default: uncontrolled this turn).
+- Your **map influence share** is (weighted hexes you control) / (weighted hexes on the map). That share is what must exceed 50%.
+- The **Great Tree hex** is heavily weighted (PLACEHOLDER, proposed **8x** a normal hex). Hexes in the Tree's pressure radius get a smaller bonus (PLACEHOLDER, proposed **2x**).
+- A **converted nest** (you have majority influence on that nest's center hex and nest tiles — exact nest set is a PLACEHOLDER) adds a nest weight to your share (PLACEHOLDER, proposed **10** ordinary hexes). Conversion does **not** capture the queen, steal Labor, or eliminate the colony — that remains Domination. You are converting **identity**, not ownership.
+
+#### Passive spread from nests and the Tree (PLACEHOLDER)
+
+Each nest you own (capital and satellites) passively adds influence each turn in a pressure radius **R_nest** (PLACEHOLDER, proposed **3** hexes), falling off with distance. The Great Tree emits a larger radius **R_tree** (PLACEHOLDER, proposed **5**) for the colony that currently has majority influence on the **Tree hex**. Your trails may carry a weaker drip; the existing Tree-root side reward lets scent travel along Great Tree roots.
+
+**Upgrade pheromone output** (the already-named contest tool) is a Scent Gallery project that increases this passive pressure (PLACEHOLDER cost in secretions).
+
+#### Scent Bearer (PROPOSED name)
+
+A dedicated unit, trained only in the **Scent Gallery**. This **absorbs** the older Emissary name; the Pheromone side reward that used to say "faster Emissaries" applies to Scent Bearers. It is **not** a combat-line unit (not Swarm / Heavy / Striker / Ranged). It is fragile: low combat stats, cannot capture nests, and ordinary fighters can kill it.
+
+| Item | Placeholder / proposed default |
+|---|---|
+| Cost | **1 larva + secretions** (proposed **3** secretions) + Labor TBD (proposed **8**) |
+| Charges / uses | Proposed **3** "lay scent" charges, then the unit is **spent** (OPEN: or it must return to a Gallery to refill) |
+| Lay scent (tile) | Spend 1 charge, adjacent or on the hex: a burst of your influence on that hex and its neighbors (PLACEHOLDER radius 1). |
+| Lay scent (nest) | Spend 1 charge on a nest: a larger burst on that nest's tiles. If you then have majority there, the nest is **converted** and counts toward your share as above. |
+
+The Bearer travels the map (surface, trails, layer switch at entrances).
+
+#### Counterplay
+
+- **Rival Scent Bearers** can lay competing scent on the same tiles and nests. **PROPOSED:** two Bearers in adjacent hexes may **contest** (a non-military pressure fight, Civ theological-combat analogue). Whether that exists, or they only overlay tiles, is **OPEN**; default: overlay only until designed.
+- **Killing Bearers** (and Wardens) with military units is always allowed. They are easy prey if caught without an escort.
+- **Scent Masking** (already in the design): masked tunnels and nests read only as faint to rivals, never clear. It also **reduces incoming conversion pressure** (PLACEHOLDER, proposed **half**). Sugar Ants get Scent Masking **for free**.
+- **Scent Warden** (PROPOSED name; the inquisitor-like purge). Trained at the Scent Gallery. Cost PLACEHOLDER: 1 larva + fewer secretions than a Bearer (proposed **2**), proposed **3** purge charges. Can be used only on **your** nests and tiles you control, to **remove foreign influence**. This is how you scrub a converted or contested home nest.
+
+#### Disrupting the 10-turn fuse (default, closes the old open)
+
+- The fuse starts when your share is **more than 50%**.
+- If your share falls to **50% or below**, the fuse **pauses** (it does not reset) and **resumes** when you are back above 50%.
+- If a rival takes **majority influence on the Great Tree hex**, the fuse also **pauses** until you have Tree majority again (the win is centered on the Tree). Whether Tree majority is also required to **start** the fuse is **OPEN**; default: **not** required to start, but losing it pauses.
+
+#### Sugar Ants
+
+- **Scent Masking** is free, and incoming Bearer pressure on their nests is reduced as above.
+- **Quiet Takeover** (the old Hidden Supercolony tool) is how their Bearers convert: a nest they convert **keeps the original owner's look** until a Pheromone victory is declared. It still counts toward the same 50%+ share. An older idea that Quiet Takeover nests **count double** is **PROPOSED and not the default** (likely too strong now that the win is map influence, not a nest count).
+
+**Scent Gallery** remains the pheromone building. It spends **secretions** (the same scarce resource as caste upgrades and some abilities), so a heavy Pheromone push trades off military evolution and some defense tools. It trains Scent Bearers and Scent Wardens and is where output upgrades are researched.
 
 Real basis: colony identity is chemical. Trails, borders, and "are you one of us?" are all scent.
 
-**OPEN:** the exact influence formula (tiles, trail strength, Tree weight), what counts as disrupting the 10-turn fuse, and the cost of pheromone-output upgrades.
+**Still OPEN (numbers, not the model):** exact cost, Labor, charges, radii, tile/Tree/nest weights, output-upgrade cost, Scent Gallery's secretion cost, Bearer contest, charge refill vs spent, and whether Quiet Takeover ever gets a weight bonus.
 
 ### 2.3 Knowledge / Evolution
 
@@ -143,7 +188,7 @@ Win by researching the **entire evolution tree**. This is the same track previou
 | Currency | Protein + secretions (for caste tiers); larvae for armies | Scent / influence + secretions | **Knowledge + Genome points** |
 | How you earn it | Fighting, training, upgrading units | Spreading and maintaining influence, especially around the Tree | Non-combat lab work only |
 | Typical species lean | Fire Ants, Army Ants, Bullet Ants | Sugar Ants, Weaver Ants | Leafcutters and research-leaning play |
-| How rivals stop it | Defend your capital; attack theirs | Contest influence; upgrade pheromone output; take or deny the Tree | Destroy the lab / progress (method OPEN) |
+| How rivals stop it | Defend your capital; attack theirs | Rival Scent Bearers, kill Bearers, Scent Masking, Scent Warden purge, take the Tree, drop them to 50% or below (pauses the fuse) | Destroy the lab / progress (method OPEN) |
 
 A player can work on more than one path, but every larva, secretion, and Labor point spent on one is not spent on another.
 
@@ -485,7 +530,7 @@ The original December 1 base-building card listed **eight** core nest structures
 | **Food Chamber** | 10 material; Labor TBD (was "3 turns") | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
 | **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
 | **War Chamber** | 10 material + 4 secretions + **20 Labor** (placeholder) | Unlocks the Rome-model combat ladder: the signature T1 warrior is trainable immediately (no research); each standard role's T1 takes a small unlock; T2 and T3 unlock per line as Labor projects. Existing fighters upgrade one tier here (2 protein + 1 secretion, **4 Labor** placeholder). Grants **+2 Labor** to military projects. New units still **pop out in the chamber where they grew**. An optional **rally point** can auto-march them afterward (see below). |
-| **Scent Gallery** | Secretions (exact cost open) + **20 Labor** (placeholder) | **Pheromone** building (influence). |
+| **Scent Gallery** | Secretions (exact cost open) + **20 Labor** (placeholder) | **Pheromone** building. Trains **Scent Bearers** and **Scent Wardens**; researches output upgrades. |
 | **Living Lab** | Resource cost open + **25 Labor** (placeholder) | **Knowledge / Evolution** building. Completing the evolution tree starts the 10-turn win fuse (timer). |
 | *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
 
@@ -594,7 +639,7 @@ All Labor values PLACEHOLDERS. Resource costs listed here are the current design
 | Scent Gallery | 20 | secretions cost still open |
 | Young Queen / Nuptial Flight | 25 | 1 larva + resources TBD |
 
-**OPEN:** Labor for Food Chamber, Granary, Diggers, Doorkeepers, Tremor Sentries, Trail Runners, and unlocking a standard role's T1 (resources: proposed 4 protein + 2 secretions). **OPEN:** does "T2 unit or ranged" mean T1 ranged also costs 10 Labor? Default until decided: T1 ranged uses the T1 warrior cost (6), T2 / T3 ranged use 10 / 16.
+**OPEN:** Labor for Food Chamber, Granary, Diggers, Doorkeepers, Tremor Sentries, Trail Runners, **Scent Bearers / Wardens** (proposed 8 / TBD), and unlocking a standard role's T1 (resources: proposed 4 protein + 2 secretions). **OPEN:** does "T2 unit or ranged" mean T1 ranged also costs 10 Labor? Default until decided: T1 ranged uses the T1 warrior cost (6), T2 / T3 ranged use 10 / 16.
 
 **Bullet Ants — Venom Refinement (updated):** War Chamber tier research still costs **25% fewer secretions**. Upgrades cost **half the Labor** (placeholder 4 → 2), not instant.
 
@@ -831,7 +876,7 @@ A long offensive tunnel still costs material and time and makes noise while it i
 ### 7.4 How this plays on each victory path
 
 - **Domination:** attackers scout, dig quietly, and strike the **capital** before they are traced. Defenders listen, rally units to the path, and Cave-In if they have a Digger in reach. Killing a capital queen eliminates that colony; you still have to take every remaining rival queen to win the match.
-- **Pheromone:** Scent Masking keeps your routes faint. A stealthy Emissary or Sugar Ant infiltration helps spread or hide influence, especially toward the Great Tree. Contesting or disrupting a 10-turn influence fuse can happen above or below.
+- **Pheromone:** Scent Bearers travel and lay scent; Scent Masking keeps routes faint; Sugar Ant Quiet Takeover conceals a converted nest. Contesting or disrupting a 10-turn influence fuse (drop to 50% or below, or lose majority on the Tree hex) can happen above or below.
 - **Trade / Tree hub:** Tremor Sentries and soldiers, not posts, watch trade routes for replete ambushers.
 - **Knowledge / Evolution:** the lab (and the 10-turn fuse after the tree is complete) is a raid target. A Sentry and a standing force nearby are the insurance. How progress is destroyed is OPEN (§2.3).
 
@@ -844,7 +889,7 @@ A long offensive tunnel still costs material and time and makes noise while it i
 3. **Great Tree hub details.** The Tree is not a win path. How unique is it (one central tree is the current rule)? What are the side-reward milestone *contents*? How much does the Tree weigh in the Pheromone influence formula?
 4. **Secretions and Genome points.** New ledger resources, or can secretions fold into an existing one without breaking the Speciation / Caste Evolution split? (Genome points must stay separate.)
 5. **Genome point rates** and Living Lab cost — not specified on the call.
-6. **Scent Gallery resource cost** and the Pheromone **influence formula** (the win threshold is **50%+**, meaning **more than 50%**, already decided). What counts as disrupting the 10-turn fuse? What do pheromone-output upgrades cost?
+6. **Pheromone numbers, not the model.** The Civ 6-style model is specified in §2.2 (tile-control share, nest/Tree weights, passive radii, Scent Bearer, Scent Warden, fuse pause). Still OPEN: exact Bearer/Warden cost, Labor, and charges; R_nest / R_tree; tile, Tree, and nest weights; Scent Gallery secretion cost; output-upgrade cost; whether adjacent Bearers can contest; charge spent vs refill; whether Tree majority is required to start the fuse (default: no, but losing it pauses). The old "influence is undefined" gap is closed except for these numbers.
 7. **Is Tremor Sentry + dirt piles + nest vibration enough** now that the Listening Post is cut? If detection feels too weak, the answer should still be a unit or a tech, not a building.
 8. **Cave-In in enemy tunnels.** Can a Digger use it offensively under a rival nest, or only as a home defense action?
 9. **Phalanx, Trap-Jaw Picket, Burst Guard, Quiet Steps, Keen Antennae** — kept here as unit tactics / techs from earlier cards; confirm they are in scope.
@@ -914,6 +959,7 @@ Later rows win when they conflict with earlier ones.
 37. **Simultaneous combat.** Both sides deal damage at the same instant; no attacker-first advantage. Retreating or disengaging from melee grants the other side a parting shot at half strength. Soft counters, Phalanx, 2-attackers-per-tunnel-hex, Don't Touch, and ranged no-counterattack are reconciled in the combat section (they modify the simultaneous pools or define melee vs. 2-hex fire; they are not initiative). Code today already soaks from pre-battle HP but applies `COUNTER_MULT = 0.8` to the defender unless guarding — that attacker advantage must go. No parting shot exists in code.
 38. **Fuse wording (victory consistency).** The three paths are unchanged in substance. Pheromone: hold **50%+** (more than 50%) influence, centered on the Great Tree, for a 10-turn **fuse** (timer). Knowledge / Evolution: complete the evolution tree, then **survive a 10-turn fuse**. Domination: capture all rival capital queens. "Fuse" is used alongside "timer."
 39. **Trade routes are essential.** Nodes are evenly spread but unevenly rich; every start has some nearby types but is missing at least one (exact seeding rule OPEN), so players must trade. A route opens only on a fully explored path between nests (no fogged gap). Raiding or blocking a supply line interrupts or steals cargo and cuts route income while blocked. Trail Runners, repletes, +1 favor per open route, and cargo theft remain. The Great Tree economic win is gone; trade still feeds Pheromone, Knowledge, and side rewards, and is not itself a win.
+40. **Pheromone influence is Civ 6 religion.** A dedicated unit, **Scent Bearer** (PROPOSED name; absorbs the older Emissary), is trained in the Scent Gallery, travels the map, and lays pheromones on tiles and other colonies' nests, converting influence toward you. Influence share is weighted tile control, with extra weight on the Great Tree and on converted nests (conversion is identity, not ownership). Nests and the Tree emit passive pressure in a radius. Counterplay: rival Bearers, killing Bearers, Scent Masking (free and stronger as incoming-pressure reduction for Sugar Ants), and a **Scent Warden** (PROPOSED inquisitor-like purge on your own tiles). The 10-turn fuse pauses (does not reset) if share falls to 50% or below, or if a rival takes majority on the Tree hex. Quiet Takeover keeps a converted nest's original look until victory; double-weight is proposed but not the default. All numbers are placeholders. This closes the influence-is-undefined gap except for those numbers.
 
 
 
