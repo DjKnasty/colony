@@ -60,7 +60,7 @@ const HELP: [string, string][] = [
   ['Map.', 'Drag to pan, pinch to zoom. "⬇ Nest" flips to the underground layer, where tunnels and chambers are.'],
   ['Ants.', 'Tap a group to select it. Lit hexes = move, red hexes = attack (you get an exact preview first). Tap caste chips to leave some behind.'],
   ['Jobs.', 'Foragers gather food on their own. Forage / Guard set what a group does when you leave it alone. Trail lays scent (after Pheromone Trails): moving on your trail costs half.'],
-  ['Nest.', 'Raise larvae into castes, build chambers (Granary, Nursery, Raft Chamber, Guard Post), and dig tunnels. Nurses at home do the work.'],
+  ['Nest.', 'Raise larvae into castes, build chambers (Granary, Nursery, Raft Chamber), and dig tunnels. Nurses at home do the work.'],
   ['Food.', 'Everyone eats sugar/protein every turn. Run dry and ants starve. Enemies on your entrance block food from getting in.'],
   ['Combat.', 'Ember Swarms get +1 attack per other friendly group next to the target, so surround! Atta Majors are a heavy wall. In tunnels only 8 ants per side fit.'],
   ['Events.', 'Floods hurt nests without a Raft Chamber. Parasitic flies sting unescorted foragers (Minims escort).'],

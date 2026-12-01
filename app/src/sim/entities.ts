@@ -223,7 +223,7 @@ export class Colony {
     c.seq = d.seq ?? 0;
     c.entrance = { q: d.entrance.q, r: d.entrance.r };
     c.royal = d.royal ? { q: d.royal.q, r: d.royal.r } : { ...c.entrance };
-    c.chambers = [...(d.chambers ?? ['royal_chamber'])];
+    c.chambers = (d.chambers ?? ['royal_chamber']).filter((id) => id !== 'guard_post');
     c.government = d.government_id ?? '';
     c.research = structuredCloneJSON(d.research ?? c.research);
     c.diplomacy = structuredCloneJSON(d.diplomacy ?? {});

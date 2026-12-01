@@ -3,7 +3,7 @@
  "factions": [
   {
    "id": "red_ants",
-   "name": "Red Ants",
+   "name": "Fire Ants",
    "leader": "Queen Ember",
    "color": "#c0392b",
    "secondary_color": "#1a1a1a",
@@ -56,15 +56,28 @@
      "nursery",
      "granary",
      "raft_chamber",
-     "guard_post",
-     "granary",
-     "guard_post"
+     "granary"
     ],
     "gatherer": "worker",
     "army": [
      "ember_swarm",
      "soldier"
     ]
+   },
+   "signature_line": {
+    "role": "swarm",
+    "tiers": [
+     {
+      "caste": "ember_swarm"
+     },
+     {
+      "name": "Sting Brigade"
+     },
+     {
+      "name": "Red Tide"
+     }
+    ],
+    "style": "aggressive"
    }
   },
   {
@@ -125,9 +138,7 @@
      "nursery",
      "fungus_garden",
      "granary",
-     "guard_post",
-     "granary",
-     "guard_post"
+     "granary"
     ],
     "gatherer": "media_cutter",
     "army": [
@@ -135,6 +146,14 @@
     ],
     "army_fallback": "media_cutter",
     "material_parties": 2
+   },
+   "signature_line": {
+    "role": "ranged",
+    "tiers": [
+     {
+      "name": "Leaf Slinger"
+     }
+    ]
    }
   },
   {
@@ -196,7 +215,6 @@
      "nursery",
      "pantry_satellite",
      "granary",
-     "guard_post",
      "pantry_satellite",
      "granary"
     ],
@@ -206,6 +224,15 @@
     ],
     "infiltrator": "crumb_scout",
     "infiltrators": 2
+   },
+   "signature_line": {
+    "role": "swarm",
+    "tiers": [
+     {
+      "name": "Sugar Soldier"
+     }
+    ],
+    "style": "evasive"
    }
   },
   {
@@ -265,6 +292,21 @@
     "army": [
      "fanged_soldier"
     ]
+   },
+   "signature_line": {
+    "role": "striker",
+    "tiers": [
+     {
+      "caste": "fanged_soldier"
+     },
+     {
+      "name": "Raid Column"
+     },
+     {
+      "name": "Hook-Jaw Major"
+     }
+    ],
+    "style": "raider"
    }
   },
   {
@@ -324,9 +366,7 @@
     "chamber_priority": [
      "nursery",
      "granary",
-     "guard_post",
-     "granary",
-     "guard_post"
+     "granary"
     ],
     "gatherer": "worker",
     "army": [
@@ -335,6 +375,20 @@
      "soldier"
     ],
     "army_fallback": "soldier"
+   },
+   "signature_line": {
+    "role": "striker",
+    "tiers": [
+     {
+      "caste": "bullet_striker"
+     },
+     {
+      "name": "Venom Striker"
+     },
+     {
+      "name": "Agony Striker"
+     }
+    ]
    }
   }
  ]

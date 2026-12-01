@@ -1,6 +1,6 @@
 /**
  * Port of tests/test_sim.gd: the same 22 checks (hex grid, ledger, tick system,
- * 20-turn Red Ants vs Leafcutters run, save/load determinism).
+ * 20-turn Fire Ants vs Leafcutters run, save/load determinism).
  * Run: npm test
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -64,7 +64,7 @@ describe('[tick_system]', () => {
   });
 });
 
-describe(`[simulation] Red Ants vs. Leafcutters, ${TURNS} turns`, () => {
+describe(`[simulation] Fire Ants vs. Leafcutters, ${TURNS} turns`, () => {
   const world = newMatch(1337, 7);
   const sim = new Simulation(world);
   const ts = new TickSystem();

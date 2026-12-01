@@ -1,13 +1,15 @@
 /**
  * Per-colony resource ledger (GDD 3.3); port of entities/resource_ledger.gd.
- * Stockpiled: sugar, protein, material, larvae, knowledge. Scent lives on tiles.
+ * Stockpiled: sugar, protein, material, larvae, knowledge, secretions, genome. Scent lives on tiles.
  */
 export const SUGAR = 'sugar';
 export const PROTEIN = 'protein';
 export const MATERIAL = 'material';
 export const LARVAE = 'larvae';
 export const KNOWLEDGE = 'knowledge';
-export const ALL_RESOURCES = [SUGAR, PROTEIN, MATERIAL, LARVAE, KNOWLEDGE] as const;
+export const SECRETIONS = 'secretions';
+export const GENOME = 'genome';
+export const ALL_RESOURCES = [SUGAR, PROTEIN, MATERIAL, LARVAE, KNOWLEDGE, SECRETIONS, GENOME] as const;
 export type ResourceId = (typeof ALL_RESOURCES)[number];
 export type Amounts = Record<string, number>;
 

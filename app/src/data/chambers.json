@@ -69,19 +69,6 @@
    "blurb": "Living rafts: floods can't hurt the colony."
   },
   {
-   "id": "guard_post",
-   "name": "Guard Post",
-   "cost": {
-    "material": 6
-   },
-   "max": 2,
-   "effects": {
-    "tile_defense": 3,
-    "entrance_defense": 1
-   },
-   "blurb": "+3 armor for defenders here, +1 at the entrance."
-  },
-  {
    "id": "pantry_satellite",
    "name": "Pantry Satellite",
    "faction": "sugar_ants",

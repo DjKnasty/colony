@@ -144,7 +144,14 @@ export class HexMap {
     m.radius = d.radius;
     m.seed = d.seed;
     for (const t of d.surface ?? []) m.layers[Layer.SURFACE][key(t)] = { ...t, scent: { ...t.scent } };
-    for (const t of d.underground ?? []) m.layers[Layer.UNDERGROUND][key(t)] = { ...t, scent: { ...t.scent } };
+    for (const t of d.underground ?? []) {
+      const tile = { ...t, scent: { ...t.scent } };
+      if (tile.chamber === 'guard_post') {
+        delete tile.chamber;
+        tile.f = 'tunnel';
+      }
+      m.layers[Layer.UNDERGROUND][key(t)] = tile;
+    }
     return m;
   }
 }
