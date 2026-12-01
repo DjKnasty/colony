@@ -1,0 +1,395 @@
+# Colony design cards — December 1, 2026 (for review)
+
+**For:** Thomas and sewperent
+**Source:** Design cards posted in chat during the December 1, 2026 voice calls (roughly 2:30–3:26 PM ET, America/New_York), compiled into one document with later decisions applied.
+**Branch:** `design/dec1-cards` (docs only; off `agent/expo-port`)
+
+---
+
+## This is design only
+
+**Nothing in this document is implemented.** These are proposals from the December 1 calls, collected so they can be reviewed before any code work.
+
+Where a later call changed an earlier card, **the later decision wins**. This file is already reconciled to the final overrides, including the last one: **no defensive structures at all**. Earlier wordings (Guard Post armor, Guard Gallery positions, Acid Gallery chambers, Collapse Sections as pre-built traps, Flood Gates, and so on) are recorded only where it helps to show what was rejected.
+
+### Where today's code differs
+
+The playable Expo slice on `agent/expo-port` does **not** match this design. In particular:
+
+| Topic | In today's code | In this design |
+|---|---|---|
+| Victory | **Domination only**: last colony standing (queen death eliminates a colony; killer captures the nest). Safety net: highest **score** at turn 80. | Four victory paths: military, culture (pheromone), economic (Great Tree), and speciation — plus the turn-limit score fallback. |
+| Fog of war | None. Either player can flip to the underground layer and see every nest and tunnel. A render comment marks fog as a future extension. | Fog of war. Rival tunnels are hidden from the surface by default. |
+| Egg rate | **Flat**: the queen lays about 1 egg a turn (faction bonuses and a Nursery `eggs` bonus can add more) up to a larvae cap of 6, +4 if a Nursery is built. Eggs stop if the queen dies. | **Food-driven growth**: more of your species' main food supports a higher egg rate, rather than a flat drip. |
+| Guard Post | Exists in `app/src/data/chambers.json`: 6 material, max 2, `tile_defense: 3`, `entrance_defense: 1`. | **Removed entirely.** No chamber grants a passive stat buff. |
+| Pantry Satellite | Just a Sugar Ant chamber: +20 food cap and +1 sugar a turn. | The GDD/faction design is a hidden satellite stash and Crumb Scout launch point, not a generic storeroom. |
+| Nest founding | Nuptial Flight is a tech in `techs.json`. Founding rules in the slice are still thin. | Only a **Young Queen** founds a new nest, via **Nuptial Flight**. Diggers cannot found nests. Sugar Ants found by **budding minor queens**. |
+| Resources | Ledger is sugar, protein, material, larvae, knowledge. Scent lives on tiles. | Design also uses **secretions** (caste evolution, some abilities, Scent Gallery, War Chamber) and **Genome points** (speciation only). Neither exists in code. |
+| Training | Brood is raised from the nest panel; there is no War Chamber and no rally-point deployment. | Nursery and War Chamber train units and deploy them to a player-set rally point. |
+| Defense | Soldiers plus the Guard Post armor bonus. Chambers.json also has Venom Gallery (trains/refills Bullet Strikers) and Raft Chamber (flood immunity). | Defense is units and unit abilities only. No defensive buildings. |
+
+---
+
+## 1. Current win rules (what the game does today)
+
+A match is 3 to 5 colonies (player picks; default 4).
+
+- **Domination:** a colony is eliminated when its queen dies (killed in her Royal Chamber, or starved). The killer captures the nest (tunnels take the victor's scent; about 75% of stores are plundered). Capture every rival Royal Chamber — last colony standing — to win. If your own queen dies, you lose at once.
+- **Score safety net:** if more than one colony is still alive at **turn 80**, the highest score wins. Score is based on living ants, chambers, known techs, and kills.
+
+There is no culture, economic, or speciation victory in the current build.
+
+---
+
+## 2. Four proposed victory paths
+
+The December 1 work keeps Domination and adds three alternative wins, so a player can finish without a last-man-standing war. They compete for the same limited resources (larvae, food, material, secretions, time), but they do not share a finish condition.
+
+### 2.1 Military — Domination
+
+Unchanged in spirit from today's rules: kill or capture every rival queen / original Royal Chamber. The new military **progression** is **Caste Evolution** (section 3), which makes better combat units for both attack and defense. Caste Evolution is **not** a victory condition.
+
+Attackers who go underground still have to scout, dig quietly, and strike before they are traced. Defenders answer with units (Doorkeepers, Tremor Sentries, soldiers) and unit actions (Acid Spray, Cave-In, Sticky Venom), not buildings.
+
+### 2.2 Culture — pheromone Supercolony
+
+Win by making your scent the dominant identity across the map: influence borders, demoralize rivals inside your scent field, and convert nests that are saturated with your scent.
+
+- **Scent Gallery** is the culture building. It spends **secretions** (the same scarce resource as caste upgrades and some abilities), so a heavy culture push trades off military evolution and some defense tools.
+- **Scent Masking:** tunnels soaked with your colony's scent register only as faint signals to rivals, never clear ones. This is how a culture player sneaks an Emissary or a quiet route through.
+- **Sugar Ants** get Scent Masking for free. Nestmate recognition by smell is their specialty. Their unique path, **The Hidden Supercolony**, still fits: nests taken by Quiet Takeover count double toward Supercolony progress and can keep their original owner's look until the victory is declared.
+
+Real basis: colony identity is chemical. Trails, borders, and "are you one of us?" are all scent.
+
+### 2.3 Economic — the Great Tree
+
+Win by developing and holding the **Great Tree**, a unique map landmark that is the richest food and sap source on the board. This is the economic victory: you do not have to wipe rivals if you can secure the tree's economy and meet the hold/development requirement (exact threshold is an open question).
+
+**Resource economy (proposed):**
+
+| Resource | Role |
+|---|---|
+| Sugar / honeydew | Worker upkeep, movement, budding (Sugar Ants), some abilities |
+| Protein | Brood, especially soldiers and evolved castes |
+| Material | Chambers and digging |
+| Secretions | Caste Evolution, War Chamber, Scent Gallery, Sticky Venom and similar abilities |
+| Knowledge | Ordinary research, and one of two speciation currencies |
+| Genome points | Speciation victory only (see sections 2.4 and 3) |
+| Larvae | Population; every new ant costs a larva |
+| Scent | Trails, borders, culture victory (on tiles, not a stockpile) |
+
+A new worker costs **1 larva + 1 honeydew** (sugar). Chambers generally cost **6–10 material**.
+
+The Great Tree also feeds the other paths without being a shared win condition — see section 2.6.
+
+### 2.4 Speciation — the evolution *victory* (separate track)
+
+The evolution **win** is **Speciation**: your colony becomes a new species. It is **not** the same thing as evolving stronger soldiers.
+
+| Step | What you do |
+|---|---|
+| **Living Lab** | The speciation building. You spend **Knowledge** and feed the lab non-combat inputs. |
+| Lab inputs | Fungus, honeydew, **Great Tree sap**, and studying neutral species. These produce **Genome points**. |
+| **Breakthrough Chamber** | The final project. You must **hold it for 10 turns**. |
+| If it is raided | The 10-turn countdown **pauses** (it does not complete, and it should not be completable by fighting). Protect it with units, not a building bonus. |
+
+**Hard separation from military evolution is mandatory.** The rules are in section 3.
+
+### 2.5 Side-by-side comparison
+
+| | Military (Domination) | Culture (Supercolony) | Economic (Great Tree) | Speciation (evolution win) |
+|---|---|---|---|---|
+| How you win | Eliminate every rival queen / original Royal Chamber | Your scent dominates nests and borders | Develop and hold the Great Tree | 10-turn Breakthrough hold after Living Lab work |
+| Main building | **War Chamber** (trains evolved fighters) | **Scent Gallery** | Tree camps / foraging infrastructure around the tree (open details) | **Living Lab**, then **Breakthrough Chamber** |
+| Currency | Protein + secretions (for caste tiers); larvae for armies | Scent + secretions | Food, material, sap, trade | **Knowledge + Genome points** |
+| How you earn it | Fighting, training, upgrading units | Spreading and maintaining scent | Foraging, trade, holding the tree | Non-combat lab work only |
+| Typical species lean | Fire Ants, Army Ants, Bullet Ants | Sugar Ants | Leafcutters, trade-heavy play | Leafcutters and research-leaning play |
+| Counterplay | Trace the raid, Cave-In the tunnel, meet them with units | Scent Refresh, Nestmate Recognition, killing galleries | Contest the tree, raid trade routes (replete ambushes) | Raid the Breakthrough Chamber so the hold pauses |
+
+A player can work on more than one path, but every larva, secretion, and turn spent on one is not spent on another.
+
+### 2.6 The Great Tree as a cross-victory hub
+
+The tree is the economic win object, but it is also a **shared map prize** that helps the other paths without collapsing them into one:
+
+- **Economic:** controlling the tree is the victory itself.
+- **Speciation:** Great Tree sap is a lab input for Genome points. You can use sap without winning the economic path.
+- **Culture:** trails and scent around a famous landmark help Supercolony spread; they do not complete Speciation or Domination.
+- **Military:** the tree is a place worth fighting over (food, sap, and denying it to others). Winning a battle there does not grant Genome points or a culture win.
+
+### 2.7 Inter-colony trade — Trail Runners and repletes
+
+Colonies can trade along surface trails (and quiet underground routes) using:
+
+- **Trail Runners** — fast workers that carry goods between nests or to the Great Tree.
+- **Repletes** — living storage ants (honeypot-style) that move or park food. A loaded replete on a trade route is a tempting ambush target.
+
+Trade supports the economic path and can feed a lab (honeydew, fungus, sap) or a Scent Gallery, but trade volume does not itself win Speciation or Domination. Because Listening Posts and Ambush Galleries were cut, catching a replete ambush is a **unit** job: station soldiers or a Tremor Sentry along the route.
+
+---
+
+## 3. Caste Evolution and Speciation must never collapse into one track
+
+This was a hard requirement from the later call. Capture it as a rule, not a suggestion.
+
+**Caste Evolution** is how you get better military units (offense and defense).
+**Speciation** is a victory condition on a completely separate track.
+
+| | Caste Evolution (military progression) | Speciation (victory) |
+|---|---|---|
+| Building | **War Chamber** | **Living Lab**, then the **Breakthrough Chamber** |
+| Currency | Protein + secretions | Knowledge + Genome points |
+| How you earn it | Training and upgrading fighters | Research plus **non-combat** lab inputs: fungus, honeydew, Great Tree sap, studying neutral species |
+| Finish | Strongest army (helps you fight; does not win by itself) | The 10-turn Breakthrough hold |
+| What it does | Unlocks stronger unit types | You become a new species and win |
+
+**Separation rules (all of these must hold):**
+
+1. Caste tiers give **zero** Genome points.
+2. Kills and battles give **zero** Knowledge toward Speciation and **zero** Genome points.
+3. Genome points come **only** from non-combat lab work.
+4. Speciation techs **never** make units stronger.
+5. The two tracks share **no** currency, **no** building, and **no** tech.
+
+A pure military build — even one that reaches Super-Major or Inferno Swarm — cannot accidentally or deliberately complete the Speciation victory. A player may invest in both, but progress never crosses the line.
+
+### 3.1 Caste Evolution details
+
+Your species evolves its fighters through **three caste tiers**, unlocked in the **War Chamber**.
+
+Examples:
+
+- Soldier → Major → Super-Major
+- Fire Ants: Ember Swarm → Venom Brood → Inferno Swarm
+
+| Tier | Cost | Notes |
+|---|---|---|
+| Tier 2 | 10 protein + 6 secretions | Unlocked in the War Chamber |
+| Tier 3 | 20 protein + 12 secretions, and Tier 2 already done | Late-game elite fighters |
+
+Evolved castes are stronger at **both defending and attacking**. Existing units can be upgraded to the new tier. The older "veteran / elite" upgrades **fold into** this system rather than sitting beside it.
+
+Species flavor still applies on top of tiers (Bullet Ant dug-in Strikers, Fire Ant stacked stings, Leafcutter majors, Army Ant mobile phalanx, and so on). Those are unit behaviors, not buildings.
+
+---
+
+## 4. Fog of war
+
+In the design, the map is not fully visible.
+
+- **Surface:** you see terrain, your units, and whatever your ants have vision on. Rival interiors are hidden until scouted.
+- **Underground:** **rival tunnels are fully hidden from the surface by default.** You never see another player's nest layout just by flipping layers.
+- **Today's build has no fog**, so this entire section arrives with the fog-of-war work. Detection and stealth rules below depend on it.
+
+Passive clues and detection units are in section 7.
+
+---
+
+## 5. Base building and growth
+
+### 5.1 Core structures
+
+The original December 1 base-building card listed **eight** core nest structures, including a **Guard Post**. Thomas rejected armor-bonus chambers, and the final override also **cut the Guard Gallery** that had briefly replaced it.
+
+**There are now seven core structures, plus one free slot.** Buildings only **produce or deploy ants**, or support a victory path. No building attacks on its own, and no chamber grants a passive combat stat buff (no +armor, no +25% defense, no Queen's Guard +50% from a chamber).
+
+| Structure | Cost | Role |
+|---|---|---|
+| **Royal Chamber** | Starting (not built) | The queen's home. Losing it eliminates the colony (Sugar Ants remain the exception: many minor queens / no single knockout capital). |
+| **Nursery** | 8 material | Trains **workers, scouts, repletes, Diggers, basic Soldiers, Doorkeepers, and Tremor Sentries**. Deploys to a **player-set rally point** (the nest entrance, or any tunnel hex you own). Also keeps its current brood role: +1 egg a turn, +4 larvae cap, brood hatch 1 turn faster — these are growth effects, not combat buffs. |
+| **Food Chamber** | 10 material, 3 turns | +2 of your species' main food per turn (Leafcutter Fungus Garden, Sugar Ant honeydew, and so on — same slot, species skin). |
+| **Granary** | 8 material in today's data (keep until reviewed) | Food storage and siege endurance. |
+| **War Chamber** | 10 material + 4 secretions | Trains **evolved military castes** (Caste Evolution tiers). Deploys to the same kind of player-set rally point as the Nursery. |
+| **Scent Gallery** | Secretions (exact cost open) | Culture / Supercolony building. |
+| **Living Lab** | Open | Speciation building; leads to the Breakthrough Chamber. |
+| *(free slot)* | — | Was Guard Post, then briefly Guard Gallery. Both cut. Open for a later non-defensive building if needed. |
+
+**Deployment:** Nursery and War Chamber do not dump units on the queen's tile only. The player sets a rally point at the entrance or on any owned tunnel hex, so new ants can be produced and sent to a border or a threatened doorway — "archers behind the wall," except the wall is ants.
+
+Species-unique production buildings already in data (Venom Gallery for Bullet Strikers, Raft Chamber for Fire Ant flood rafts, Fungus Garden as a Food Chamber skin, Army Ant Bivouac) stay in their faction kits so long as they **train, store, or enable movement** — not as turrets or armor buffs. The Venom Gallery already has no defensive bonus, which matches this rule.
+
+### 5.2 Suggested build order
+
+1. **Nursery** first (eggs, cap, faster hatching, and early unit training).
+2. **Food Chamber** (10 material, 3 turns, +2 main food / turn) so growth can accelerate.
+3. **Granary** so stores (and sieges) do not cap out.
+4. **One victory or military building**, depending on the path: War Chamber, Scent Gallery, Living Lab, or Great Tree infrastructure.
+
+(The earlier card placed Guard Post in this list. That item is removed.)
+
+### 5.3 Food-driven growth
+
+- **Today:** the queen lays a mostly flat ~1 egg a turn, up to a cap of 6 (Nursery: +1 egg a turn, +4 cap, hatch a turn faster). If the queen dies, eggs stop.
+- **Design:** growth should be **food-driven**. A better-fed nest (more of its main food) supports a higher egg rate, so the Food Chamber and foraging/trade actually change how fast you add larvae, rather than only filling a stockpile under a flat drip.
+
+Exact food-to-egg numbers are an open question. The Nursery's cap and hatch-speed bonuses can stay as they are.
+
+### 5.4 Diggers
+
+Diggers are a trained caste (from the Nursery), not a way to found cities.
+
+- They dig tunnels at about **1–2 turns per hex**, spending material. Digging is noisy (see section 7).
+- They can coat a hex with **Sticky Venom** (ability; see section 6).
+- They can **Cave-In** an adjacent tunnel hex on their turn (converted from the old Collapse Section; see section 6).
+- **They cannot found nests.**
+
+### 5.5 Nest founding — queen only (correction)
+
+**Only a Young Queen founds a new nest**, by **Nuptial Flight**.
+
+- Diggers, workers, and soldiers never found a nest.
+- **Sugar Ants** are the biological exception already in the faction design: they expand by **budding minor queens** (a group walks to a nearby tile and founds a satellite). That is still queen-based founding, not digger-based.
+
+Real basis: new ant colonies are started by queens after a nuptial flight, or in some species by budding with a queen present.
+
+---
+
+## 6. Defense is units only
+
+**Final rule:** there are **no defensive structures at all**, at start or later. No walls, towers, stone, watchtowers, or damage-dealing buildings. No "position" chambers that exist to buff defenders.
+
+Defense is:
+
+1. **More units** (Nursery production, Alarm Pheromone, rally points).
+2. **Stronger units** (Caste Evolution in the War Chamber).
+3. **Unit abilities and one terrain rule.**
+
+### 6.1 Decision table (keep / convert / cut)
+
+| Idea from earlier cards | Decision | What it is now |
+|---|---|---|
+| Doorkeeper | **Keep** | Unit (Nursery). Armored head blocks one tunnel or entrance hex. Allies can pass; enemies must kill it. High defense, no attack. *Phragmosis / Colobopsis.* Cost: 1 larva + 2 protein + 1 material. |
+| Tremor Sentry | **Keep** | Unit (Nursery). Detection only; see section 7. Cost: 1 larva + 2 protein + 1 secretion. |
+| Alarm Pheromone | **Keep** | Always on, free. When a fight starts at the nest, every one of your ants within 3 hexes gets +1 movement toward the fight next turn (surface and underground). **Newly hatched ants that turn emerge at the threatened entrance.** *Real alarm pheromones recruit nestmates.* |
+| Sticky Venom | **Keep** | Soldier or Burst Guard **ability** (also usable by a Digger in earlier wording). Costs 2 secretions. A coated tunnel hex makes enemies who enter it lose the rest of their move. Lasts 5 turns. Burst Guard (late-game caste, 1 larva + 2 secretions) can sacrifice itself to fill 1 hex with toxic glue, trapping and damaging everything there for 2 turns. *Crematogaster-style sticky venom; exploding carpenter ants.* |
+| Acid Galleries (chamber or sprayed "gallery" structure) | **Convert** | **Acid Spray**, a **soldier ability**. The soldier spends its turn spraying a hex. The acid lingers **3 turns**, deals 1 damage per turn, and lowers attack. There is no Acid Gallery chamber. *Formicine formic acid spray.* |
+| Collapse Sections (pre-rigged trap you trigger later) | **Convert** | **Cave-In**, a **Digger action**. An adjacent Digger collapses a tunnel hex **on its turn**. No pre-built trap and no prepared charge. The hex takes heavy damage (units on it are crushed), the passage is sealed, and it takes about 2 turns to dig back through. Can hurt your own ants if you misjudge it. *Leafcutters already use stridulation when buried in a cave-in.* |
+| Flood Gate | **Cut** | Removed. |
+| Soil Plug (and the earlier "Plug Wall") | **Cut** | Removed. Temporary doorway seals are not a structure; a Doorkeeper is the living plug. |
+| Ambush Gallery | **Cut** | Removed. |
+| Listening Post | **Cut** | Removed. Detection is the Tremor Sentry (and the passive clues in section 7). |
+| Royal Retreat (backup queen chamber) | **Cut** | Removed. |
+| Guard Post (armor-bonus chamber) | **Cut** | Removed. Not merged into anything. Thomas rejected the concept as counterintuitive. |
+| Guard Gallery (as a position or as a barracks) | **Cut** | Removed. Its trainees (Soldiers, Doorkeepers, Tremor Sentries) move to the **Nursery**. |
+| Queen's Guard +50% defense in the Royal Chamber | **Cut** | Removed as a chamber-granted buff. |
+| Any building that shoots or deals damage on its own | **Cut** | Never allowed. |
+| Terrain choke: 2 attackers per tunnel hex | **Keep** | A **terrain rule**, not a building. Breaking in takes a real army, not one sneaky ant. |
+
+**Still allowed as unit tactics** (not structures): a **Phalanx** of 3 or more soldiers on one choke hex (+1 defense each, cannot move that turn); **Trap-Jaw Pickets** (if the unit has not moved, it automatically strikes the first enemy to enter an adjacent hex and knocks it back 1 hex; 1 larva + 3 protein + 1 sugar). Both are ant behavior, not buildings. *Trap-jaw ants (Odontomachus).*
+
+### 6.2 Early to late
+
+| Stage | What you have | Notes |
+|---|---|---|
+| Early | Soldiers, Doorkeepers, Alarm Pheromone, basic Nursery output | Cheap. Buys time. |
+| Mid | Phalanxes, Trap-Jaw Pickets, Acid Spray, Sticky Venom, Tremor Sentries | Punishes small raids. |
+| Late | Burst Guards, Cave-In Diggers, Caste Evolution Tiers 2–3, optional techs (e.g. Acid Spray lasting 5 turns, Phalanx +2 defense per ant, Keen Antennae, Quiet Steps) | Stops armies, at a high cost in larvae, protein, and secretions. |
+
+Strong defense pulls from offense and culture because secretions and larvae are shared.
+
+### 6.3 Species twists (unit behavior only)
+
+- **Bullet Ants:** dug-in Strikers sting anything that moves next to them. That is unit behavior, not a turret building.
+- **Army Ants:** no fixed nest defenses. The bivouac is a living fortress; every soldier in it can count as a phalanx wherever the column stops.
+- **Fire Ants:** venom stings stack. They can raft brood out of floods (existing Raft Chamber is a movement / event tool, not a defensive tower).
+- **Leafcutters:** majors can double as Doorkeepers that also attack.
+- **Sugar Ants:** they spread out, evacuate, and use scent tricks rather than a heavy home army.
+
+---
+
+## 7. Underground layer, counter-scouting, and anti-tunnel defense
+
+### 7.1 Explainer
+
+The game has two hex layers: **surface** and **underground**. Nests live below; foraging and much of the fighting and trade happen above. Layers connect at **entrance** hexes.
+
+- Digging a tunnel costs material and **1–2 turns per hex**.
+- A long sneak route toward a rival queen is expensive and noisy.
+- In the design (once fog exists), you cannot see rival tunnels from the surface. In today's build, you can, because there is no fog.
+
+### 7.2 How you find a hidden tunnel
+
+No Listening Post, no detection building.
+
+| Tool | Cost | Range | Notes |
+|---|---|---|---|
+| **Tremor Sentry** (unit) | 1 larva + 2 protein + 1 secretion | 3 hexes | Slow, weak, cannot fight well. **Listen** takes its whole turn (it can listen or walk, not both). Easy to kill. |
+| **Dirt piles** (passive clue) | Free | At the surface hex where digging comes out | Fresh soil appears for **3 turns** while a rival is actively digging. It tells you someone is digging nearby, not the exact tunnel path — a hint to send a Sentry. |
+| **Nest vibration sense** | Free | 1 hex around **your own** tunnels | Your ants inside your own tunnels feel an enemy digging close to the nest. |
+
+**What a listen reveals** depends on signal strength:
+
+| Signal | What you learn |
+|---|---|
+| **Faint** (edge of range) | "Tunnel here," shown as a pulsing marker on the hex. |
+| **Clear** (about 1–2 hexes) | The tunnel's path within range, plus whether units are in it and roughly how many (few, a group, or an army). |
+| **Traced** (2 turns of listening in a row) | The **direction** it leads, as an arrow toward the destination, but **not** the destination itself. You still have to follow it. |
+
+Revealed markers last **5 turns**, then fade unless you keep listening.
+
+- Tunnels **being dug** or **with units moving in them** are detected at full range.
+- **Empty, quiet** tunnels are detected at 1 hex less.
+- **Scent Masking** (culture / Sugar Ants) makes those tunnels read only as faint to rivals, never clear.
+- Optional techs from the cards: **Quiet Steps** or Fire Ant soldiers can lower the noise your units make; **Keen Antennae** can extend a Sentry's range by 1.
+
+Real basis: ants sense ground vibrations through organs in their legs. Leafcutters stridulate; the sound travels through soil, including as a buried-ant distress call.
+
+### 7.3 How you stop a tunnel aimed at your queen
+
+There is no Guard Gallery, Collapse Section structure, Flood Gate, Soil Plug, Ambush Gallery, or Royal Retreat.
+
+You stop a breach with **units and actions**:
+
+- Station **Soldiers** and **Doorkeepers** on the path and at the entrance (rally the Nursery there).
+- **Alarm Pheromone** pulls nearby ants in; new hatchlings that turn come out at the threatened entrance.
+- **Acid Spray** and **Sticky Venom** on the approach hexes.
+- A **Digger Cave-In** on the invading tunnel hex to crush units and seal the passage.
+- The terrain rule: **only 2 attackers may enter a tunnel hex** at a time.
+- Better fighters from **Caste Evolution** if you have invested in the War Chamber.
+
+A long offensive tunnel still costs material and time and makes noise while it is dug, so it is likely to be heard. Defenders still have to guess at first (short range, direction but not destination). Tunnels are never invisible forever, and never trivially found.
+
+### 7.4 How this plays on each victory path
+
+- **Military:** attackers scout, dig quietly, and strike before they are traced. Defenders listen, rally units to the path, and Cave-In if they have a Digger in reach. Killing the queen still eliminates a colony.
+- **Culture:** Scent Masking keeps your routes faint. A stealthy Emissary or Sugar Ant infiltration is the culture player's underground tool.
+- **Economic:** Tremor Sentries and soldiers, not posts, watch trade routes for replete ambushers.
+- **Speciation:** the Breakthrough Chamber is a raid target. A Sentry and a standing force nearby are the insurance; a raid **pauses** the 10-turn hold.
+
+---
+
+## 8. Open questions
+
+1. **Free core-structure slot.** What, if anything, replaces the cut Guard Post / Guard Gallery? Leave it empty unless a non-defensive building earns the space.
+2. **Food-to-egg curve.** How much extra main food should raise the egg rate, and what is the cap?
+3. **Great Tree victory threshold.** How long must you hold it, and what "development" steps are required? How unique is the tree (one per map vs. rare)?
+4. **Secretions and Genome points.** New ledger resources, or can secretions fold into an existing one without breaking the Speciation / Caste Evolution split? (Genome points must stay separate.)
+5. **Genome point rates** and Living Lab cost — not specified on the call.
+6. **Scent Gallery cost** and the exact Supercolony percentage / nest count needed to win.
+7. **Is Tremor Sentry + dirt piles + nest vibration enough** now that the Listening Post is cut? If detection feels too weak, the answer should still be a unit or a tech, not a building.
+8. **Cave-In in enemy tunnels.** Can a Digger use it offensively under a rival nest, or only as a home defense action?
+9. **Phalanx, Trap-Jaw Picket, Burst Guard, Quiet Steps, Keen Antennae** — kept here as unit tactics / techs from earlier cards; confirm they are in scope.
+10. **Army Ants and permanent buildings.** They still should not build a normal nest. How do Nursery / War Chamber / Living Lab map onto a bivouac, if at all?
+11. **Pantry Satellite.** Rebuild the hidden launch-point design, or keep the current simple chamber until after this review?
+12. **Breakthrough raid:** confirm pause (not reset, not reduced) when the chamber is attacked, and what "held" means if units are fighting on its hex.
+13. **Fog of war priority.** Almost all of section 7 depends on it.
+14. **Rally-point UI** on a phone-first map: how you set and change the Nursery / War Chamber rally hex.
+15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
+
+---
+
+## 9. What changed on December 1 (decision log)
+
+Later rows win when they conflict with earlier ones.
+
+1. Multiple victory paths inspired in part by games where you can win by spreading or completing a project, not only by conquest.
+2. Pheromone culture victory, Sugar Ant biology, Breakthrough / science victory with a 10-turn hold, Great Tree economic victory, trade via Trail Runners and repletes, and the tree as a cross-victory hub.
+3. Fog of war; hidden underground tunnels; Tremor Sentries and (then) Listening Posts; dirt piles.
+4. Eight core structures, a Nursery-first build order, food-driven growth, and Diggers as the digging caste.
+5. **Correction:** Diggers cannot found nests; only a Young Queen via Nuptial Flight (Sugar Ants: budding minor queens).
+6. Underground counter-scouting and anti-tunnel tools were drafted, including several structures later cut.
+7. Defenses rewritten to be ant-biological (no human-style walls). Then tightened to **units-only fighting**, with a few support structures still allowed.
+8. **Guard Post removed entirely** (not merged). No chamber grants passive combat buffs. Defense buildings were briefly redefined as **trainers** (Guard Gallery, War Chamber).
+9. **Caste Evolution** added as military progression (3 tiers in the War Chamber). **Speciation** kept as a victory on a **separate** track, with explicit non-overlap rules.
+10. **Final override:** **no defensive structures at all.** Guard Gallery cut; Nursery trains the basic defense units and (with the War Chamber) deploys to a rally point. Acid Galleries become Acid Spray; Collapse Sections become a Digger Cave-In action. Flood Gate, Soil Plug, Ambush Gallery, Listening Post, Royal Retreat, and Guard Post stay cut. Terrain choke of 2 attackers per tunnel hex remains.
+
