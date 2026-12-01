@@ -12,7 +12,7 @@
 | **Soldier/Major** | No true soldier caste; just the biggest workers. Strength = numbers | Huge-headed majors (head >3 mm); defense only; absent in young colonies |
 | **Scout** | Foragers recruit nestmates by trail pheromone | Same; trails become highways of leaf traffic |
 
-**Red Ants (play: swarm).** Strengths: aggression and painful sting near the nest, fast growth, flood survival. Weaknesses: no specialist heavies, little armor; individuals are small.
+**Red Ants (play: swarm).** Strengths: aggression and painful sting near the nest, fast growth, flood survival. Weaknesses: no specialist heavies; individuals are small.
 
 **Leafcutters (play: farm).** Strengths: fungus agriculture feeds millions; deep, ventilated mega-nests; brutal majors. Weaknesses: the garden is a single point of failure (parasitic fungus); parasitic flies hunt leaf carriers; majors are expensive and late.
 
@@ -30,7 +30,7 @@
 
 ## Nest architecture
 - **Leafcutters:** fungus chambers above deeper refuse (dump) chambers. Wind sucks stale air out of central mound tunnels, and fresh air enters at the edges; turret openings help (Kleineidam et al.). → *Midden* must sit below the Fungus Garden; *Ventilation Shaft* boosts garden yield.
-- **Fire ants:** dome-shaped soil mound up to ~40 cm with **no visible entrance holes**; they enter by underground tunnels. → Hidden entrances: harder for enemy scouts to locate (GDD siege step 1).
+- **Fire ants:** dome-shaped soil mound up to ~40 cm with **no obvious entry or exit holes**. → Hidden entrances: harder for enemy scouts to locate (GDD siege step 1).
 
 ## How colonies compete
 - **Territorial war and brood theft:** fire ants (above); honeypot ants (*Myrmecocystus*) raid weak neighbors, kill the queen, and adopt the brood as workers (Hölldobler 1976).
