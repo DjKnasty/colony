@@ -231,15 +231,23 @@ Evolved castes are stronger at **both attacking and defending**. Late-game defen
 - The **Nursery** still trains a weak, **defense-only generic Soldier** so a player is not defenseless before the War Chamber. That generic Soldier is not the start of a shared Heavy line (the old Soldier / Major / Super-Major climb is removed). It does not upgrade into the species T1 warrior.
 - **Crumb Scout** stays a Sugar Ant **Nursery scout** (Pantry Raid, infiltration). **Sugar Soldier** is their T1 warrior: a new, big-jawed major that hits first and stays hidden while still.
 
-**Ranged units are a variant within a tier, not a fourth role.** Each species line unlocks **one ranged variant** with its **Tier 2** research, at the **same cost as T2**. A ranged unit attacks from **2 hexes**, has about **−40% HP**, **cannot capture nests**, and **keeps its line's role** in the counter cycle (a Leaf Slinger is still Heavy, an Ember Spitter is still Swarm, and so on). Sugar Ants really do spray formic acid (*Camponotus*); the other species' ranged attacks are game liberties.
+**Ranged units are a variant within a tier, not a fourth role in the counter cycle.** Each species line unlocks **one ranged variant** with its **Tier 2** research, at the **same cost as T2**. A ranged unit attacks from **2 hexes**, has about **−40% HP**, **cannot capture nests**, and **keeps its line's role** in the counter cycle (a Leaf Slinger is still Heavy, an Ember Spitter is still Swarm, and so on). Their **intended job**, though, is defense — a living turret at home, not an attack force. See the note below. Sugar Ants really do spray formic acid (*Camponotus*); the other species' ranged attacks are game liberties.
 
-| Species (role) | Tier 1 basic warrior | Tier 2 | Tier 3 | Ranged variant (unlocks with T2) |
+| Species (role) | Tier 1 basic warrior | Tier 2 | Tier 3 | Ranged variant (T2; living turret) |
 |---|---|---|---|---|
 | **Leafcutters** (Heavy) | **Atta Major:** big-headed tank that holds tunnels | Shield Major | Colossus Major | **Leaf Slinger** |
 | **Sugar Ants** (Stealth) | **Sugar Soldier** (new): big-jawed major; hits first, hidden while still | Shadow Forager | Stink Cloud | **Acid Sprayer** (formic acid) |
 | **Army Ants** (Raider) | **Fanged Soldier:** +50% vs nests, raids brood | Raid Column | Hook-Jaw Major | **Bivouac Biter** |
 | **Bullet Ants** (Striker) | **Bullet Striker:** one big sting, fragile | Venom Striker | Agony Striker | **Venom Spitter** |
 | **Red Ants** (Swarm) | **Ember Swarm** | Sting Brigade | Red Tide | **Ember Spitter** |
+
+#### Ranged units as defense
+
+Thomas's decision: the **intended role** of the Tier 2 ranged variant is defensive. It is a **living turret**, not an attack force. That is consistent with the no-defensive-buildings, units-only defense rule. The numbers below are **proposals for balance sims**.
+
+- **Weak in the open.** Very slow (proposed: about **half** its line's melee move speed). It attacks from 2 hexes, but when a melee unit is **adjacent** it does almost no damage and gets **no counterattack**. Easy prey if caught alone in open terrain.
+- **Strong at home.** Several ranged units stacked on the nest **center hex** all fire on attackers coming up the approach, wearing them down before melee contact. This works with the center-hex choke: every attacker entering the nest must come through that hex. It also works with melee in front: a Heavy or basic warrior absorbs the hits while ranged units fire from behind. The counters are **flanking**, or the **Striker** role punching through.
+- **Implications.** Attackers must mass for the center-hex approach or go around it (Army Ant raids, Sugar Ant tunnels). Defenders get a reason to research Tier 2 even if they never attack.
 
 ### Counter cycle
 
@@ -263,7 +271,7 @@ A player who only climbs their own line can still be beaten by the next one in t
 Nothing in this tree is a building that attacks or grants a passive armor buff. Defense at every stage is units:
 
 - **Early:** Nursery Soldiers, Doorkeepers, Alarm Pheromone, units popped out in the brood chamber and moved up through the center-hex exit, the 2-attackers-per-tunnel-hex terrain rule.
-- **Mid:** Phalanx, Trap-Jaw Pickets, Acid Spray, Sticky Venom, Tremor Sentries, first Tier 2 castes (and Forager Escort on the trade routes you are defending).
+- **Mid:** Phalanx, Trap-Jaw Pickets, Acid Spray, Sticky Venom, Tremor Sentries, first Tier 2 castes (including ranged living turrets on the center-hex choke, and Forager Escort on the trade routes you are defending).
 - **Late:** Tier 3 fighters, Burst Guards, Digger Cave-Ins, and the same unit abilities — paid for with larvae, protein, and secretions.
 
 A War Chamber is a *trainer*, not a turret. If it is empty, it does nothing in a fight.
@@ -518,4 +526,5 @@ Later rows win when they conflict with earlier ones.
 15. **Visible larvae underground.** On the queen's turn she lays visible larvae in the Royal Chamber, or the Nursery once built (rate from the food-driven brood meter). The player taps a larva while underground, picks its unit, and pays the cost (a T1 warrior or generic Soldier = 1 larva + 2 protein + 1 honeydew). It grows in place with turns-left shown, then pops out instantly in that chamber. The player may keep it underground (surface enemies cannot see what is being built) or move it up via the route to the nest's center hex, the exit to the surface. The top-bar larvae counter and decorative brood pile are removed. Counter-scouting can reveal underground building; the center hex is a choke. Phalanx and the 2-attackers-per-tunnel-hex terrain rule are unchanged.
 16. **War Chamber rally point, settled.** Units still pop out in the chamber where they grew. The War Chamber has an **optional rally point** used as an auto-move: if it is set, new units march there automatically; if it is unset, they stay hidden underground. That keeps the stealth choice without micromanagement. Former open question 14 is closed.
 17. **Unit progression ladder (draft).** The basic warrior **is** Tier 1 and evolves up its species line (T1 → T2 → T3). Swarm / Heavy / Striker (plus Raider and Stealth) are combat **roles**, not tiers. T1 is trainable as soon as the War Chamber is built, with no research. A unit below the tiers was rejected as a dead-end. The Nursery keeps a weak, defense-only generic Soldier for the time before the War Chamber; that Soldier is not a shared Heavy line and does not climb to T2/T3. The old shared Soldier / Major / Super-Major climb is removed. Ranged units are a variant unlocked with T2 (same cost as T2, 2-hex attack, about −40% HP, cannot capture nests, keep their line's role). Sugar Ants get a new T1 **Sugar Soldier**; Crumb Scout stays their Nursery scout. Ranged names: Leaf Slinger, Acid Sprayer (formic acid; *Camponotus* is real, the other ranged attacks are game liberties), Bivouac Biter, Venom Spitter, Ember Spitter. Train T1 = 1 larva + 2 protein + 1 honeydew; T2/ranged unlock 10 protein + 6 secretions; T3 unlock 20 protein + 12 secretions; upgrade one tier 2 protein + 1 secretion and 1 turn; upkeep 0.25 / 0.5 (T2 and ranged) / 1. Proposed draft for balance sims.
+18. **Ranged units as defense.** The intended role of the Tier 2 ranged variant is a **living turret**, not an attack force, consistent with units-only defense. Weak in the open (proposed half melee move speed; almost no damage and no counterattack when a melee unit is adjacent). Strong at home: stacked on the nest center hex, they fire down the approach before melee contact, with Heavy or basic warriors in front; countered by flanking or Strikers. Attackers must mass or go around (Army Ant raids, Sugar Ant tunnels). Gives defenders a reason to research Tier 2 even if they never attack. Numbers are proposals for balance sims.
 
