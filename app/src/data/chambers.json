@@ -1,0 +1,112 @@
+{
+ "_comment": "Nest chambers (GDD 3.4), built by workers on the colony's own tunnel tiles. Effects are read by sim/nest.ts. 'max' = how many a colony may build.",
+ "chambers": [
+  {
+   "id": "royal_chamber",
+   "name": "Royal Chamber",
+   "cost": {},
+   "max": 1,
+   "buildable": false,
+   "effects": {
+    "queen_home": true
+   },
+   "blurb": "The queen's home. Lose it and you lose the game."
+  },
+  {
+   "id": "granary",
+   "name": "Granary",
+   "cost": {
+    "material": 8
+   },
+   "max": 2,
+   "effects": {
+    "food_cap": 40,
+    "siege_upkeep": 0.5
+   },
+   "blurb": "+40 food storage. Halves upkeep while besieged."
+  },
+  {
+   "id": "nursery",
+   "name": "Nursery",
+   "cost": {
+    "material": 8
+   },
+   "max": 1,
+   "effects": {
+    "brood_speed": 1,
+    "larvae_cap": 4,
+    "eggs": 1
+   },
+   "blurb": "Brood hatch 1 turn faster, +1 egg a turn, +4 larvae cap."
+  },
+  {
+   "id": "fungus_garden",
+   "name": "Fungus Garden",
+   "faction": "leafcutters",
+   "cost": {
+    "material": 10
+   },
+   "max": 2,
+   "effects": {
+    "leaves_per_turn": 2,
+    "protein": 2,
+    "sugar": 1,
+    "blight_chance": 0.05
+   },
+   "blurb": "Eats 2 leaves (material) a turn for +2 protein +1 sugar. Can catch blight."
+  },
+  {
+   "id": "raft_chamber",
+   "name": "Raft Chamber",
+   "faction": "red_ants",
+   "cost": {
+    "material": 8
+   },
+   "max": 1,
+   "effects": {
+    "flood_immune": true
+   },
+   "blurb": "Living rafts: floods can't hurt the colony."
+  },
+  {
+   "id": "guard_post",
+   "name": "Guard Post",
+   "cost": {
+    "material": 6
+   },
+   "max": 2,
+   "effects": {
+    "tile_defense": 3,
+    "entrance_defense": 1
+   },
+   "blurb": "+3 armor for defenders here, +1 at the entrance."
+  },
+  {
+   "id": "pantry_satellite",
+   "name": "Pantry Satellite",
+   "faction": "sugar_ants",
+   "cost": {
+    "material": 6
+   },
+   "max": 2,
+   "effects": {
+    "food_cap": 20,
+    "sugar_per_turn": 1
+   },
+   "blurb": "Hidden sugar stash: +20 food storage and +1 sugar a turn (Sweet Tooth)."
+  },
+  {
+   "id": "venom_gallery",
+   "name": "Venom Gallery",
+   "faction": "bullet_ants",
+   "cost": {
+    "material": 8
+   },
+   "max": 1,
+   "effects": {
+    "venom": true
+   },
+   "blurb": "Needed to raise Bullet Strikers (venom from stored protein). No defensive bonus."
+  }
+ ]
+}

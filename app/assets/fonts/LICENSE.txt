@@ -1,0 +1,2 @@
+BarlowCondensed-SemiBold.ttf: Barlow by Jeremy Tribby, licensed under the SIL Open Font License 1.1
+(https://openfontlicense.org). Used for map labels (unit pennants, city banners).

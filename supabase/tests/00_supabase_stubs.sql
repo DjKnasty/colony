@@ -3,6 +3,9 @@
 create role authenticated; create role anon;
 create schema auth;
 create table auth.users (id uuid primary key);
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+-- Same as Supabase: legacy per-claim GUC (psql tests) or PostgREST's request.jwt.claims JSON.
+create function auth.uid() returns uuid language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+                  (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
 create publication supabase_realtime;
 grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;

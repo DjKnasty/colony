@@ -1,0 +1,331 @@
+/**
+ * Basic AI (M1): runs in the COLONY phase for every "ai:*" colony and only
+ * acts through orders (the same handlers the player uses), so it's
+ * deterministic and replayable.
+ *  - research: faction priority list
+ *  - nest: dig room, build chambers in priority order
+ *  - brood: nurses -> gatherers -> soldiers by turn, more soldiers under threat
+ *  - army: muster at the entrance; defend when enemies come close; once it
+ *    clearly outguns the rival (or late game and roughly even) it marches on
+ *    the rival entrance, descends and fights to the Royal Chamber; retreats if
+ *    the attack collapses.
+ * Workers are handled by the shared forage autopilot.
+ */
+import { caste, hasTag } from '../defs';
+import { attackTargets, resolveAttack, strength } from '../combat';
+import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
+import { Layer, distance } from '../hex';
+import { stepToward } from '../autopilot';
+import { HexOnLayer, hkey, mpLeft, onLayer } from '../movement';
+import { broodOptions, buildableChambers, chamberSites, diggable } from '../nest';
+import { executeInstantOrder } from '../orders';
+import { techList } from '../research';
+import type { World } from '../world';
+
+/** No early rush unless overwhelmingly stronger; from LATE_GAME roughly even is enough. */
+export const AI_EARLIEST_ATTACK = 14;
+export const AI_LATE_GAME = 28;
+/** Endgame: with several colonies left, break stalemates by attacking at worse odds. */
+export const AI_ENDGAME = 45;
+
+/** AI aggression ("difficulty"): world.flags.ai_level 0 easy / 1 normal (default) / 2 hard. */
+export const AI_LEVELS = ['easy', 'normal', 'hard'] as const;
+export type AILevel = (typeof AI_LEVELS)[number];
+const AGGRESSION = {
+  easy: { earliest: 22, late: 36, endgame: 55, ratio: 1.25, rushFrom: 14 },
+  normal: { earliest: AI_EARLIEST_ATTACK, late: AI_LATE_GAME, endgame: AI_ENDGAME, ratio: 1, rushFrom: 0 },
+  hard: { earliest: 10, late: 22, endgame: 38, ratio: 0.85, rushFrom: 0 },
+};
+export function aiLevel(world: World): AILevel {
+  return AI_LEVELS[world.flags.ai_level ?? 1] ?? 'normal';
+}
+
+export function planAI(world: World): void {
+  for (const c of world.colonyList()) {
+    if (c.eliminated || world.winner) continue;
+    if (c.isAI) aiTurn(world, c);
+    // player's advisor (nest panel toggle): keep the brood queue fed
+    else if (c.flags.auto_brood) brood(world, c);
+  }
+}
+
+function run(world: World, c: Colony, type: string, payload: Record<string, unknown>) {
+  return executeInstantOrder(world, { colony: c.id, type, payload });
+}
+
+/** Military strength the AI weighs a colony by (army + a share of its gatherers). */
+export function armyStrength(c: Colony): number {
+  return strength(c.living().filter((m) => memberRole(m) === 'soldier' || memberRole(m) === 'specialist')) +
+    0.4 * strength(c.living().filter((m) => memberRole(m) === 'worker'));
+}
+
+/**
+ * Pick which rival to fight: the best ratio of my strength to theirs, discounted
+ * by distance. Sticky while an attack is under way so the army doesn't dither.
+ */
+export function pickTarget(world: World, c: Colony): Colony | undefined {
+  const alive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated);
+  if (!alive.length) return undefined;
+  const sticky = c.flags.target ? world.colonies[`col${c.flags.target}`] : undefined;
+  if (sticky && !sticky.eliminated && c.flags.attacking && !(besiegedByOther(world, c, sticky) && !closeTo(c, sticky))) return sticky;
+  const mine = Math.max(1, strength(c.living().filter(isSoldier)));
+  // skip nests someone else's army is already at (unless that's all that's left)
+  const open = alive.filter((o) => !(besiegedByOther(world, c, o) && !closeTo(c, o)));
+  const pool = open.length ? open : alive;
+  let best = pool[0];
+  let bestScore = -Infinity;
+  for (const o of pool) {
+    const ratio = mine / Math.max(1, armyStrength(o));
+    // don't all dogpile the same victim: rival armies would grind each other down at its door
+    const piled = alive.filter((x) => x.id !== o.id && x.flags.attacking && `col${x.flags.target}` === o.id).length;
+    const score = ratio / (1 + distance(c.entrance, o.entrance) / 6) / (1 + 0.75 * piled);
+    if (score > bestScore) {
+      bestScore = score;
+      best = o;
+    }
+  }
+  c.flags.target = Number(best.id.replace(/\D/g, '')) || 0;
+  return best;
+}
+
+/** Another colony's army (3+ fighters) is already at this nest's door or in its tunnels. */
+export function besiegedByOther(world: World, me: Colony, target: Colony): boolean {
+  for (const o of world.colonyList()) {
+    if (o.id === me.id || o.id === target.id || o.eliminated) continue;
+    const n = o.living().filter((m) => isSoldier(m) && nearNest(world, m, target)).length;
+    if (n >= 3) return true;
+  }
+  return false;
+}
+
+const nearNest = (world: World, m: ColonyMember, target: Colony) =>
+  m.layer === Layer.SURFACE ? distance(m, target.entrance) <= 2 : world.map.get(m, Layer.UNDERGROUND)?.owner === target.id;
+
+/** a good part of my field army is already there */
+function closeTo(c: Colony, target: Colony): boolean {
+  const sol = c.living().filter(isSoldier);
+  return sol.length > 0 && sol.filter((m) => distance(m, target.entrance) <= 3).length * 3 >= sol.length;
+}
+
+/** kept for callers that only need "an" opponent */
+export function rival(world: World, c: Colony): Colony | undefined {
+  return pickTarget(world, c);
+}
+
+const isSoldier = (m: ColonyMember) => memberRole(m) === 'soldier' || memberRole(m) === 'specialist' || !!m.data.draft;
+/** surplus gatherers beyond this many get drafted into the army (Total Mobilization, GDD 2.1) */
+export const AI_KEEP_GATHERERS = 10;
+
+/** Enemy members close to (or inside) this colony's nest. */
+export function threats(world: World, c: Colony): ColonyMember[] {
+  const out: ColonyMember[] = [];
+  for (const o of world.colonyList()) {
+    if (o.id === c.id || o.eliminated) continue;
+    for (const m of o.living()) {
+      if (memberRole(m) === 'royal') continue;
+      const t = world.map.get(m, m.layer);
+      if (distance(m, c.entrance) <= 3 || (m.layer === Layer.UNDERGROUND && t?.owner === c.id)) out.push(m);
+    }
+  }
+  return out;
+}
+
+export function aiTurn(world: World, c: Colony): void {
+  const foe = pickTarget(world, c);
+  research(world, c);
+  nest(world, c);
+  brood(world, c);
+  if (foe) {
+    army(world, c, foe);
+    infiltrate(world, c, foe);
+  }
+}
+
+function research(world: World, c: Colony) {
+  if (c.research.current) return;
+  const avail = new Set(techList(c).filter((t) => t.status === 'available').map((t) => t.tech.id));
+  const pick = (c.faction.ai?.tech_priority ?? []).find((id) => avail.has(id)) ?? [...avail][0];
+  if (pick) run(world, c, 'set_research', { tech: pick });
+}
+
+function nest(world: World, c: Colony) {
+  const sites = chamberSites(world, c);
+  const opts = buildableChambers(c);
+  const counts: Record<string, number> = {};
+  for (const id of c.faction.ai?.chamber_priority ?? []) {
+    counts[id] = (counts[id] ?? 0) + 1;
+    if (c.chamberCount(id) >= counts[id]) continue;
+    const o = opts.find((x) => x.id === id);
+    if (!o || !o.ok) break; // save up for the next one in line
+    const site = sites.sort((a, b) => distance(a, c.royal) - distance(b, c.royal))[0];
+    if (site) run(world, c, 'build_chamber', { chamber: id, at: { q: site.q, r: site.r } });
+    break;
+  }
+  // keep one spare tunnel tile to build on
+  if (chamberSites(world, c).length < 2) {
+    const d = diggable(world, c).sort((a, b) => distance(a, c.royal) - distance(b, c.royal))[0];
+    if (d) run(world, c, 'dig', { at: { q: d.q, r: d.r } });
+  }
+}
+
+/** Next army unit type from the faction's AI playbook (cycled), if it can be raised now. */
+function soldierCaste(c: Colony, n: number): string {
+  const ai = c.faction.ai;
+  const list = ai?.army?.length ? ai.army : c.faction.castes.filter((id) => caste(id).role === 'soldier');
+  const pick = list[n % list.length] ?? ai?.gatherer ?? 'worker';
+  const opt = broodOptions(c).find((o) => o.caste.id === pick);
+  if (opt && !opt.ok && /needs/.test(opt.why) && ai?.army_fallback) return ai.army_fallback;
+  return pick;
+}
+
+function brood(world: World, c: Colony) {
+  const ai = c.faction.ai;
+  const gatherer = ai?.gatherer ?? c.faction.castes.find((id) => caste(id).role === 'worker') ?? 'worker';
+  const nurse = c.faction.castes.find((id) => hasTag(caste(id), 'nurse'));
+  const scout = c.faction.castes.find((id) => caste(id).role === 'scout' && !hasTag(caste(id), 'infiltrator'));
+  for (let i = 0; i < 3 && c.brood.length < 4; i++) {
+    const counts = c.countByCaste();
+    const queued = (id: string) => c.brood.filter((b) => b.caste === id).length;
+    const n = (id: string) => (counts[id] ?? 0) + queued(id);
+    const soldiers = c.living().filter(isSoldier).length + c.brood.filter((b) => caste(b.caste).role === 'soldier').length;
+    const gatherers = n(gatherer);
+    const threat = strength(threats(world, c));
+    const myArmy = strength(c.living().filter(isSoldier));
+    let pick: string;
+    const fed = c.ledger.get('sugar') > 8 && c.ledger.get('protein') > 6;
+    if (nurse && n(nurse) < 2) pick = nurse;
+    else if (threat > myArmy) pick = soldierCaste(c, soldiers);
+    else if (gatherers < Math.min(AI_KEEP_GATHERERS + 2, 6 + Math.floor(world.turn / 3))) pick = gatherer;
+    else if (ai?.infiltrator && n(ai.infiltrator) < (world.turn > 6 ? ai.infiltrators ?? 1 : 1)) pick = ai.infiltrator;
+    else if (scout && n(scout) < (world.turn > 12 ? 2 : 1)) pick = scout;
+    else pick = fed ? soldierCaste(c, soldiers) : gatherer;
+    let r = run(world, c, 'queue_brood', { caste: pick });
+    if (!r.ok && pick !== gatherer && pick !== nurse) r = run(world, c, 'queue_brood', { caste: gatherer });
+    if (!r.ok) break;
+  }
+}
+
+/** Spies (Crumb Scouts): park next to the target's entrance and raid its pantry. */
+function infiltrate(world: World, c: Colony, foe: Colony) {
+  const spies = c.living().filter((m) => hasTag(memberDef(m), 'infiltrator'));
+  if (!spies.length) return;
+  const cache = new Map<string, Map<string, number>>();
+  const gate = onLayer(foe.entrance, Layer.SURFACE);
+  for (const m of spies) {
+    m.data.job = 'hold';
+    if (m.layer === Layer.SURFACE && distance(m, foe.entrance) <= 1) continue;
+    if (mpLeft(m, c) <= 0) continue;
+    stepToward(world, c, { q: m.q, r: m.r, layer: m.layer }, [m], gate, cache);
+  }
+}
+
+function soldierGroups(c: Colony): { at: HexOnLayer; members: ColonyMember[] }[] {
+  const by = new Map<string, { at: HexOnLayer; members: ColonyMember[] }>();
+  for (const m of c.living()) {
+    if (!isSoldier(m)) continue;
+    const at = { q: m.q, r: m.r, layer: m.layer };
+    if (!by.has(hkey(at))) by.set(hkey(at), { at, members: [] });
+    by.get(hkey(at))!.members.push(m);
+  }
+  return [...by.values()].sort((a, b) => (hkey(a.at) < hkey(b.at) ? -1 : 1));
+}
+
+function ownerAt(world: World, h: HexOnLayer): string | undefined {
+  for (const o of world.colonyList()) if (!o.eliminated && o.living().some((m) => m.q === h.q && m.r === h.r && m.layer === h.layer)) return o.id;
+  return undefined;
+}
+
+function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], aggressive: boolean, foe?: Colony): boolean {
+  const castes = [...new Set(members.map((m) => m.caste))];
+  const targets = attackTargets(world, c, at, castes);
+  let best: { to: HexOnLayer; score: number; odds: string } | null = null;
+  for (const to of targets) {
+    const p = resolveAttack(world, c.id, at, to, castes, true);
+    if (!p.ok) continue;
+    let score = p.defenderDamage - p.attackerDamage + (p.queenKilled ? 1000 : 0) + p.defenderLosses.length * 3;
+    const foeTile = world.map.get(to, to.layer);
+    if (foeTile?.chamber === 'royal_chamber') score += 20;
+    if (!best || score > best.score) best = { to, score, odds: p.odds };
+  }
+  if (!best) return false;
+  // on the march, only pick fights with third parties we clearly win (don't bleed out on someone else's war)
+  const third = aggressive && foe && ownerAt(world, best.to) !== foe.id;
+  const okOdds = third
+    ? ['decisive', 'favorable'].includes(best.odds) || best.score > 500
+    : ['decisive', 'favorable', 'even'].includes(best.odds) || (aggressive && best.odds === 'risky') || best.score > 500;
+  if (!okOdds) return false;
+  return run(world, c, 'attack', { from: at, to: best.to, castes }).ok;
+}
+
+function army(world: World, c: Colony, foe: Colony) {
+  const cache = new Map<string, Map<string, number>>();
+  let mine = c.living().filter(isSoldier);
+  let myStr = strength(mine);
+  const foeStr = armyStrength(foe);
+  const near = threats(world, c);
+  let attacking = (c.flags.attacking ?? 0) > 0;
+  // draft surplus gatherers that fight (Media Cutters, Foragers with attack >= 1)
+  const gatherers = c.living().filter((m) => memberRole(m) === 'worker' && memberDef(m).attack >= 1 && !m.data.draft);
+  for (const m of gatherers.slice(AI_KEEP_GATHERERS)) {
+    m.data.draft = 1;
+    m.data.job = 'muster';
+  }
+  // With several rivals alive, keep a small garrison home so nobody walks in behind us.
+  const rivalsAlive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length;
+  const all = c.living().filter(isSoldier).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const garrisonN = rivalsAlive > 1 && world.turn < AGGRESSION[aiLevel(world)].endgame ? Math.min(2, Math.floor(all.length / 4)) : 0;
+  for (const m of all) delete m.data.garrison;
+  for (const m of all.slice(0, garrisonN)) m.data.garrison = 1;
+  mine = all.slice(garrisonN);
+  myStr = strength(mine);
+  const foeSoldiers = foe.living().filter((m) => memberRole(m) === 'soldier').length;
+  const g = AGGRESSION[aiLevel(world)];
+  const vs = foeStr * g.ratio;
+  const ready =
+    (foeSoldiers === 0 && mine.length >= 3 && myStr >= vs * 1.5 && world.turn >= g.rushFrom) ||
+    (world.turn >= g.earliest && mine.length >= 6 && myStr >= vs * 1.5) ||
+    (world.turn >= g.late && mine.length >= 5 && myStr >= vs * 0.95) ||
+    (world.turn >= g.endgame && mine.length >= 4 && myStr >= vs * 0.7) ||
+    (mine.length >= 4 && myStr >= vs * 3 && world.turn >= g.rushFrom);
+  if (!attacking && ready) {
+    attacking = true;
+    c.flags.attack_str = Math.round(myStr);
+  }
+  if (attacking && myStr < (c.flags.attack_str ?? 0) * 0.35) attacking = false; // collapse: fall back and rebuild
+  c.flags.attacking = attacking ? 1 : 0;
+  if (!attacking) delete c.flags.attack_str;
+  // only real raids pull the field army home; lone spies/scouts are the garrison's job
+  const defending = near.length > 0 && strength(near) > (rivalsAlive > 1 ? 0 : Math.max(4, 0.2 * myStr));
+  const gate = onLayer(c.entrance, Layer.SURFACE);
+  const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
+
+  for (const { at, members: grp } of soldierGroups(c)) {
+    const keep = grp.filter((m) => m.data.garrison);
+    const members = grp.filter((m) => !m.data.garrison);
+    if (keep.length) garrison(world, c, at, keep, cache);
+    if (!members.length) continue;
+    if (tryAttack(world, c, at, members, attacking, foe)) continue;
+    let target: HexOnLayer;
+    if (defending) {
+      const t = near.slice().sort((a, b) => distance(a, at) - distance(b, at))[0];
+      target = { q: t.q, r: t.r, layer: t.layer };
+    } else if (attacking) target = foeRoyal;
+    else target = gate;
+    for (const m of members) m.data.job = attacking || defending ? 'hold' : 'muster';
+    if (members.every((m) => mpLeft(m, c) <= 0)) continue;
+    const end = stepToward(world, c, at, members, target, cache);
+    const moved = c.living().filter((m) => members.includes(m));
+    tryAttack(world, c, end, moved, attacking, foe);
+    if (!attacking && !defending && hkey(end) === hkey(gate)) for (const m of moved) m.data.job = 'guard';
+  }
+}
+
+/** Garrison: hold the gate, hit anything that walks up to it. */
+function garrison(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], cache: Map<string, Map<string, number>>) {
+  const gate = onLayer(c.entrance, Layer.SURFACE);
+  if (tryAttack(world, c, at, members, false)) return;
+  if (hkey(at) !== hkey(gate) && members.some((m) => mpLeft(m, c) > 0)) stepToward(world, c, at, members, gate, cache);
+  for (const m of members) m.data.job = 'guard';
+}
+
+export { hasTag, memberDef };
