@@ -8,7 +8,8 @@ import { HexMap } from './map';
 import { Order } from './orders';
 import { Phase } from './phases';
 
-export const SCHEMA_VERSION = 2;
+/** 3 = M1 gameplay + 2-5 colonies. Older saves are from pre-gameplay builds and are not loaded. */
+export const SCHEMA_VERSION = 3;
 
 export interface LogEntry {
   turn: number;
@@ -72,7 +73,8 @@ export class World {
   }
 
   static fromJSON(d: WorldJSON): World {
-    // TODO: migrate older schema_version payloads here.
+    // Older payloads come from pre-gameplay builds: refuse them (the menu then offers New Game).
+    if ((d.schema_version ?? 0) < SCHEMA_VERSION) throw new Error(`save schema ${d.schema_version} is too old`);
     const w = new World();
     w.gameId = d.game_id ?? '';
     w.seed = d.seed ?? 0;

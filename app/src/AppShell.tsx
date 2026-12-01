@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import GameScreen from './GameScreen';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { GameController, NewGameOptions } from './state/GameController';
 import { MainMenu, SaveInfo } from './ui/MainMenu';
 
@@ -39,7 +40,7 @@ export default function AppShell() {
   const exit = async () => {
     if (game) {
       game.stop();
-      await game.saveNow();
+      await game.saveNow().catch(() => {});
     }
     setGame(null);
     refresh();
@@ -52,7 +53,13 @@ export default function AppShell() {
 
   // Web only: expose the controller for automated screenshot scripts.
   if (Platform.OS === 'web' && typeof window !== 'undefined') (window as unknown as { __colony?: GameController | null }).__colony = game;
-  if (game) return <GameScreen key={game.world.seed + ':' + game.world.gameId} game={game} onExit={exit} onNewGame={newFromGame} />;
+  if (game) {
+    return (
+      <ErrorBoundary onReset={exit}>
+        <GameScreen key={game.world.seed + ':' + game.world.gameId} game={game} onExit={exit} onNewGame={newFromGame} />
+      </ErrorBoundary>
+    );
+  }
   if (save === undefined) {
     return (
       <View style={{ flex: 1, backgroundColor: '#14100b', alignItems: 'center', justifyContent: 'center' }}>

@@ -50,16 +50,16 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
         <View style={[ui.row, { marginTop: 8, gap: 8 }]}>
           {gatherers && <Btn label="Forage" on={jobs.includes('forage')} onPress={() => onJob('forage')} />}
           <Btn label="Guard" on={jobs.includes('guard')} onPress={() => onJob('guard')} />
-          <Btn label={trailsKnown ? (trail ? 'Trail ✓' : 'Trail') : 'Trail 🔒'} on={trail} disabled={!trailsKnown} onPress={() => onTrail(!trail)} />
+          <Btn label={trailsKnown ? (trail ? 'Trail ✓' : 'Trail') : 'Trail 🔒'} on={trail} dim={!trailsKnown} onPress={() => onTrail(!trail)} />
         </View>
       )}
     </View>
   );
 }
 
-function Btn({ label, on, onPress, disabled }: { label: string; on?: boolean; onPress: () => void; disabled?: boolean }) {
+function Btn({ label, on, onPress, disabled, dim }: { label: string; on?: boolean; onPress: () => void; disabled?: boolean; dim?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [ui.btn, styles.btn, on && styles.btnOn, disabled && ui.btnOff, pressed && ui.pressed]}>
+    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [ui.btn, styles.btn, on && styles.btnOn, (disabled || dim) && ui.btnOff, pressed && ui.pressed]}>
       <Text style={ui.btnTxt}>{label}</Text>
     </Pressable>
   );

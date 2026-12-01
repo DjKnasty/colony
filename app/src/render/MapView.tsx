@@ -35,7 +35,7 @@ interface Props {
 
 const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 
-export function MapView({ world, version, layer, art, selected, highlights, focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 

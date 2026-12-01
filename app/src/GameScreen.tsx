@@ -191,6 +191,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
               if (!r.ok) say(String(r.error));
             }}
             onTrail={(on) => {
+              if (!me.knows('pheromone_trails')) return say('Research Pheromone Trails (💡 Tech) to lay scent trails');
               const r = game.order('set_trail', { at: group, on, ...(castes ? { castes } : {}) });
               say(r.ok ? (on ? 'Laying a scent trail as they move' : 'Trail off') : String(r.error));
             }}
