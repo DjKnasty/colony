@@ -33,6 +33,8 @@ interface Props {
   onSelect: (h: Hex | null) => void;
 }
 
+const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
+
 export function MapView({ world, version, layer, art, selected, highlights, focus, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -45,14 +47,21 @@ export function MapView({ world, version, layer, art, selected, highlights, focu
     if (cache.current.world !== world) cache.current = { world, layers: [], revs: [] };
     const stale = layer === Layer.UNDERGROUND && cache.current.revs[layer] !== rev;
     if (cache.current.layers[layer] === undefined || stale) {
+      const t0 = Date.now();
       cache.current.layers[layer] = bakeTerrain(world, layer, art, layout);
+      if (PERF) console.log('perf bake', layer, Date.now() - t0);
       cache.current.revs[layer] = rev;
     }
     return cache.current.layers[layer];
   }, [world, layer, art, layout, rev]);
 
   const overlay = useMemo(
-    () => buildOverlay(world, layer, art, layout, selected, highlights.filter((h) => h.at.layer === layer)),
+    () => {
+      const t0 = Date.now();
+      const p = buildOverlay(world, layer, art, layout, selected, highlights.filter((h) => h.at.layer === layer));
+      if (PERF) console.log('perf overlay', Date.now() - t0);
+      return p;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [world, version, layer, art, layout, selected?.q, selected?.r, highlights],
   );
@@ -61,6 +70,13 @@ export function MapView({ world, version, layer, art, selected, highlights, focu
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const zoom = useSharedValue(1);
+  // Web automation hook (screenshot scripts): hex -> screen point.
+  if (PERF) {
+    (window as unknown as { __hexToScreen?: unknown }).__hexToScreen = (q: number, r: number) => {
+      const p = layout.toPixel({ q, r });
+      return { x: p.x * zoom.value + tx.value, y: p.y * zoom.value + ty.value };
+    };
+  }
   const bounds = useMemo(() => mapBounds(world, layout, 0.5), [world, layout]);
   const vw = useSharedValue(0);
   const vh = useSharedValue(0);

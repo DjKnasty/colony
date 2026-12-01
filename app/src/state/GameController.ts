@@ -10,9 +10,11 @@
 import { Emitter } from '../sim/events';
 import {
   BattleResult, Hex, HexOnLayer, Layer, OrderResult, Simulation, TickMode, TickSystem, TurnReport, World,
-  attackTargets, checkVictory, executeInstantOrder, groupAt, groupMP, moversAt, newMatch, reachable, resolveAttack,
+  DEFAULT_COLONIES, attackTargets, checkVictory, makeSeats, executeInstantOrder, groupAt, groupMP, moversAt, newMatch, reachable, resolveAttack,
 } from '../sim';
 import { deleteLocal, loadLocal, saveAll, saveLocal } from '../net/saveService';
+
+export interface NewGameOptions { faction?: string; colonies?: number }
 
 export type GameEvents = {
   changed: [version: number];
@@ -20,7 +22,6 @@ export type GameEvents = {
   victory: [colonyId: string];
 };
 
-export const MAP_RADIUS = 7;
 export const TICK_RATE = 6; // phases per second while a turn resolves
 
 export class GameController {
@@ -41,7 +42,7 @@ export class GameController {
 
   static fresh(): GameController {
     const g = new GameController();
-    g.start(newMatch(1337, MAP_RADIUS));
+    g.start(newMatch(1337));
     return g;
   }
 
@@ -64,13 +65,20 @@ export class GameController {
     this.bump();
   }
 
-  newGame(seed = (Date.now() % 100000) + 1): void {
-    this.start(newMatch(seed, MAP_RADIUS));
+  /** New single-player match: you + (colonies-1) AI rivals from the roster. */
+  newGame(opts: NewGameOptions = {}, seed = (Date.now() % 100000) + 1): void {
+    const seats = makeSeats(opts.faction ?? 'red_ants', opts.colonies ?? DEFAULT_COLONIES);
+    this.start(newMatch(seed, undefined, seats));
     saveLocal(this.world).catch(() => {});
   }
 
   get localColony() {
     return this.world.colonies[this.localColonyId];
+  }
+
+  /** every other colony (alive or not) */
+  get rivals() {
+    return this.world.colonyList().filter((c) => c.id !== this.localColonyId);
   }
 
   get rivalColony() {

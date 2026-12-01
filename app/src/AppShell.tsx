@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import GameScreen from './GameScreen';
-import { GameController } from './state/GameController';
+import { GameController, NewGameOptions } from './state/GameController';
 import { MainMenu, SaveInfo } from './ui/MainMenu';
 
 export default function AppShell() {
@@ -12,23 +12,25 @@ export default function AppShell() {
   const refresh = useCallback(async () => {
     const w = await GameController.loadSaved();
     const local = w?.colonies.col1;
-    setSave(w && local ? { turn: w.turn, faction: local.faction.name, over: !!w.winner } : null);
+    setSave(w && local ? { turn: w.turn, faction: local.faction.name, colonies: w.colonyList().length, over: !!w.winner } : null);
   }, []);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  const startNew = () => {
+  const [setupOnMenu, setSetupOnMenu] = useState(false);
+  const startNew = (opts: NewGameOptions) => {
     game?.stop();
     const g = new GameController();
-    g.newGame();
+    g.newGame(opts);
+    setSetupOnMenu(false);
     setGame(g);
   };
 
   const cont = async () => {
     const w = await GameController.loadSaved();
-    if (!w) return startNew();
+    if (!w) return setSetupOnMenu(true);
     const g = new GameController();
     g.start(w);
     setGame(g);
@@ -42,10 +44,15 @@ export default function AppShell() {
     setGame(null);
     refresh();
   };
+  /** from inside a match: save, go to the menu and open the New Game setup */
+  const newFromGame = async () => {
+    await exit();
+    setSetupOnMenu(true);
+  };
 
   // Web only: expose the controller for automated screenshot scripts.
   if (Platform.OS === 'web' && typeof window !== 'undefined') (window as unknown as { __colony?: GameController | null }).__colony = game;
-  if (game) return <GameScreen key={game.world.seed + ':' + game.world.gameId} game={game} onExit={exit} onNewGame={startNew} />;
+  if (game) return <GameScreen key={game.world.seed + ':' + game.world.gameId} game={game} onExit={exit} onNewGame={newFromGame} />;
   if (save === undefined) {
     return (
       <View style={{ flex: 1, backgroundColor: '#14100b', alignItems: 'center', justifyContent: 'center' }}>
@@ -53,5 +60,5 @@ export default function AppShell() {
       </View>
     );
   }
-  return <MainMenu save={save} onContinue={cont} onNew={startNew} />;
+  return <MainMenu key={setupOnMenu ? 'setup' : 'menu'} save={save} onContinue={cont} onNew={startNew} startInSetup={setupOnMenu} />;
 }

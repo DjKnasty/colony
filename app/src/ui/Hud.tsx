@@ -29,7 +29,7 @@ export function TopBar({ world, colonyId, resolving, onMenu, onTech }: { world: 
     <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
       <View style={ui.row}>
         <Text style={styles.turn}>Turn {world.turn}</Text>
-        <Text style={styles.faction} numberOfLines={1}>{c.faction.name} · pop {c.living().length}</Text>
+        <Text style={styles.faction} numberOfLines={1}>{c.faction.name} · pop {c.living().length}{c.flags.nomadic ? ' · marching' : ''} · {world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length} rivals</Text>
         <View style={{ flex: 1 }} />
         {resolving && <Text style={styles.phase}>Resolving…</Text>}
         <Pressable onPress={onMenu} hitSlop={12} style={styles.menuBtn} accessibilityLabel="Menu">

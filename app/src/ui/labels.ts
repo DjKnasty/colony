@@ -5,6 +5,7 @@ export const casteName = (id: string) => CASTE_LABEL[id] ?? id;
 
 export const CHAMBER_ICON: Record<string, string> = {
   royal_chamber: '👑', granary: '🌾', nursery: '🥚', fungus_garden: '🍄', raft_chamber: '🛶', guard_post: '🛡️',
+  pantry_satellite: '🍯', venom_gallery: '🧪',
 };
 export const JOB_LABEL: Record<string, string> = {
   forage: 'Foraging', muster: 'Mustering', explore: 'Exploring', guard: 'Guarding', nurse: 'In the nest', hold: 'Holding',

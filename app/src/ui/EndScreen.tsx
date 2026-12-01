@@ -10,11 +10,13 @@ export function EndScreen({ world, colonyId, onNewGame, onMenu, onView }: { worl
   const armed = useArmed(600);
   const won = world.winner === colonyId;
   const me = world.colonies[colonyId];
-  const rival = world.colonyList().find((c) => c.id !== colonyId)!;
+  const winner = world.colonies[world.winner ?? ''];
+  const fallen = world.colonyList().filter((c) => c.id !== colonyId && c.eliminated).map((c) => c.faction.name);
   const title = won ? 'Victory!' : world.winner === 'none' ? 'Draw' : 'Defeat';
   const why = won
-    ? world.winReason === 'score' ? 'The season ends with your colony on top.' : `${rival.faction.name}' queen is dead and their nest is yours.`
-    : world.winReason === 'score' ? `The season ends with ${rival.faction.name} ahead.` : `Your queen has fallen. ${rival.faction.name} take the nest.`;
+    ? world.winReason === 'score' ? 'The season ends with your colony on top.' : `Every rival Royal Chamber is yours (${fallen.join(', ')}).`
+    : world.winReason === 'score' ? `The season ends with ${winner?.faction.name ?? 'a rival'} ahead.`
+      : me.eliminated ? `Your queen has fallen. ${winner?.faction.name ?? 'A rival'} ${winner ? 'take' : 'takes'} the field.` : `${winner?.faction.name ?? 'A rival'} conquered every other colony.`;
   const stats: [string, string | number][] = [
     ['Turns', world.turn - 1], ['Ants at the end', me.living().length], ['Enemies killed', me.stats.kills],
     ['Ants lost', me.stats.losses], ['Food gathered', Math.round(me.stats.food_gathered)], ['Chambers', me.chambers.length], ['Techs', me.research.known.length],

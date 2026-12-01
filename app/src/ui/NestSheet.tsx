@@ -65,6 +65,11 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onA
           <Pressable disabled={!canDig} onPress={onDig} style={({ pressed }) => [ui.btn, styles.dig, !canDig && ui.btnOff, pressed && ui.pressed]}>
             <Text style={ui.btnTxt}>⛏ Dig a tunnel ({digs} left this turn, +1 🍂)</Text>
           </Pressable>
+          {buildableChambers(colony).length === 0 && (
+            <Text style={[ui.small, { marginTop: 10 }]}>
+              {colony.faction.name} build no permanent chambers: the colony lives in a bivouac of its own bodies and feeds itself by raiding.
+            </Text>
+          )}
           {buildableChambers(colony).map((o) => {
             const d = chambers[o.id];
             const built = colony.chamberCount(o.id);

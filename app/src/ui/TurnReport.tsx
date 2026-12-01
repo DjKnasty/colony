@@ -14,8 +14,6 @@ function group(ids: string[]): string {
 
 export function TurnReportSheet({ world, report, colonyId, onClose }: { world: World; report: TurnReport; colonyId: string; onClose: () => void }) {
   const r = report.colonies[colonyId];
-  const me = world.colonies[colonyId];
-  const rival = world.colonyList().find((c) => c.id !== colonyId);
   const flow = r?.flow;
   const net = (k: string) => Math.round(((flow?.income[k] ?? 0) - (flow?.expense[k] ?? 0)) * 10) / 10;
   const lines: [string, string][] = [];
@@ -42,9 +40,12 @@ export function TurnReportSheet({ world, report, colonyId, onClose }: { world: W
       {log.map((e, i) => (
         <Text key={i} style={[styles.log, e.kind === 'battle' && styles.battle]}>{e.kind === 'battle' ? '⚔ ' : e.kind === 'victory' ? '👑 ' : '• '}{e.text}</Text>
       ))}
-      <Text style={[ui.small, { marginTop: 10 }]}>
-        {me.faction.name}: {me.living().length} ants · {rival ? `${rival.faction.name}: ${rival.living().length} ants` : ''}
-      </Text>
+      <Text style={[ui.h2, { marginTop: 10 }]}>Colonies</Text>
+      {world.colonyList().map((c) => (
+        <Text key={c.id} style={[styles.log, c.eliminated && { color: MUTED, textDecorationLine: 'line-through' }]}>
+          <Text style={{ color: c.faction.color }}>● </Text>{c.faction.name}{c.id === colonyId ? ' (you)' : ''}: {c.eliminated ? 'fallen' : `${c.living().length} ants, ${c.chambers.length} chamber${c.chambers.length === 1 ? '' : 's'}`}
+        </Text>
+      ))}
     </Sheet>
   );
 }
@@ -56,4 +57,3 @@ const styles = StyleSheet.create({
   log: { color: '#e6dccb', fontSize: 13, marginTop: 4 },
   battle: { color: '#f0b8a0' },
 });
-void MUTED;

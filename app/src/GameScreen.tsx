@@ -174,7 +174,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <MapView world={world} version={version} layer={layer} art={art} selected={selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
+      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={() => setPanel({ kind: 'menu' })} onTech={() => setPanel({ kind: 'tech' })} />
       <Toast text={toast.text} stamp={toast.stamp} bottom={insets.bottom + 200} />
       <View style={styles.bottomCol} pointerEvents="box-none">
