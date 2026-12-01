@@ -30,6 +30,25 @@ The playable Expo slice on `agent/expo-port` does **not** match this design. In 
 
 ---
 
+## Core design principle: side rewards on every track
+
+Every victory track gives **small ongoing bonuses along the way**. Investment is never wasted if you later abandon that victory: **earned bonuses are kept**. Early steps are cheap and strong; later steps are expensive and victory-focused. Side rewards **never add progress to another track's victory** (a culture bonus must not advance Great Tree or Speciation completion, and so on).
+
+This is meant so a player can dip into a path for useful perks without being locked into finishing it, while the expensive end of each track still exists to actually win.
+
+### Status by track
+
+| Track | Status | Side rewards |
+|---|---|---|
+| **Pheromone** (culture / Supercolony) | Already specified | Trail vision under fog; a movement bonus on your trails; faster Emissaries; Tree-root spread (scent can travel along Great Tree roots). |
+| **Economic / Great Tree** | Mostly specified | Milestone rewards at **10% / 25% / 40%** of the economic victory (the *contents* of those rewards are still TBD); Tree quest perks; **+1 favor per trade route**. |
+| **Military / Caste Evolution** | Partly TBD | **Proposed:** Tier 2 unlocks **Forager Escort** (safer caravans). Tier 3 grants **+1 protein from hunts**. Confirm or replace at review. |
+| **Speciation** (evolution victory) | TBD | **Proposed, worker-only lab steps** — these never buff combat units: (1) **Efficient Foragers:** +1 per gathering trip. (2) **Skilled Diggers:** builds and tunnels 1 turn faster (minimum 1). (3) **Lean Metabolism:** worker upkeep 0.25 → 0.15. (4) **Hardy Brood:** brood meter +15%. |
+
+Caste Evolution's proposed escorts and hunt bonus are military-track perks; they do not grant Genome points or Speciation progress. Speciation's proposed lab steps help workers, digging, upkeep, and brood only. That matches the clarified separation rule in section 3: **Speciation never buffs combat units.**
+
+**Naming note:** on the call Thomas said **"Specialization track."** This document treats that as **Speciation** (the evolution victory already in these cards). If he meant a distinct fifth track, that is flagged in Open questions.
+
 ## 1. Current win rules (what the game does today)
 
 A match is 3 to 5 colonies (player picks; default 4).
@@ -84,7 +103,7 @@ The Great Tree also feeds the other paths without being a shared win condition �
 
 ### 2.4 Speciation — the evolution *victory* (separate track)
 
-The evolution **win** is **Speciation**: your colony becomes a new species. It is **not** the same thing as evolving stronger soldiers.
+The evolution **win** is **Speciation**: your colony becomes a new species. It is **not** the same thing as evolving stronger soldiers. (On the call this was also referred to as a "Specialization track"; this doc treats that as Speciation unless review splits it out — see Open questions.) Side rewards on this track, if any, are worker-only and never buff combat units.
 
 | Step | What you do |
 |---|---|
@@ -148,7 +167,7 @@ This was a hard requirement from the later call. Capture it as a rule, not a sug
 1. Caste tiers give **zero** Genome points.
 2. Kills and battles give **zero** Knowledge toward Speciation and **zero** Genome points.
 3. Genome points come **only** from non-combat lab work.
-4. Speciation techs **never** make units stronger.
+4. Speciation techs **never** buff **combat** units. Worker-only lab side rewards (Efficient Foragers, Skilled Diggers, Lean Metabolism, Hardy Brood) are allowed; they must not improve soldiers or other fighting castes. See the side-rewards principle above.
 5. The two tracks share **no** currency, **no** building, and **no** tech.
 
 A pure military build — even one that reaches Super-Major or Inferno Swarm — cannot accidentally or deliberately complete the Speciation victory. A player may invest in both, but progress never crosses the line.
@@ -375,6 +394,8 @@ A long offensive tunnel still costs material and time and makes noise while it i
 13. **Fog of war priority.** Almost all of section 7 depends on it.
 14. **Rally-point UI** on a phone-first map: how you set and change the Nursery / War Chamber rally hex.
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
+16. **"Specialization" vs Speciation.** Thomas said **"Specialization track."** This document interprets that as **Speciation** (the evolution victory). Confirm that reading, or define a **fifth track** if Specialization was meant to be something else.
+17. **Side-reward contents still TBD.** Great Tree milestone *contents* at 10/25/40%; the proposed Caste Evolution perks (Forager Escort at Tier 2, +1 protein from hunts at Tier 3); and the four proposed Speciation worker-only lab steps. Confirm, replace, or cost them.
 
 ---
 
@@ -392,4 +413,5 @@ Later rows win when they conflict with earlier ones.
 8. **Guard Post removed entirely** (not merged). No chamber grants passive combat buffs. Defense buildings were briefly redefined as **trainers** (Guard Gallery, War Chamber).
 9. **Caste Evolution** added as military progression (3 tiers in the War Chamber). **Speciation** kept as a victory on a **separate** track, with explicit non-overlap rules.
 10. **Final override:** **no defensive structures at all.** Guard Gallery cut; Nursery trains the basic defense units and (with the War Chamber) deploys to a rally point. Acid Galleries become Acid Spray; Collapse Sections become a Digger Cave-In action. Flood Gate, Soil Plug, Ambush Gallery, Listening Post, Royal Retreat, and Guard Post stay cut. Terrain choke of 2 attackers per tunnel hex remains.
+11. **Side rewards on every track.** Every victory path grants small ongoing bonuses along the way; early steps are cheap and strong, later steps expensive and victory-focused; earned bonuses are kept if you abandon the win; side rewards never add progress to another track's victory. Pheromone rewards already specified; Great Tree milestones (10/25/40%, contents TBD) plus Tree quest perks and +1 favor per trade route; proposed Caste Evolution perks (Forager Escort, +1 hunt protein); proposed Speciation worker-only lab steps. Separation rule clarified: Speciation never buffs **combat** units (worker bonuses are allowed). Thomas's "Specialization track" is treated as Speciation pending confirmation.
 
