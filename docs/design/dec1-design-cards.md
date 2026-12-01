@@ -300,6 +300,20 @@ flowchart LR
   Swarm -.->|even| Ranged
 ```
 
+### Counters are an edge, not a guarantee
+
+Thomas's decision. Counter matchups are **statistical advantages**, not hard counters.
+
+Winning a matchup gives a **moderate edge** (proposed, for balance sims to tune: about **+25% damage dealt** and **−25% damage taken**). It is never an automatic win. A losing matchup can still win through **positioning** (chokes, flanks, the defender's center hex), **numbers** (3 Heavies can beat 1 Swarm), or **terrain** (tunnel hexes, high ground, cover). No unit type is unbeatable, and none is useless.
+
+**Design goal: skill expression through mixed armies.** The game should reward combining roles (Swarm, Heavy, Striker, Ranged) and switching compositions mid-match. Going all-in on one unit type should be a **readable, beatable plan**, never a dominant strategy. Existing support for that:
+
+- The cheap **1-turn upgrade** (2 protein + 1 secretion) lets a player pivot fast.
+- Scouting and underground stealth make "what's the enemy building?" a real question.
+- Ranged needs melee in front of it, so a pure turret line is incomplete.
+
+How much mixing a **single species** can do is still open (see Open questions).
+
 ### Units-only defense interplay
 
 Nothing in this tree is a building that attacks or grants a passive armor buff. Defense at every stage is units:
@@ -536,6 +550,7 @@ A long offensive tunnel still costs material and time and makes noise while it i
 15. **Plague Inc-style research** was discussed on the call as inspiration for non-military "spread to win" (culture / scent). No short summary was kept here beyond that pointer; expand if useful at review.
 16. **Side-reward contents still TBD** for the Great Tree milestone *contents* at 10/25/40%, and for the four proposed Speciation worker-only lab steps. (Caste Evolution side rewards are specified: Forager Escort at Tier 2, +1 protein from hunts at Tier 3.)
 17. **Quieter Red Ant soldiers.** An earlier card let "Fire Ant" soldiers lower digging/movement noise (with or instead of the Quiet Steps tech). The in-game faction is Red Ants; there is no current `red_ants` rule-bend for this. Confirm it as a Red Ant trait, keep it only as the Quiet Steps tech, or drop it.
+18. **Mixing roles inside one species.** Each species' melee line is one role, so a single species can only mix its own role + Ranged + the generic Soldier unless we add another source of roles. Options: (a) one secondary role per species, unlocked in the War Chamber (recommended lean: simple, and it keeps species identity); (b) raise captured brood from raids as other roles; (c) accept narrower mixing within a species, with full mixing only via allies or trade.
 
 ---
 
@@ -563,4 +578,5 @@ Later rows win when they conflict with earlier ones.
 18. **Ranged units as defense.** The intended role of the Tier 2 ranged variant is a **living turret**, not an attack force, consistent with units-only defense. Weak in the open (proposed half melee move speed; almost no damage and no counterattack when a melee unit is adjacent). Strong at home: stacked on the nest center hex, they fire down the approach before melee contact, with Heavy or basic warriors in front; countered by flanking or Strikers. Attackers must mass or go around (Army Ant raids, Sugar Ant tunnels). Gives defenders a reason to research Tier 2 even if they never attack. Numbers are proposals for balance sims.
 19. **Ranged attack animation (concept, choice open).** Two visual options, neither of which changes the defensive-role rules. Option A: mandible launch — the ant fires one front mandible as a spinning projectile; it regrows over time, and the regrow indicator can be the attack cooldown; distinctive, but fantasy (adult insects do not regenerate). Option B: spit — a tinted arc-plus-splash (clear acid, red venom, sticky resin); true to life for Sugar Ants / *Camponotus* formic acid spray. Still open: one option for all species, or a mix (spit for Sugar Ants, mandible for the rest).
 20. **Ranged in the counter cycle (proposal).** Ranged sits outside the core triangle as a fourth element; Swarm > Heavy > Striker > Swarm is unchanged. Ranged beats Heavy (slow walk through 2 hexes of fire); Striker beats Ranged (closes the gap in one move; ranged is helpless up close); Ranged is even with Swarm (single-target shots soaked by cheap bodies). Army Ant Raiders and Sugar Ant Stealth both beat ranged. Ranged vs ranged is even, with the nest-center defender winning ties. The triangle still decides open-field fights; ranged is a defense question whose answers lead back into the triangle. The ranged variant now takes the **Ranged role** regardless of species, instead of inheriting its species line's melee role.
+21. **Counters are an edge, not a guarantee.** Matchups are statistical advantages, not hard counters. A winning matchup gives a moderate edge (proposed about +25% damage dealt and −25% damage taken, for balance sims to tune), never an automatic win. A losing matchup can still win through positioning, numbers, or terrain. No unit type is unbeatable or useless. The design goal is skill expression through mixed armies and mid-match composition switches; going all-in on one type should be readable and beatable, never dominant. Existing support: the cheap 1-turn upgrade, scouting and underground stealth, and ranged needing melee in front. How a single species mixes roles is still open (open question 18).
 
