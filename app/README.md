@@ -39,7 +39,7 @@ app/
       map.ts              HexTile + HexMap: two layers, worldgen, entrances, starter nest digging
       entities.ts         ResourceNode, ColonyMember, Colony (brood queue, upkeep, chambers, research stubs)
       world.ts            World: full serializable match state (toJSON/fromJSON)
-      worldFactory.ts     newMatch(seed, radius, seats): Red Ants vs Leafcutters by default
+      worldFactory.ts     newMatch(seed, radius, seats): Fire Ants vs Leafcutters by default
       phases.ts           DAWN, COLONY, FORAGE, CONFLICT, DUSK
       behaviors.ts        per-role behavior (queen lays eggs, workers forage, soldiers guard, scouts wander)
       orders.ts           order registry (queue_brood, set_research); applied in the COLONY phase
@@ -104,7 +104,7 @@ your queen dies. Turn 80 falls back to a score victory.
 
 - **Orders** (plain JSON through `ORDER_HANDLERS`): `move_group`, `attack`, `set_job` (forage / guard),
   `set_trail`, `queue_brood`, `dig`, `build_chamber`, `set_research`. The AI uses the same orders.
-- **Nest**: chambers (Royal, Granary, Nursery, Guard Post + faction chambers), digging, brood.
+- **Nest**: chambers (Royal, Granary, Nursery + faction chambers), digging, brood.
 - **Combat**: deterministic pool-soak, exact preview, frontline order, tunnel width 8, Queen's Court.
 - **Research**: 12 Founding/Expansion techs (`data/techs.json`), knowledge income, prerequisites.
 - **Events**: rain, floods (Raft Chamber / Living Structures immune), parasitic flies (minim escorts), blight.
@@ -112,7 +112,7 @@ your queen dies. Turn 80 falls back to a score victory.
 
 | Faction | Signature |
 |---|---|
-| Red Ants | Ember Swarm +1 attack per adjacent friendly group; Raft Chamber |
+| Fire Ants | Ember Swarm +1 attack per adjacent friendly group; Raft Chamber |
 | Leafcutters | Fungus Garden economy (blight risk); Atta major heavy wall; minim escorts vs flies |
 | Sugar Ants | Persistent Trail (half decay, trails known at start); Crumb Scouts raid rival pantries; Pantry Satellite |
 | Army Ants | No chambers; kills give protein (plunder); Fanged Soldier +50% vs nests; 5-turn Statary/Nomadic cycle |
@@ -125,7 +125,7 @@ Tests: `npx jest` (rules, saves, AI-vs-AI match length for 2-5 colonies). Web sc
 
 ## Differences from the Godot prototype
 
-- Same rules, data, and checks. The 20-turn run ends with the same populations (Red Ants 10 to 19,
+- Same rules, data, and checks. The 20-turn run ends with the same populations (Fire Ants 10 to 19,
   Leafcutters 11 to 20), but maps differ for the same seed, because Godot's
   FastNoiseLite and RNG were replaced by portable TS versions.
 - Scent decay is quantized for determinism.

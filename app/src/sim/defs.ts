@@ -12,6 +12,17 @@ import techsJson from '../data/techs.json';
 export type ResourceMap = Partial<Record<string, number>>;
 export type Role = 'royal' | 'worker' | 'soldier' | 'scout' | 'specialist' | 'flyer';
 
+/** Military lines are separate from the caste role used for runtime behavior. */
+export type MilitaryRole = 'swarm' | 'heavy' | 'striker' | 'ranged';
+/** A playable tier refers to its existing caste. Named tiers are design data only. */
+export type LineTier = { caste: string } | { name: string };
+export interface MilitaryLine {
+  role: MilitaryRole;
+  style?: string;
+  /** Ordered from T1 upwards. Unspecified future tiers are omitted. */
+  tiers: LineTier[];
+}
+
 export interface CasteDef {
   id: string;
   name: string;
@@ -39,12 +50,13 @@ export interface FactionDef {
   difficulty: string;
   castes: string[];
   unique_unit: string;
+  signature_line: MilitaryLine;
   unique_chamber: string;
   default_government: string;
   start_resources: ResourceMap;
   start_members: Record<string, number>;
   start_chambers?: string[];
-  /** extra eggs per turn (Red Ants: fast growth) */
+  /** extra eggs per turn (Fire Ants: fast growth) */
   eggs_bonus?: number;
   rule_bends: Record<string, boolean>;
   /** techs known from turn 1 */
@@ -120,6 +132,12 @@ for (const t of (techsJson as unknown as { techs: TechDef[] }).techs) {
 }
 
 export const biomes: Record<string, BiomeDef> = (biomesJson as unknown as { biomes: Record<string, BiomeDef> }).biomes;
+
+const standardLines = castesJson.standard_lines as Record<MilitaryRole, MilitaryLine>;
+
+export function militaryLine(species: FactionDef, role: MilitaryRole): MilitaryLine {
+  return species.signature_line.role === role ? species.signature_line : standardLines[role];
+}
 
 export function caste(id: string): CasteDef {
   const c = castes[id];

@@ -12,14 +12,14 @@
  *  Queen's Court +20% attack within 2 hexes of your living queen's nest
  *  tunnels      underground only the 8 strongest on each side fight; defenders +10%
  *  armor        guard +1 (+1 Nestmate Recognition), heavy wall +2 when
- *               defending, Guard Post tile +3, inside own nest +Nestmate bonus
+ *               defending, inside own nest +Nestmate bonus
  * Attacking uses all remaining MP. If the defenders are wiped out and the
  * attackers survive, they advance into the hex. Killing the queen (she lives
  * in the Royal Chamber) eliminates her colony: Domination victory.
  *
  * Deterministic: no dice, so the preview is exact.
  */
-import { caste, chamber, factionHasRule, hasTag } from './defs';
+import { caste, factionHasRule, hasTag } from './defs';
 import { bonus, hasEffect, techSum } from './effects';
 import { Colony, ColonyMember, MemberState, memberDef, memberRole } from './entities';
 import { Layer, distance, neighbors } from './hex';
@@ -114,11 +114,7 @@ export function effArmor(world: World, c: Colony, m: ColonyMember, at: HexOnLaye
   if (hasTag(d, 'heavy_wall')) arm += 2;
   if (jobOf(m) === 'guard') arm += 1 + techSum(c, 'guard_defense');
   const t = world.map.get(at, at.layer);
-  if (t && t.owner === c.id) {
-    if (t.chamber === 'guard_post') arm += Number(chamber('guard_post').effects.tile_defense);
-    if (at.layer === Layer.UNDERGROUND || t.entrance) arm += techSum(c, 'nest_defense');
-    if (t.entrance && c.chamberCount('guard_post') > 0) arm += Number(chamber('guard_post').effects.entrance_defense);
-  }
+  if (t?.owner === c.id && (at.layer === Layer.UNDERGROUND || t.entrance)) arm += techSum(c, 'nest_defense');
   return arm;
 }
 

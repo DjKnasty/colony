@@ -92,7 +92,7 @@ export const CASTE_LABEL: Record<string, string> = {
 export function unitSpriteKey(factionId: string, casteId: string): string {
   const sprite = (CASTE_SPRITES[casteId] ?? ['worker', 1])[0];
   const k = `${factionId}_${sprite}`;
-  return k in UNIT_SOURCES ? k : `red_ants_${sprite}`; // unknown faction: borrow Red Ants art
+  return k in UNIT_SOURCES ? k : `red_ants_${sprite}`; // unknown faction: borrow Fire Ants art
 }
 
 export function unitScale(casteId: string, factionId = ''): number {
