@@ -7,6 +7,7 @@ import { MATERIAL, PROTEIN, SUGAR } from './ledger';
 import {
   HexOnLayer, distanceField, enemyAt, groupMP, hkey, maxMP, moveGroup, mpLeft, onLayer, reachable,
 } from './movement';
+import { advanceRally } from './rally';
 import { advanceShipment } from './trade';
 import { nestEntrances } from './nest';
 import { hashString } from './rng';
@@ -152,6 +153,9 @@ export function runAutopilot(world: World): Record<string, number> {
   for (const colony of world.colonyList()) {
     if (colony.eliminated) continue;
     deliveries[colony.id] = forage(world, colony, cache);
+    for (const m of colony.living()) {
+      if (m.data.rally) advanceRally(world, colony, m, m.data.rally);
+    }
     // muster -> guard at the entrance
     const gate = onLayer(colony.entrance, Layer.SURFACE);
     for (const { at, members } of groupsByHex(colony, (m) => jobOf(m) === 'muster').values()) {

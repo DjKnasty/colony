@@ -43,6 +43,7 @@ export function checkVictory(world: World): string | null {
           if (t.owner !== c.id) continue;
           t.owner = victor.id;
           delete t.convertFood;
+          delete t.rally;
           delete t.projects;
           delete t.laborOverflow;
         }

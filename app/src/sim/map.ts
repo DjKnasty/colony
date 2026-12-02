@@ -40,6 +40,7 @@ export interface HexTile {
   scent: Record<string, number>;
   /** chamber type built on this tile (e.g. "granary"); extension point for nest building */
   chamber?: string;
+  rally?: Hex; // surface destination for future hatches in this War Chamber
   convertFood?: true;
   projects?: NestProject[];
   laborOverflow?: number;
@@ -170,7 +171,7 @@ export class HexMap {
       };
     }
     for (const t of d.underground ?? []) {
-      const tile = { ...t, scent: { ...t.scent } };
+      const tile = { ...t, ...(t.rally && { rally: { ...t.rally } }), scent: { ...t.scent } };
       if (tile.chamber === 'guard_post') {
         delete tile.chamber;
         tile.f = 'tunnel';
@@ -191,6 +192,7 @@ export function makeTile(c: Hex, layer: Layer, biome: string, h: number): HexTil
 
 function tileJSON(t: HexTile): HexTile {
   const o: HexTile = { q: t.q, r: t.r, layer: t.layer, biome: t.biome, entrance: t.entrance, h: snap3(t.h), f: t.f, owner: t.owner, scent: { ...t.scent } };
+  if (t.rally) o.rally = { ...t.rally };
   if (t.chamber) o.chamber = t.chamber;
   if (t.broodFeed) o.broodFeed = { ...t.broodFeed };
   if (t.laborOverflow) o.laborOverflow = t.laborOverflow;

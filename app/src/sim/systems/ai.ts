@@ -282,7 +282,7 @@ function infiltrate(world: World, c: Colony, foe: Colony) {
 function soldierGroups(c: Colony): { at: HexOnLayer; members: ColonyMember[] }[] {
   const by = new Map<string, { at: HexOnLayer; members: ColonyMember[] }>();
   for (const m of c.living()) {
-    if (!isSoldier(m)) continue;
+    if (!isSoldier(m) || m.data.rally) continue;
     const at = { q: m.q, r: m.r, layer: m.layer };
     if (!by.has(hkey(at))) by.set(hkey(at), { at, members: [] });
     by.get(hkey(at))!.members.push(m);
