@@ -13,7 +13,7 @@ export default function AppShell() {
   const refresh = useCallback(async () => {
     const w = await GameController.loadSaved();
     const local = w?.colonies.col1;
-    setSave(w && local ? { turn: w.turn, faction: local.faction.name, colonies: w.colonyList().length, over: !!w.winner } : null);
+    setSave(w && local ? { turn: w.turn, faction: local.faction.name, colonies: w.colonyList().length, over: !!w.winner && !w.turnInProgress } : null);
   }, []);
 
   useEffect(() => {

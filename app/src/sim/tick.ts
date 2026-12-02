@@ -6,7 +6,7 @@
  * Drive it with advance(dtSeconds) from a requestAnimationFrame loop, or step() in tests.
  */
 import { Emitter } from './events';
-import { PHASE_COUNT } from './phases';
+import { PHASE_COUNT, Phase } from './phases';
 
 export enum TickMode { TURN, AUTO }
 export const MAX_TICKS_PER_FRAME = 8;
@@ -45,9 +45,9 @@ export class TickSystem {
   }
 
   /** Player pressed End Turn. Ignored while a turn is already resolving. */
-  requestEndTurn(): boolean {
+  requestEndTurn(nextPhase = Phase.DAWN): boolean {
     if (this.isResolving()) return false;
-    this.pending = PHASE_COUNT;
+    this.pending = PHASE_COUNT - nextPhase;
     return true;
   }
 

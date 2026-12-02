@@ -30,6 +30,7 @@ export function TurnReportSheet({ world, report, colonyId, onClose }: { world: W
     <Sheet title={`Turn ${report.turn} report`} onClose={onClose} maxHeight="70%" footer={
       <Pressable onPress={onClose} style={({ pressed }) => [ui.btn, ui.btnPrimary, { marginTop: 8 }, pressed && ui.pressed]}><Text style={ui.btnTxt}>Continue</Text></Pressable>
     }>
+      {report.partial && <Text style={styles.log}>Recovered turn. Activity counts cover only the phases after loading this older save.</Text>}
       {lines.map(([k, v]) => (
         <View key={k} style={styles.line}>
           <Text style={styles.k}>{k}</Text>
