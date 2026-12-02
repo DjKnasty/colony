@@ -7,7 +7,7 @@
  *  damage       = pool soaks through the target stack front to back; each unit
  *                 absorbs hp x (1 + armor/8) of pool before it dies
  *  frontline    = heavy walls (Atta majors) > soldiers > workers > scouts > queen
- *  defender     counter-strikes at 80% (100% when guarding)
+ *  counters     each fighter adjusts its strike against the role currently absorbing it
  *  Ember Swarm  +1 attack per OTHER friendly group adjacent to the target (max 3)
  *  Queen's Court +20% attack within 2 hexes of your living queen's nest
  *  tunnels      underground only the 8 strongest on each side fight; defenders +10%
@@ -19,7 +19,8 @@
  *
  * Deterministic: no dice, so the preview is exact.
  */
-import { caste, factionHasRule, hasTag } from './defs';
+import rules from '../data/combat.json';
+import { MilitaryRole, caste, factionHasRule, hasTag, militaryRoleOf } from './defs';
 import { bonus, hasEffect, techSum } from './effects';
 import { Colony, ColonyMember, MemberState, markDead, memberDef, memberRole } from './entities';
 import { Layer, distance, neighbors } from './hex';
@@ -28,7 +29,6 @@ import { HexOnLayer, edges, enemyAt, groupAt, hkey, maxMP, moversAt, mpLeft } fr
 import { OrderResult, registerOrder } from './orders';
 import type { World } from './world';
 
-export const COUNTER_MULT = 0.8;
 export const TUNNEL_WIDTH = 8;
 /** armor points per +100% effective hp */
 export const ARMOR_SCALE = 8;
@@ -118,23 +118,32 @@ export function effArmor(world: World, c: Colony, m: ColonyMember, at: HexOnLaye
   return arm;
 }
 
-interface Fighter { m: ColonyMember; hp: number; soak: number; atk: number }
+interface Fighter { m: ColonyMember; hp: number; soak: number; atk: number; role?: MilitaryRole }
 
-function soak(fighters: Fighter[], pool: number): number {
+export function strikeMultiplier(source?: MilitaryRole, target?: MilitaryRole): number {
+  if (!source || !target) return 1;
+  if (rules.strong_against[source].includes(target)) return 1 + rules.soft_counter_edge;
+  if (rules.strong_against[target].includes(source)) return 1 - rules.soft_counter_edge;
+  return 1;
+}
+
+/** All sources focus the front fighter together. When it falls, each has the
+ * same fraction of its original strike left against the next fighter's role.
+ * Only the target copies lose HP here. Each side's committed atk stays fixed.
+ */
+function strike(sources: Fighter[], targets: Fighter[], positionBonus = 1): number {
+  let remaining = 1;
   let dealt = 0;
-  for (const f of fighters) {
-    if (pool <= 1e-9) break;
-    const eff = f.hp * f.soak;
-    if (pool >= eff - 1e-9) {
-      pool -= eff;
-      dealt += f.hp;
-      f.hp = 0;
-    } else {
-      const dmg = pool / f.soak;
-      f.hp -= dmg;
-      dealt += dmg;
-      pool = 0;
-    }
+  for (const f of targets) {
+    if (remaining <= 0) break;
+    const pool = sources.reduce((sum, s) => sum + s.atk * strikeMultiplier(s.role, f.role), 0);
+    if (pool <= 0) break;
+    const fullDamage = pool * positionBonus / f.soak;
+    const available = remaining * fullDamage;
+    const damage = Math.min(f.hp, available);
+    remaining = available > f.hp ? remaining - damage / fullDamage : 0;
+    f.hp -= damage;
+    dealt += damage;
   }
   return dealt;
 }
@@ -171,24 +180,23 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
   const defUnits = foe.members;
   const underground = to.layer === Layer.UNDERGROUND;
 
-  const A: Fighter[] = atkUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, c, m, from, false) / ARMOR_SCALE, atk: effAttack(world, c, m, from, to, defUnits) }));
-  const D: Fighter[] = defUnits.map((m) => ({ m, hp: m.hp, soak: 1 + effArmor(world, foe.colony, m, to, true) / ARMOR_SCALE, atk: effAttack(world, foe.colony, m, to, from) }));
+  const A: Fighter[] = atkUnits.map((m) => ({ m, role: militaryRoleOf(m.caste), hp: m.hp, soak: 1 + effArmor(world, c, m, from, false) / ARMOR_SCALE, atk: effAttack(world, c, m, from, to, defUnits) }));
+  const D: Fighter[] = defUnits.map((m) => ({ m, role: militaryRoleOf(m.caste), hp: m.hp, soak: 1 + effArmor(world, foe.colony, m, to, true) / ARMOR_SCALE, atk: effAttack(world, foe.colony, m, to, from) }));
   A.sort((x, y) => frontRank(x.m) - frontRank(y.m) || y.hp - x.hp);
   D.sort((x, y) => frontRank(x.m) - frontRank(y.m) || y.hp - x.hp);
 
   const strikers = underground ? [...A].sort((x, y) => y.atk - x.atk).slice(0, TUNNEL_WIDTH) : A;
-  const atkPool = strikers.reduce((s, f) => s + f.atk, 0);
-  const guarding = defUnits.some((m) => jobOf(m) === 'guard');
   const counter = underground ? [...D].sort((x, y) => y.atk - x.atk).slice(0, TUNNEL_WIDTH) : D;
-  let defPool = counter.reduce((s, f) => s + f.atk, 0) * (guarding ? 1 : COUNTER_MULT);
-  if (underground) defPool *= 1.1;
 
   const attackerHp = A.reduce((s, f) => s + f.hp, 0);
   const defenderHp = D.reduce((s, f) => s + f.hp, 0);
-  const defenderDamage = soak(D, atkPool);
-  const attackerDamage = soak(A, defPool);
-  const defenderLosses = D.filter((f) => f.hp <= 1e-6).map((f) => ({ caste: f.m.caste, id: f.m.id }));
-  const attackerLosses = A.filter((f) => f.hp <= 1e-6).map((f) => ({ caste: f.m.caste, id: f.m.id }));
+  const defenderDamage = strike(strikers, D);
+  const attackerDamage = strike(counter, A, underground ? 1.1 : 1);
+  // Preserve full precision in strike pools and the battle evaluation. Use the
+  // same saved HP precision for preview casualties and committed casualties.
+  for (const f of [...A, ...D]) f.hp = Math.round(f.hp * 100) / 100;
+  const defenderLosses = D.filter((f) => f.hp === 0).map((f) => ({ caste: f.m.caste, id: f.m.id }));
+  const attackerLosses = A.filter((f) => f.hp === 0).map((f) => ({ caste: f.m.caste, id: f.m.id }));
   const wiped = defenderLosses.length === D.length;
   const attWiped = attackerLosses.length === A.length;
   const queenKilled = defenderLosses.some((l) => caste(l.caste).role === 'royal');
@@ -202,7 +210,7 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
 
   // apply
   for (const f of [...A, ...D]) {
-    f.m.hp = Math.max(0, Math.round(f.hp * 100) / 100);
+    f.m.hp = f.hp;
     if (f.m.hp <= 0) markDead(f.m);
   }
   // Only resolved casualties surrender their load. Overflow is lost with the carrier.

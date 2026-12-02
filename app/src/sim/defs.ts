@@ -143,6 +143,19 @@ export function militaryLine(species: FactionDef, role: MilitaryRole): MilitaryL
   return species.signature_line.role === role ? species.signature_line : standardLines[role];
 }
 
+// Only a tier linked to a runtime caste confirms a military role. Raider is
+// the Army Ant signature's style; its line already declares the Striker role.
+const casteMilitaryRoles = new Map<string, MilitaryRole>();
+for (const line of [...Object.values(standardLines), ...Object.values(factions).map(f => f.signature_line)]) {
+  for (const tier of line.tiers) {
+    if ('caste' in tier) casteMilitaryRoles.set(tier.caste, line.role);
+  }
+}
+
+export function militaryRoleOf(casteId: string): MilitaryRole | undefined {
+  return casteMilitaryRoles.get(casteId);
+}
+
 export function caste(id: string): CasteDef {
   const c = castes[id];
   if (!c) throw new Error(`Unknown caste ${id}`);

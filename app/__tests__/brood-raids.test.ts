@@ -214,3 +214,34 @@ test('a full receiving queue keeps the cocoon aboard until a slot opens, even wh
   expect(raider.ledger.larvae).toHaveLength(0);
   expect(w.map.get(raider.entrance, Layer.SURFACE)!.projects!.at(-1)).toMatchObject({ progress: 0, cocoon: { caste: 'worker' } });
 });
+
+test.each([true, false])('a saved brood carrier strikes even when it dies, carrier attacks = %s', carrierAttacks => {
+  const { w, victim, raider, nursery, unit, raid } = setup();
+  const larva = victim.ledger.lay(nursery);
+  march(w, raider, unit, onLayer(nursery, Layer.UNDERGROUND));
+  expect(raid('larva', larva.id).ok).toBe(true);
+  const adjacent = neighbors(nursery).find(h => w.map.get(h, Layer.UNDERGROUND)?.f === '')!;
+  w.map.excavate(adjacent, victim.id, 'tunnel');
+  const fighter = victim.addMember('soldier');
+  Object.assign(fighter, onLayer(adjacent, Layer.UNDERGROUND));
+  unit.hp = fighter.hp = 0.5;
+  resetMovement(w);
+  const saved = reload(w);
+  const carrierAt = onLayer(nursery, Layer.UNDERGROUND);
+  const fighterAt = onLayer(adjacent, Layer.UNDERGROUND);
+  for (const game of [w, saved]) {
+    const before = worldToJSONString(game);
+    const fight = (preview: boolean) => resolveAttack(game, carrierAttacks ? raider.id : victim.id,
+      carrierAttacks ? carrierAt : fighterAt, carrierAttacks ? fighterAt : carrierAt, undefined, preview);
+    const p = fight(true);
+    expect(worldToJSONString(game)).toBe(before);
+    expect(p).toMatchObject({ attackerDamage: 0.5, defenderDamage: 0.5, advanced: false });
+    expect(fight(false)).toEqual(p);
+    const after = reload(game);
+    expect(after.colonies[raider.id].members.some(m => m.id === unit.id)).toBe(false);
+    expect(after.colonies[victim.id].members.some(m => m.id === fighter.id)).toBe(false);
+    expect(order(after, after.colonies[raider.id], 'deliver_brood', { carrier: unit.id }).ok).toBe(false);
+    expect(after.colonies[victim.id].ledger.larvae.some(l => l.id === larva.id)).toBe(false);
+  }
+  expect(worldToJSONString(saved)).toBe(worldToJSONString(w));
+});

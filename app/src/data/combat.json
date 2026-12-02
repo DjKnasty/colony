@@ -1,0 +1,9 @@
+{
+  "soft_counter_edge": 0.25,
+  "strong_against": {
+    "swarm": ["heavy"],
+    "heavy": ["striker"],
+    "striker": ["swarm", "ranged"],
+    "ranged": ["heavy"]
+  }
+}
