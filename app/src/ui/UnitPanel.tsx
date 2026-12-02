@@ -8,11 +8,13 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ColonyMember, HexOnLayer, caste, jobOf, maxMP, memberDef } from '../sim';
 import type { Colony } from '../sim';
 import { UNIT_SOURCES, unitSpriteKey } from '../render/art';
+import { broodLabel } from './BroodRaidSheet';
 import { JOB_LABEL, casteName } from './labels';
 import { GOLD, INK, MUTED, PANEL, ui } from './theme';
 
-export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTrail, trailsKnown, mp, nReach, nTargets, at }: {
+export function UnitPanel({ colony, members, castes, onToggleCaste, onBroodOrders, onJob, onTrail, trailsKnown, mp, nReach, nTargets, at }: {
   colony: Colony; members: ColonyMember[]; castes: string[] | null; onToggleCaste: (id: string) => void;
+  onBroodOrders?: () => void;
   onJob: (job: string) => void; onTrail: (on: boolean) => void; trailsKnown: boolean; mp: number; nReach: number; nTargets: number; at: HexOnLayer;
 }) {
   const by: Record<string, ColonyMember[]> = {};
@@ -28,6 +30,10 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
   const gatherers = active.some((m) => memberDef(m).role === 'worker');
   const loads = new Map<string, number>();
   for (const m of active) {
+    if (m.data.broodCargo) {
+      loads.set(`${m.id} · ${broodLabel(m.data.broodCargo)}`, 1);
+      continue;
+    }
     if (memberDef(m).role !== 'worker') continue;
     const cargo = m.data.cargo;
     const load = cargo ? `${cargo.amount} ${cargo.resource === 'sugar' ? 'honeydew' : cargo.resource}` : 'empty';
@@ -62,7 +68,8 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
       {loads.size > 0 && <Text style={styles.hint}>Cargo: {[...loads].map(([load, n]) => `${n} × ${load}`).join(' / ')}</Text>}
       <Text style={styles.hint}>{hint}</Text>
       {active.length > 0 && (
-        <View style={[ui.row, { marginTop: 8, gap: 8 }]}>
+        <View style={[ui.row, { marginTop: 8, gap: 8, flexWrap: 'wrap' }]}>
+          {onBroodOrders && <Btn label={active.some(m => m.data.broodCargo) ? 'Carried brood' : 'Raid brood'} onPress={onBroodOrders} />}
           {gatherers && <Btn label="Forage" on={jobs.includes('forage')} onPress={() => onJob('forage')} />}
           {gatherers && <Btn label="Tend" on={jobs.includes('tend')} onPress={() => onJob('tend')} />}
           <Btn label="Guard" on={jobs.includes('guard')} onPress={() => onJob('guard')} />

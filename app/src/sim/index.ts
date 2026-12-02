@@ -12,6 +12,7 @@ export * from './movement';
 export * from './nest';
 export * from './research';
 export * from './production';
+export * from './broodRaid';
 export * from './combat';
 export * from './autopilot';
 export * from './trade';

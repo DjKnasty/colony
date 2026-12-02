@@ -13,10 +13,11 @@ import { MapView } from './render/MapView';
 import { Highlight } from './render/overlay';
 import { useArt } from './render/useArt';
 import {
-  BattleResult, Hex, HexOnLayer, Layer, TurnReport, aiLevel, chamberSites, chambers, diggable, digsLeft, groupMP, hkey, techList,
+  BattleResult, Hex, HexOnLayer, Layer, TurnReport, aiLevel, chamberSites, chambers, diggable, digsLeft, groupMP, hkey, raidTargets, techList,
 } from './sim';
 import { GameController } from './state/GameController';
 import { useGameVersion } from './state/useGame';
+import { BroodRaidSheet } from './ui/BroodRaidSheet';
 import { BattleSheet } from './ui/BattleSheet';
 import { EndScreen } from './ui/EndScreen';
 import { BottomBar, Fab, TopBar, describeHex } from './ui/Hud';
@@ -31,7 +32,7 @@ import { ui } from './ui/theme';
 const DEBUG_TAPS = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 type Mode = { kind: 'normal' } | { kind: 'dig' } | { kind: 'build'; chamber: string } | { kind: 'rally'; chamber: Hex };
 type Panel =
-  | { kind: 'none' } | { kind: 'nest'; larva?: number; chambers?: boolean } | { kind: 'tech' } | { kind: 'menu' }
+  | { kind: 'brood_raid' } | { kind: 'none' } | { kind: 'nest'; larva?: number; chambers?: boolean } | { kind: 'tech' } | { kind: 'menu' }
   | { kind: 'battle'; from: HexOnLayer; to: HexOnLayer; castes: string[] | undefined; preview: BattleResult }
   | { kind: 'report'; report: TurnReport };
 
@@ -206,6 +207,8 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         {group && members.length > 0 && mode.kind === 'normal' && (
           <UnitPanel
             colony={me} members={members} castes={castes} at={group}
+            onBroodOrders={movers.some(m => m.data.broodCargo) || (movers[0] && raidTargets(world, me, movers[0]).length)
+              ? () => setPanel({ kind: 'brood_raid' }) : undefined}
             onToggleCaste={toggleCaste}
             onJob={(job) => {
               const r = game.order('set_job', { at: group, job, ...(castes ? { castes } : {}) });
@@ -241,6 +244,8 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         />
       </View>
 
+      {panel.kind === 'brood_raid' && <BroodRaidSheet world={world} colony={me} members={movers}
+        order={(type, payload) => game.order(type, payload)} close={() => setPanel({ kind: 'none' })} />}
       {panel.kind === 'nest' && (
         <NestSheet
           world={world} colony={me} onClose={() => setPanel({ kind: 'none' })}

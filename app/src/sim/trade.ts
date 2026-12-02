@@ -16,7 +16,7 @@ const gateOwner = (w: World, at: Hex) => {
 
 export function tradeCapacity(m: ColonyMember, resource: string): number {
   const d = memberDef(m);
-  if (d.role !== 'worker' || hasTag(d, 'nurse') || (d.cargo_resource && resource !== d.cargo_resource)) return 0;
+  if (m.data.broodCargo || d.role !== 'worker' || hasTag(d, 'nurse') || (d.cargo_resource && resource !== d.cargo_resource)) return 0;
   return casteExtra(d, 'carry', 2);
 }
 
