@@ -9,9 +9,12 @@ import { Sheet } from './Sheet';
 import { CHAMBER_ICON, casteName, costText } from './labels';
 import { GOLD, INK, MUTED, ui } from './theme';
 
-type Tab = 'brood' | 'chambers';
+import { TradePanel } from './TradePanel';
 
-export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onConversion, onAutoBrood }: {
+type Tab = 'brood' | 'chambers' | 'trade';
+
+export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onConversion, onTrade, onAutoBrood }: {
+  onTrade: React.ComponentProps<typeof TradePanel>['order'];
   onConversion: (at: { q: number; r: number }, on: boolean) => void;
   world: World; colony: Colony; onClose: () => void; onRaise: (caste: string) => void;
   onBuild: (chamber: string) => void; onDig: () => void; onAutoBrood: (on: boolean) => void;
@@ -26,13 +29,13 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
   return (
     <Sheet title="Nest" onClose={onClose}>
       <View style={[ui.row, { marginBottom: 10, gap: 8 }]}>
-        {(['brood', 'chambers'] as Tab[]).map((t) => (
+        {(['brood', 'chambers', 'trade'] as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={[ui.btn, styles.tab, tab === t && styles.tabOn]}>
-            <Text style={ui.btnTxt}>{t === 'brood' ? '🥚 Brood' : '⛏ Chambers & tunnels'}</Text>
+            <Text style={ui.btnTxt}>{t === 'brood' ? '🥚 Brood' : t === 'chambers' ? '⛏ Chambers' : 'Trade'}</Text>
           </Pressable>
         ))}
       </View>
-      {nestEntrances(world, colony).map(at => (
+      {tab !== 'trade' && nestEntrances(world, colony).map(at => (
         <View key={at.q + ',' + at.r} style={ui.row}>
           <View style={{ flex: 1 }}>
             <Text style={ui.body}>Conversion at ({at.q}, {at.r}) · {at.convertFood ? 'On' : 'Off'}</Text>
@@ -42,7 +45,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
             onValueChange={on => onConversion({ q: at.q, r: at.r }, on)} />
         </View>
       ))}
-      {tab === 'brood' ? (
+      {tab === 'trade' ? <TradePanel world={world} colony={colony} order={onTrade} /> : tab === 'brood' ? (
         <View>
           <Text style={ui.small}>
             🥚 {larvae}/{colony.larvaeCap} larvae · queen lays {eggsPerTurn(colony)}/turn (1 🥩 each). Raise larvae into castes; they hatch in the Royal Chamber.

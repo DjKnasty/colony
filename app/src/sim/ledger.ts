@@ -43,6 +43,14 @@ export class ResourceLedger {
     this.flow('income', res, amount);
   }
 
+  /** Deposit a physical load up to the storage cap and return what was accepted. */
+  accept(res: string, amount: number, reason: string): number {
+    const space = (this.caps[res] ?? Infinity) - this.get(res);
+    const accepted = Math.max(0, Math.min(amount, space));
+    this.add(res, accepted, reason);
+    return accepted;
+  }
+
   canAfford(cost: Partial<Amounts>): boolean {
     for (const res in cost) if (this.get(res) + 0.0001 < Number(cost[res])) return false;
     return true;

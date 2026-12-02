@@ -193,7 +193,7 @@ function brood(world: World, c: Colony) {
     const dailyFood = (upkeep.sugar ?? 0) + (upkeep.protein ?? 0) + hatchlingUpkeep;
     const incoming = c.living().reduce((sum, m) => {
       const load = m.data.cargo;
-      return sum + (load && load.resource !== 'material' ? load.amount : 0);
+      return sum + (load && !m.data.shipment && load.resource !== 'material' ? load.amount : 0);
     }, 0);
     // Before the first trips finish, even laden workers may be several turns out.
     const turnsToCover = c.stats.food_gathered < 4 * dailyFood ? 4 : 2;

@@ -7,6 +7,7 @@ import { MATERIAL, PROTEIN, SUGAR } from './ledger';
 import {
   HexOnLayer, distanceField, enemyAt, groupMP, hkey, maxMP, moveGroup, mpLeft, onLayer, reachable,
 } from './movement';
+import { advanceShipment } from './trade';
 import { nestEntrances } from './nest';
 import { hashString } from './rng';
 import type { ResourceNode } from './entities';
@@ -82,11 +83,15 @@ function forage(world: World, colony: Colony, cache: FieldCache): number {
   const reserved = new Map<string, number>();
   const stocks = colony.ledger.totals();
   for (const m of workers) {
-    if (m.data.cargo) stocks[m.data.cargo.resource] += m.data.cargo.amount;
+    if (m.data.cargo && !m.data.shipment) stocks[m.data.cargo.resource] += m.data.cargo.amount;
   }
   let delivered = 0;
   for (const m of workers) {
     const at = onLayer(m, m.layer);
+    if (m.data.shipment) {
+      advanceShipment(world, colony, m, m.data.shipment);
+      continue;
+    }
     const cargo = m.data.cargo;
     if (cargo) {
       const gate = gates.length > 1 ? gates.slice().sort((a, b) => {
@@ -97,9 +102,7 @@ function forage(world: World, colony: Colony, cache: FieldCache): number {
       const dest = onLayer(gate, Layer.SURFACE);
       if (hkey(at) !== hkey(dest) && jobOf(m) === 'forage') stepToward(world, colony, at, [m], dest, cache);
       if (m.layer === Layer.SURFACE && eq(m, gate)) {
-        const space = (colony.ledger.caps[cargo.resource] ?? Infinity) - colony.ledger.get(cargo.resource);
-        const unloaded = Math.min(cargo.amount, Math.max(0, space));
-        colony.ledger.add(cargo.resource, unloaded, 'delivery');
+        const unloaded = colony.ledger.accept(cargo.resource, cargo.amount, 'delivery');
         delivered += unloaded;
         cargo.amount -= unloaded;
         if (cargo.amount <= 0) delete m.data.cargo;
@@ -134,7 +137,7 @@ function forage(world: World, colony: Colony, cache: FieldCache): number {
 function groupsByHex(colony: Colony, filter: (m: ColonyMember) => boolean): Map<string, { at: HexOnLayer; members: ColonyMember[] }> {
   const out = new Map<string, { at: HexOnLayer; members: ColonyMember[] }>();
   for (const m of colony.living()) {
-    if (!filter(m)) continue;
+    if (m.data.shipment || !filter(m)) continue;
     const at = { q: m.q, r: m.r, layer: m.layer };
     const k = hkey(at);
     if (!out.has(k)) out.set(k, { at, members: [] });

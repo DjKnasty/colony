@@ -205,6 +205,15 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
     f.m.hp = Math.max(0, Math.round(f.hp * 100) / 100);
     if (f.m.hp <= 0) f.m.state = MemberState.DEAD;
   }
+  // Only resolved casualties surrender their load. Overflow is lost with the carrier.
+  for (const [fighters, captor] of [[A, foe.colony], [D, c]] as const) {
+    for (const { m } of fighters) {
+      if (m.state !== MemberState.DEAD || !m.data.cargo) continue;
+      captor.ledger.accept(m.data.cargo.resource, m.data.cargo.amount, 'stolen cargo');
+      delete m.data.cargo;
+      delete m.data.shipment;
+    }
+  }
   for (const m of atkUnits) {
     if (hasTag(memberDef(m), 'shock')) {
       m.data.streak = shockStreak(world, m);
@@ -214,6 +223,7 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
     if (m.data.job === 'forage' || m.data.job === undefined) m.data.job = 'hold';
   }
   if (res.advanced) {
+    c.visit(to, to.layer);
     for (const m of atkUnits) {
       if (m.hp <= 0) continue;
       m.q = to.q;
