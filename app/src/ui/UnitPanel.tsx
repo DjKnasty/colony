@@ -58,6 +58,7 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
       {active.length > 0 && (
         <View style={[ui.row, { marginTop: 8, gap: 8 }]}>
           {gatherers && <Btn label="Forage" on={jobs.includes('forage')} onPress={() => onJob('forage')} />}
+          {gatherers && <Btn label="Tend" on={jobs.includes('tend')} onPress={() => onJob('tend')} />}
           <Btn label="Guard" on={jobs.includes('guard')} onPress={() => onJob('guard')} />
           <Btn label={trailsKnown ? (trail ? 'Trail ✓' : 'Trail') : 'Trail 🔒'} on={trail} dim={!trailsKnown} onPress={() => onTrail(!trail)} />
         </View>

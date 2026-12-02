@@ -1,0 +1,151 @@
+import rules from '../data/production.json';
+import { chamber, chambers, factionHasRule } from './defs';
+import { Colony, memberRole } from './entities';
+import { Hex, Layer, eq, key, neighbors } from './hex';
+import { jobOf } from './jobs';
+import type { HexTile, NestProject } from './map';
+import { chamberCost, chamberSites, finishChamber, nestEntrances } from './nest';
+import { registerOrder } from './orders';
+import type { World } from './world';
+
+export const productionRules = rules;
+
+/** Assign shared tunnels to their closest owned entrance by walkable tunnel distance. */
+export function nestDistricts(w: World, c: Colony): Map<string, HexTile> {
+  const gates = nestEntrances(w, c);
+  const district = new Map(gates.map(g => [key(g), g]));
+  const frontier: Hex[] = [...gates];
+  for (let i = 0; i < frontier.length; i++) {
+    const gate = district.get(key(frontier[i]))!;
+    for (const at of neighbors(frontier[i])) {
+      const tile = w.map.get(at, Layer.UNDERGROUND);
+      if (!tile?.f || tile.owner !== c.id || district.has(key(at))) continue;
+      district.set(key(at), gate);
+      frontier.push(at);
+    }
+  }
+  return district;
+}
+
+export function nestLabor(c: Colony, gate: HexTile, districts: Map<string, HexTile>): number {
+  let labor = 0;
+  for (const m of c.living()) {
+    if (m.layer !== Layer.UNDERGROUND || districts.get(key(m)) !== gate) continue;
+    if (memberRole(m) === 'royal') labor += rules.queen_labor;
+    if (memberRole(m) === 'worker' && jobOf(m) === 'tend' && !m.data.cargo) labor += rules.tend_labor;
+  }
+  return labor;
+}
+
+export function projectProgress(p: NestProject, turn: number): number {
+  return p.expiresAt !== undefined && turn >= p.expiresAt ? 0 : p.progress;
+}
+
+function activate(w: World, c: Colony, p: NestProject): boolean {
+  p.progress = projectProgress(p, w.turn);
+  delete p.expiresAt;
+  if (p.paid) return true;
+  const cost = chamberCost(c, p.chamber);
+  if (Object.entries(cost).some(([res, amount]) => c.ledger.get(res) < amount)) return false;
+  c.ledger.spend(cost, 'start project');
+  p.paid = cost;
+  return true;
+}
+
+function ownedNest(w: World, c: Colony, at: unknown) {
+  if (!at) return undefined;
+  const gate = w.map.get(at as Hex, Layer.SURFACE);
+  return gate?.entrance && gate.owner === c.id ? gate : undefined;
+}
+
+/** Use the same placement and chamber limits for the Nest screen and orders. */
+export function projectOption(w: World, c: Colony, gate: HexTile, id: string, site?: Hex): { reason: string; site?: Hex } {
+  const def = chambers[id];
+  if (!def?.labor || def.buildable === false || (def.faction && def.faction !== c.factionId) || factionHasRule(c.faction, 'no_chambers')) {
+    return { reason: 'Unavailable project' };
+  }
+  if ((gate.projects?.length ?? 0) >= rules.queue_limit) return { reason: 'Queue full' };
+  const pending = nestEntrances(w, c).reduce((n, g) => n + (g.projects ?? []).filter(p => p.chamber === id).length, 0);
+  if (c.chamberCount(id) + pending >= def.max) return { reason: 'Already built or queued' };
+  const districts = nestDistricts(w, c);
+  const free = chamberSites(w, c).find(t => districts.get(key(t)) === gate && (!site || eq(t, site)));
+  return free ? { reason: '', site: { q: free.q, r: free.r } } : { reason: 'Dig a free tunnel in this nest' };
+}
+
+export function queueProject(w: World, c: Colony, at: Hex, id: string, site?: Hex) {
+  const gate = ownedNest(w, c, at);
+  if (!gate) return { ok: false, error: 'Choose an owned nest' };
+  const option = projectOption(w, c, gate, id, site);
+  if (!option.site) return { ok: false, error: option.reason };
+  const queue = gate.projects ?? [];
+  const p: NestProject = { chamber: id, site: option.site, progress: 0 };
+  queue.push(p);
+  gate.projects = queue;
+  if (queue.length === 1) activate(w, c, p);
+  return { ok: true };
+}
+
+registerOrder('queue_project', (w, c, p) => queueProject(w, c, p.nest as Hex, String(p.project), p.site as Hex));
+
+registerOrder('swap_projects', (w, c, p) => {
+  const queue = ownedNest(w, c, p.nest)?.projects;
+  const a = queue?.findIndex(item => p.first && eq(item.site, p.first as Hex)) ?? -1;
+  const b = queue?.findIndex(item => p.second && eq(item.site, p.second as Hex)) ?? -1;
+  if (!queue || a < 0 || b < 0 || a === b) return { ok: false, error: 'Choose two queued projects' };
+  const old = queue[0];
+  [queue[a], queue[b]] = [queue[b], queue[a]];
+  if (queue[0] !== old) {
+    if (old.progress > 0) old.expiresAt = w.turn + rules.pause_turns;
+    activate(w, c, queue[0]);
+  }
+  return { ok: true };
+});
+
+registerOrder('cancel_project', (w, c, p) => {
+  const gate = ownedNest(w, c, p.nest);
+  const queue = gate?.projects;
+  const i = queue?.findIndex(item => p.site && eq(item.site, p.site as Hex)) ?? -1;
+  if (!gate || !queue || i < 0) return { ok: false, error: 'Choose a queued project' };
+  const [item] = queue.splice(i, 1);
+  if (item.paid && !item.worked) c.ledger.refund(item.paid);
+  if (!queue.length) {
+    delete gate.projects;
+    delete gate.laborOverflow;
+  } else if (i === 0) activate(w, c, queue[0]);
+  return { ok: true };
+});
+
+/** Resolve once in the Colony phase. Only surplus from a completion can wait for the next queued project. */
+export function advanceProduction(w: World) {
+  for (const c of w.colonyList()) {
+    if (c.eliminated) continue;
+    const gates = nestEntrances(w, c).filter(t => t.projects?.length);
+    if (!gates.length) continue;
+    const districts = nestDistricts(w, c);
+    for (const gate of gates) {
+      const queue = gate.projects!;
+      for (const item of queue) {
+        if (item.expiresAt !== undefined && w.turn >= item.expiresAt) {
+          item.progress = 0;
+          delete item.expiresAt;
+        }
+      }
+      let available = nestLabor(c, gate, districts) + (gate.laborOverflow ?? 0);
+      while (queue.length) {
+        const head = queue[0];
+        if (!activate(w, c, head) || !available) break;
+        delete gate.laborOverflow;
+        const required = chamber(head.chamber).labor!;
+        const applied = Math.min(available, required - head.progress);
+        head.progress += applied;
+        head.worked = true;
+        available -= applied;
+        if (head.progress < required) break;
+        finishChamber(w, c, head.chamber, head.site);
+        queue.shift();
+        if (queue.length && available) gate.laborOverflow = available;
+      }
+      if (!queue.length) delete gate.projects;
+    }
+  }
+}

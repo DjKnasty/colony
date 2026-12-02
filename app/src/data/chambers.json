@@ -28,6 +28,7 @@
   {
    "id": "nursery",
    "name": "Nursery",
+   "labor": 15,
    "cost": {
     "material": 8
    },

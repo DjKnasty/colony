@@ -5,13 +5,14 @@
  *  explore - scouts wander (deterministic)
  *  guard   - stay; +armor when defending
  *  nurse   - stay home (minims, queen); nurses build/dig in the nest
+ *  tend    - workers supply Labor inside their nest
  *  hold    - stay (set by a manual move)
  */
 import { hasTag } from './defs';
 import { ColonyMember, memberDef } from './entities';
 
-export type Job = 'forage' | 'muster' | 'explore' | 'guard' | 'nurse' | 'hold';
-export const JOBS: Job[] = ['forage', 'muster', 'explore', 'guard', 'nurse', 'hold'];
+export type Job = 'forage' | 'muster' | 'explore' | 'guard' | 'nurse' | 'tend' | 'hold';
+export const JOBS: Job[] = ['forage', 'muster', 'explore', 'guard', 'nurse', 'tend', 'hold'];
 
 export function defaultJob(m: ColonyMember): Job {
   const d = memberDef(m);

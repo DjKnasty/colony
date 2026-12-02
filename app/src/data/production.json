@@ -1,0 +1,6 @@
+{
+  "queue_limit": 5,
+  "pause_turns": 10,
+  "queen_labor": 2,
+  "tend_labor": 1
+}

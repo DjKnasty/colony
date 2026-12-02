@@ -91,6 +91,7 @@ export interface ChamberDef {
   /** how many one colony may build */
   max: number;
   buildable?: boolean;
+  labor?: number;
   effects: Record<string, number | boolean>;
   blurb: string;
 }

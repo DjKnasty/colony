@@ -9,11 +9,13 @@ import { Sheet } from './Sheet';
 import { CHAMBER_ICON, casteName, costText } from './labels';
 import { GOLD, INK, MUTED, ui } from './theme';
 
+import { ProductionPanel, ProductionOrder } from './ProductionPanel';
 import { TradePanel } from './TradePanel';
 
 type Tab = 'brood' | 'chambers' | 'trade';
 
-export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onConversion, onTrade, onAutoBrood }: {
+export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onConversion, onTrade, onProduction, onAutoBrood }: {
+  onProduction: ProductionOrder;
   onTrade: React.ComponentProps<typeof TradePanel>['order'];
   onConversion: (at: { q: number; r: number }, on: boolean) => void;
   world: World; colony: Colony; onClose: () => void; onRaise: (caste: string) => void;
@@ -73,6 +75,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
         </View>
       ) : (
         <View>
+          <ProductionPanel world={world} colony={colony} order={onProduction} />
           <Text style={ui.small}>
             Nurses at home dig and build. {homeWorkers(colony) ? `${homeWorkers(colony)} workers at home.` : 'No workers at home: send some down!'} Chambers go on your own empty tunnels ({sites} free).
           </Text>

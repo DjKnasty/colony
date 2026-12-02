@@ -11,6 +11,7 @@ export * from './jobs';
 export * from './movement';
 export * from './nest';
 export * from './research';
+export * from './production';
 export * from './combat';
 export * from './autopilot';
 export * from './trade';
