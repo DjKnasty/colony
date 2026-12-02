@@ -11,9 +11,9 @@ import { caste, casteExtra, chambers, hasTag, ResourceMap } from '../defs';
 import { attackTargets, resolveAttack, strength } from '../combat';
 import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
 import { jobOf } from '../jobs';
-import { Layer, distance } from '../hex';
+import { Layer, distance, neighbors } from '../hex';
 import { stepToward } from '../autopilot';
-import { HexOnLayer, hkey, mpLeft, onLayer, reachable } from '../movement';
+import { HexOnLayer, hkey, mpLeft, onLayer, reachable, enemyAt, stepCost } from '../movement';
 import { affordableConversions, broodOptions, nestEntrances, buildableChambers, chamberSites, eggsPerTurn, diggable, isBesieged } from '../nest';
 import { executeInstantOrder } from '../orders';
 import { upkeepMultiplier } from './upkeep';
@@ -403,6 +403,15 @@ function guardSite(world: World, c: Colony, raiders: ColonyMember[]): HexOnLayer
   return raiders.some(m => m.layer === royal.layer && world.map.get(m, m.layer)?.owner === c.id) ? royal : gate;
 }
 
+/** Screen the food route from a gate-adjacent tile while there is only one approach to cover. */
+function interceptSite(world: World, c: Colony, gate: HexOnLayer, raiders: ColonyMember[]): HexOnLayer | undefined {
+  const lead = raiders[0];
+  if (!lead || lead.layer !== gate.layer || distance(lead, gate) !== 2 ||
+      !raiders.every(m => hkey(m) === hkey(lead))) return;
+  return neighbors(gate).map(h => onLayer(h, gate.layer)).find(h => distance(h, lead) === 1 &&
+    Number.isFinite(stepCost(world, c, h)));
+}
+
 function army(world: World, c: Colony, foe: Colony) {
   const cache = new Map<string, Map<string, number>>();
   let mine = c.living().filter(isSoldier);
@@ -458,16 +467,25 @@ function army(world: World, c: Colony, foe: Colony) {
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
   const home = defending ? guardSite(world, c, near) : gate;
-  for (const { at, members: grp } of soldierGroups(c)) {
+  const screen = defending && hkey(home) === hkey(gate) ? interceptSite(world, c, gate, near) : undefined;
+  const parties = soldierGroups(c);
+  // Individually losing parties at a defended entrance can combine on one approach.
+  const enemyGate = onLayer(foe.entrance, Layer.SURFACE);
+  const approaches = attacking && enemyAt(world, c, enemyGate) ? parties.filter(p =>
+    p.at.layer === enemyGate.layer && distance(p.at, enemyGate) === 1 && p.members.some(m => !m.data.garrison)
+  ) : [];
+  const staging = approaches.length > 1 ? approaches.sort((a, b) => strength(b.members) - strength(a.members))[0].at : undefined;
+  for (const { at, members: grp } of parties) {
     // A party already at the target nest can exploit an opening there. Rally
     // other parties together when an enemy army threatens our own capital.
     const defendHere = defending && !(attacking && nearNest(world, grp[0], foe));
     if (defendHere) {
-      const end = stepToward(world, c, at, grp, home, cache);
+      const defensiveTile = screen && grp.length >= near.length ? screen : home;
+      const end = stepToward(world, c, at, grp, defensiveTile, cache);
       for (const m of grp) m.data.job = 'guard';
       // A guard can thin the attacking force while keeping its defended hex.
       if (hkey(end) !== hkey(home)) tryAttack(world, c, end, grp, false);
-      else if (rivalsAlive === 1) {
+      else {
         tryAttack(world, c, end, grp, false, foe, (to, p) =>
           p.defenderLosses.length > p.attackerLosses.length &&
           (!p.advanced || near.every(m => distance(m, home) > 1 || hkey(m) === hkey(to))));
@@ -485,7 +503,10 @@ function army(world: World, c: Colony, foe: Colony) {
     if (attacking && tryAttack(world, c, at, members, true, foe, (to, p) =>
       p.defender === foe.id && p.advanced && distance(to, foe.royal) < distance(at, foe.royal))) continue;
     const end = stepToward(world, c, at, members, target, cache);
-    tryAttack(world, c, end, members, attacking, foe);
+    const struck = tryAttack(world, c, end, members, attacking, foe);
+    if (!struck && staging && hkey(at) === hkey(end) && at.layer === enemyGate.layer && distance(at, enemyGate) === 1) {
+      stepToward(world, c, end, members, staging, cache);
+    }
     if (!attacking && hkey(end) === hkey(gate)) for (const m of members) m.data.job = 'guard';
   }
 }
