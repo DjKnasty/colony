@@ -69,7 +69,18 @@ export interface FactionDef {
   ai?: FactionAI;
 }
 
+export interface FactionPlan {
+  rationale: string;
+  opening_unit: string;
+  muster: number;
+  signal: 'mass' | 'garden' | 'infiltration' | 'march' | 'trainer';
+  protect: 'gate' | 'food_routes' | 'fungus_garden' | 'war_chamber';
+  battle: 'advance' | 'preserve' | 'cargo' | 'plunder' | 'capital';
+  food_turns: number;
+}
+
 export interface FactionAI {
+  plan: FactionPlan;
   tech_priority: string[];
   chamber_priority: string[];
   /** unit type that gathers */

@@ -2,13 +2,9 @@
  * Basic AI (M1): runs in the COLONY phase for every "ai:*" colony and only
  * acts through orders (the same handlers the player uses), so it's
  * deterministic and replayable.
- *  - research: faction priority list
- *  - nest: dig room, build chambers in priority order
- *  - brood: nurses -> gatherers -> soldiers by turn, more soldiers under threat
- *  - army: muster at the entrance; defend when enemies come close; once it
- *    clearly outguns the rival (or late game and roughly even) it marches on
- *    the rival entrance, descends and fights to the Royal Chamber; retreats if
- *    the attack collapses.
+ * Faction identity is a preference, not a script. Research, chambers, brood,
+ * and battle priorities express the opening. Supplies, threats, and exposed
+ * rival nests can justify another legal order on any planning turn.
  * Workers are handled by the shared forage autopilot.
  */
 import { caste, casteExtra, chambers, hasTag, ResourceMap } from '../defs';
@@ -22,6 +18,7 @@ import { affordableConversions, broodOptions, nestEntrances, buildableChambers, 
 import { executeInstantOrder } from '../orders';
 import { upkeepMultiplier } from './upkeep';
 import { projectRef } from '../production';
+import { marchPhase, atPantry } from './traits';
 import { techList } from '../research';
 import type { World } from '../world';
 
@@ -64,13 +61,12 @@ export function armyStrength(c: Colony): number {
 
 /**
  * Pick which rival to fight: the best ratio of my strength to theirs, discounted
- * by distance. Sticky while an attack is under way so the army doesn't dither.
+ * by distance. Favor an ongoing campaign, especially once the field army reaches the nest.
  */
 export function pickTarget(world: World, c: Colony): Colony | undefined {
   const alive = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated);
   if (!alive.length) return undefined;
   const sticky = c.flags.target ? world.colonies[`col${c.flags.target}`] : undefined;
-  if (sticky && !sticky.eliminated && c.flags.attacking && !(besiegedByOther(world, c, sticky) && !closeTo(c, sticky))) return sticky;
   const mine = Math.max(1, strength(c.living().filter(isSoldier)));
   // skip nests someone else's army is already at (unless that's all that's left)
   const open = alive.filter((o) => !(besiegedByOther(world, c, o) && !closeTo(c, o)));
@@ -78,10 +74,13 @@ export function pickTarget(world: World, c: Colony): Colony | undefined {
   let best = pool[0];
   let bestScore = -Infinity;
   for (const o of pool) {
-    const ratio = mine / Math.max(1, armyStrength(o));
+    const defenders = o.living().filter(m => isSoldier(m) && nearNest(world, m, o));
+    const ratio = mine / Math.max(1, (armyStrength(o) + strength(defenders)) / 2);
+    const continuity = c.flags.attacking && o === sticky ? (closeTo(c, o) ? 3 : 1.5) : 1;
+
     // don't all dogpile the same victim: rival armies would grind each other down at its door
     const piled = alive.filter((x) => x.id !== o.id && x.flags.attacking && `col${x.flags.target}` === o.id).length;
-    const score = ratio / (1 + distance(c.entrance, o.entrance) / 6) / (1 + 0.75 * piled);
+    const score = continuity * ratio / (1 + distance(c.entrance, o.entrance) / 6) / (1 + 0.75 * piled);
     if (score > bestScore) {
       bestScore = score;
       best = o;
@@ -274,6 +273,11 @@ function brood(world: World, c: Colony) {
     else if (n('replete') < Math.min(4, Math.ceil(gatherers / 3))) pick = 'replete';
     else if (threat > myArmy) pick = soldierCaste(c, soldiers);
     else if (trained && gatherers >= (c.faction.start_members[gatherer] ?? 0)) pick = trained;
+    // Commit extra brood to the opening once the first food trips prove their return.
+    else if (ai && c.isAI && !trained && c.stats.food_gathered >= dailyFood * 2 &&
+             n(ai.plan.opening_unit) < ai.plan.muster &&
+             gatherers >= (c.faction.start_members[gatherer] ?? 0) &&
+             broodOptions(c).some(o => o.caste.id === ai.plan.opening_unit && o.ok)) pick = ai.plan.opening_unit;
     else if (gatherers < Math.min(AI_KEEP_GATHERERS + 2, 6 + Math.floor(world.turn / 3))) pick = gatherer;
     else if (ai?.infiltrator && n(ai.infiltrator) < (world.turn > 6 ? ai.infiltrators ?? 1 : 1)) pick = ai.infiltrator;
     else if (scout && n(scout) < (world.turn > 12 ? 2 : 1)) pick = scout;
@@ -337,32 +341,66 @@ function soldierGroups(c: Colony): { at: HexOnLayer; members: ColonyMember[] }[]
   return [...by.values()].sort((a, b) => (hkey(a.at) < hkey(b.at) ? -1 : 1));
 }
 
-function ownerAt(world: World, h: HexOnLayer): string | undefined {
-  for (const o of world.colonyList()) if (!o.eliminated && o.living().some((m) => m.q === h.q && m.r === h.r && m.layer === h.layer)) return o.id;
-  return undefined;
-}
-
 function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], aggressive: boolean, foe?: Colony, commit?: (to: HexOnLayer, result: ReturnType<typeof resolveAttack>) => boolean): boolean {
   const castes = [...new Set(members.map((m) => m.caste))];
   const targets = attackTargets(world, c, at, castes);
-  let best: { to: HexOnLayer; score: number; odds: string } | null = null;
+  let best: { to: HexOnLayer; score: number } | null = null;
   for (const to of targets) {
     const p = resolveAttack(world, c.id, at, to, castes, true);
     if (!p.ok) continue;
+    const thirdParty = aggressive && foe && p.defender !== foe.id;
+    const acceptable = p.queenKilled || p.odds === 'decisive' || p.odds === 'favorable' ||
+      (!thirdParty && (p.odds === 'even' || (aggressive && p.odds === 'risky')));
+    if (!acceptable) continue;
     if (commit && !commit(to, p)) continue;
     let score = p.defenderDamage - p.attackerDamage + (p.queenKilled ? 1000 : 0) + p.defenderLosses.length * 3;
     const foeTile = world.map.get(to, to.layer);
     if (foeTile?.chamber === 'royal_chamber') score += 20;
-    if (!best || score > best.score) best = { to, score, odds: p.odds };
+    const emphasis = c.faction.ai?.plan.battle;
+    if (emphasis === 'plunder') score += 3 * p.defenderLosses.length;
+    if (emphasis === 'preserve') score -= 3 * p.attackerLosses.length;
+    if (emphasis === 'advance' && foe && p.advanced) score += 2 * (distance(at, foe.royal) - distance(to, foe.royal));
+    if (emphasis === 'capital' && foeTile?.owner === foe?.id && (foeTile?.entrance || to.layer === Layer.UNDERGROUND)) score += 5;
+    if (emphasis === 'cargo' && p.defenderLosses.some(loss => world.colonies[p.defender!].members.find(m => m.id === loss.id)?.data.cargo)) score += 4;
+    if (!best || score > best.score) best = { to, score };
   }
   if (!best) return false;
-  // on the march, only pick fights with third parties we clearly win (don't bleed out on someone else's war)
-  const third = aggressive && foe && ownerAt(world, best.to) !== foe.id;
-  const okOdds = third
-    ? ['decisive', 'favorable'].includes(best.odds) || best.score > 500
-    : ['decisive', 'favorable', 'even'].includes(best.odds) || (aggressive && best.odds === 'risky') || best.score > 500;
-  if (!okOdds) return false;
   return run(world, c, 'attack', { from: at, to: best.to, castes }).ok;
+}
+
+function campaignSignal(world: World, c: Colony, foe: Colony): boolean {
+  const plan = c.faction.ai?.plan;
+  if (!plan || (c.countByCaste()[plan.opening_unit] ?? 0) < plan.muster) return false;
+  switch (plan.signal) {
+    case 'mass': return true;
+    case 'garden': return c.chamberCount('fungus_garden') > 0 && !c.flags.blight &&
+      c.ledger.get('material') >= Number(chambers.fungus_garden.effects.leaves_per_turn);
+    case 'infiltration': return c.living().some(m => m.caste === plan.opening_unit && atPantry(world, m, foe));
+    case 'march': return marchPhase(world.turn) === 'nomadic';
+    case 'trainer': return c.chamberCount(caste(plan.opening_unit).training_chamber!) > 0;
+  }
+}
+
+/** Defend an exposed economic asset while the entrance and queen are secure. */
+function guardSite(world: World, c: Colony, raiders: ColonyMember[]): HexOnLayer {
+  const gate = onLayer(c.entrance, Layer.SURFACE);
+  const royal = onLayer(c.royal, Layer.UNDERGROUND);
+  if (raiders.some(m => hkey(m) === hkey(gate) || (m.layer === royal.layer && distance(m, royal) <= 1))) return royal;
+  if (raiders.some(m => m.layer === gate.layer && distance(m, gate) <= 1)) return gate;
+  const asset = c.faction.ai?.plan.protect;
+  if (asset === 'food_routes') {
+    const carrier = c.living().find(m => m.layer === Layer.SURFACE &&
+      (m.data.cargo?.resource === 'sugar' || m.data.cargo?.resource === 'protein') &&
+      distance(m, c.entrance) <= 3 && raiders.some(enemy => enemy.layer === m.layer && distance(m, enemy) === 1));
+    if (carrier) return onLayer(carrier, carrier.layer);
+  }
+  if (asset && asset !== 'gate') {
+    const chamber = asset === 'food_routes' ? 'pantry_satellite' : asset;
+    const site = world.map.tiles(Layer.UNDERGROUND).find(t => t.owner === c.id && t.chamber === chamber &&
+      raiders.some(enemy => enemy.layer === t.layer && distance(enemy, t) <= 1));
+    if (site) return onLayer(site, site.layer);
+  }
+  return raiders.some(m => m.layer === royal.layer && world.map.get(m, m.layer)?.owner === c.id) ? royal : gate;
 }
 
 function army(world: World, c: Colony, foe: Colony) {
@@ -389,18 +427,29 @@ function army(world: World, c: Colony, foe: Colony) {
   myStr = strength(mine);
   const foeSoldiers = foe.living().filter((m) => memberRole(m) === 'soldier').length;
   const g = AGGRESSION[aiLevel(world)];
+  const upkeep = c.upkeepPerTurn();
+  const foodDays = c.ledger.turnsOfFood((upkeep.protein ?? 0) + (upkeep.sugar ?? 0));
+  const supplied = foodDays >= (c.faction.ai?.plan.food_turns ?? 2);
+  const prepared = supplied && campaignSignal(world, c, foe);
+  const defenders = foe.living().filter(m => isSoldier(m) && nearNest(world, m, foe));
+  const opportunity = !defenders.length && mine.length >= 4 && world.turn >= g.earliest &&
+    myStr > g.ratio * strength(near) && (supplied || closeTo(c, foe));
   const vs = foeStr * g.ratio;
   const ready =
+    opportunity ||
+    (prepared && world.turn >= g.earliest && mine.length >= 3 && myStr >= g.ratio * strength(defenders) &&
+      myStr >= vs * 0.85) ||
     (foeSoldiers === 0 && mine.length >= 3 && myStr >= vs * 1.5 && world.turn >= g.rushFrom) ||
     (world.turn >= g.earliest && mine.length >= 6 && myStr >= vs * 1.5) ||
     (world.turn >= g.late && mine.length >= 5 && myStr >= vs * 0.95) ||
     (world.turn >= g.endgame && mine.length >= 4 && myStr >= vs * 0.7) ||
     (mine.length >= 4 && myStr >= vs * 3 && world.turn >= g.rushFrom);
-  if (!attacking && ready) {
+  // A tempting opening across the map still needs provisions for the march.
+  if (!attacking && ready && (supplied || closeTo(c, foe))) {
     attacking = true;
     c.flags.attack_str = Math.round(myStr);
   }
-  if (attacking && myStr < (c.flags.attack_str ?? 0) * 0.35) attacking = false; // collapse: fall back and rebuild
+  if (myStr < (c.flags.attack_str ?? 0) * 0.35 || (c.starvingTurns > 0 && foodDays < 1 && !closeTo(c, foe))) attacking = false; // collapse: fall back and rebuild
   c.flags.attacking = attacking ? 1 : 0;
   if (!attacking) delete c.flags.attack_str;
   // only real raids pull the field army home; lone spies/scouts are the garrison's job
@@ -408,9 +457,7 @@ function army(world: World, c: Colony, foe: Colony) {
   const gate = onLayer(c.entrance, Layer.SURFACE);
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
-  const breached = near.some(m => hkey(onLayer(m, m.layer)) === hkey(gate) ||
-    (m.layer === Layer.UNDERGROUND && world.map.get(m, m.layer)?.owner === c.id));
-  const home = breached ? onLayer(c.royal, Layer.UNDERGROUND) : gate;
+  const home = defending ? guardSite(world, c, near) : gate;
   for (const { at, members: grp } of soldierGroups(c)) {
     // A party already at the target nest can exploit an opening there. Rally
     // other parties together when an enemy army threatens our own capital.
@@ -434,9 +481,9 @@ function army(world: World, c: Colony, foe: Colony) {
     const target = attacking ? foeRoyal : gate;
     for (const m of members) m.data.job = attacking ? 'hold' : 'muster';
     if (members.every((m) => mpLeft(m, c) <= 0)) continue;
-    // On a single front, clearing a blocking party is also a step toward the capital.
-    if (attacking && rivalsAlive === 1 && tryAttack(world, c, at, members, true, foe, (to, p) =>
-      p.advanced && distance(to, foe.royal) < distance(at, foe.royal))) continue;
+    // Advance through the target's blocking party when the preview shows a clear path.
+    if (attacking && tryAttack(world, c, at, members, true, foe, (to, p) =>
+      p.defender === foe.id && p.advanced && distance(to, foe.royal) < distance(at, foe.royal))) continue;
     const end = stepToward(world, c, at, members, target, cache);
     tryAttack(world, c, end, members, attacking, foe);
     if (!attacking && hkey(end) === hkey(gate)) for (const m of members) m.data.job = 'guard';

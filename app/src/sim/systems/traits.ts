@@ -15,7 +15,7 @@
  */
 import { factionHasRule, hasTag } from '../defs';
 import { bonus } from '../effects';
-import { Colony, memberDef } from '../entities';
+import { Colony, ColonyMember, memberDef } from '../entities';
 import { Layer, distance } from '../hex';
 import { SUGAR } from '../ledger';
 import type { World } from '../world';
@@ -51,14 +51,15 @@ export function applyTraitsDawn(world: World): void {
   }
 }
 
+export function atPantry(world: World, m: ColonyMember, rival: Colony): boolean {
+  return m.layer === Layer.SURFACE ? distance(m, rival.entrance) <= 1 :
+    world.map.get(m, Layer.UNDERGROUND)?.owner === rival.id;
+}
+
 function pantryRaid(world: World, c: Colony, alive: Colony[]): void {
   for (const o of alive) {
     if (o.id === c.id) continue;
-    const agents = c.living().filter((m) => {
-      if (!hasTag(memberDef(m), 'infiltrator')) return false;
-      if (m.layer === Layer.SURFACE) return distance(m, o.entrance) <= 1;
-      return world.map.get(m, Layer.UNDERGROUND)?.owner === o.id;
-    }).length;
+    const agents = c.living().filter(m => hasTag(memberDef(m), 'infiltrator') && atPantry(world, m, o)).length;
     if (!agents) continue;
     const want = Math.min(agents * PANTRY_RAID, Math.max(0, o.ledger.get(SUGAR) - PANTRY_FLOOR));
     if (want <= 0) continue;
