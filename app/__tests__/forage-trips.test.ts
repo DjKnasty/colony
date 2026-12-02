@@ -1,6 +1,6 @@
 import legacySave from './fixtures/m1-duel-turn-2.json';
 import {
-  Layer, Phase, Simulation, convertFood, executeInstantOrder, makeNode, makeSeats, moveGroup, newMatch, onLayer,
+  Layer, Phase, Simulation, chamberSites, finishChamber, convertFood, executeInstantOrder, makeNode, makeSeats, moveGroup, newMatch, onLayer,
   resetMovement, runAutopilot, worldFromJSONString, worldToJSONString,
 } from '../src/sim';
 
@@ -103,6 +103,7 @@ test('capturing a nest requires its new owner to opt in to conversion', () => {
   const [victor, defender, survivor] = w.colonyList();
   const sim = new Simulation(w);
   const gate = defender.entrance;
+  finishChamber(w, defender, 'war_chamber', chamberSites(w, defender)[0]);
   const enable = (colony: string) => executeInstantOrder(w, {
     colony, type: 'set_conversion', payload: { at: gate, enabled: true },
   });
@@ -139,7 +140,7 @@ test('capturing a nest requires its new owner to opt in to conversion', () => {
   checkConversion(0);
   expect(enable(victor.id).ok).toBe(true);
   advanceToForage();
-  checkConversion(1);
+  checkConversion(2);
 });
 
 test('worker travel covers two grass hexes or three own-trail hexes; repletes move at half speed', () => {

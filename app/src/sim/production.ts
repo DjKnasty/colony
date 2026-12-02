@@ -1,33 +1,16 @@
 import rules from '../data/production.json';
 import { caste, chamber, chambers, factionHasRule } from './defs';
 import { Colony, memberRole } from './entities';
-import { Hex, Layer, eq, key, neighbors } from './hex';
+import { Hex, Layer, eq, key } from './hex';
 import { Larva, SUGAR } from './ledger';
 import { Phase } from './phases';
 import { jobOf } from './jobs';
 import type { HexTile, NestProject } from './map';
-import { broodOptions, chamberCost, chamberSites, finishChamber, nestEntrances, raiseBrood } from './nest';
+import { broodOptions, chamberCost, chamberSites, finishChamber, localChamber, nestDistricts, nestEntrances, raiseBrood } from './nest';
 import { registerOrder } from './orders';
 import type { World } from './world';
 
 export const productionRules = rules;
-
-/** Assign shared tunnels to their closest owned entrance by walkable tunnel distance. */
-export function nestDistricts(w: World, c: Colony): Map<string, HexTile> {
-  const gates = nestEntrances(w, c);
-  const district = new Map(gates.map(g => [key(g), g]));
-  const frontier: Hex[] = [...gates];
-  for (let i = 0; i < frontier.length; i++) {
-    const gate = district.get(key(frontier[i]))!;
-    for (const at of neighbors(frontier[i])) {
-      const tile = w.map.get(at, Layer.UNDERGROUND);
-      if (!tile?.f || tile.owner !== c.id || district.has(key(at))) continue;
-      district.set(key(at), gate);
-      frontier.push(at);
-    }
-  }
-  return district;
-}
 
 export function nestLabor(c: Colony, gate: HexTile, districts: Map<string, HexTile>): number {
   let labor = 0;
@@ -60,10 +43,6 @@ export function productionLabor(w: World, c: Colony, gate: HexTile, districts: M
   const local = royal ? rules.royal_chamber_multiplier : tunnels ? rules.tunnel_multiplier : 1;
   const multiplier = local * (tree ? rules.great_tree_multiplier : 1);
   return { amount: base * multiplier, multiplier, tunnels, royal, tree };
-}
-
-export function localChamber(w: World, districts: Map<string, HexTile>, gate: HexTile, id: string) {
-  return w.map.tiles(Layer.UNDERGROUND).find(t => t.chamber === id && districts.get(key(t)) === gate);
 }
 
 export function layingSite(w: World, c: Colony): Hex {

@@ -18,7 +18,7 @@ import { jobOf } from '../jobs';
 import { Layer, distance } from '../hex';
 import { stepToward } from '../autopilot';
 import { HexOnLayer, hkey, mpLeft, onLayer } from '../movement';
-import { broodOptions, nestEntrances, buildableChambers, chamberSites, eggsPerTurn, diggable } from '../nest';
+import { affordableConversions, broodOptions, nestEntrances, buildableChambers, chamberSites, eggsPerTurn, diggable } from '../nest';
 import { executeInstantOrder } from '../orders';
 import { techList } from '../research';
 import type { World } from '../world';
@@ -181,7 +181,7 @@ function nest(world: World, c: Colony) {
         const dailyFood = (upkeep.protein ?? 0) + (upkeep.sugar ?? 0) + eggsPerTurn(c);
         const reserveTurns = c.stats.food_gathered >= 4 * dailyFood ? 2 : 4;
         const convert = c.ledger.get('secretions') < cost.secretions &&
-          c.ledger.foodTotal() - 2 >= reserveTurns * dailyFood;
+          c.ledger.foodTotal() - 2 * affordableConversions(world, c, gate) >= reserveTurns * dailyFood;
         if (convert !== !!gate.convertFood) run(world, c, 'set_conversion', { at: c.entrance, enabled: convert });
       }
       if (c.ledger.canAfford(cost)) run(world, c, 'queue_project', { nest: c.entrance, project: id });
@@ -256,7 +256,7 @@ function brood(world: World, c: Colony) {
     else pick = soldierCaste(c, soldiers);
     // Conversion runs after brood orders. Budget only this turn's debit so gathering
     // capacity can grow between deliveries.
-    const conversionFood = nestEntrances(world, c).some(g => g.convertFood) ? 2 : 0;
+    const conversionFood = 2 * affordableConversions(world, c);
     const cost = caste(pick).cost;
     if (c.ledger.foodTotal() - (cost.sugar ?? 0) - (cost.protein ?? 0) - conversionFood < reserve) break;
     let r = run(world, c, 'queue_brood', { caste: pick });

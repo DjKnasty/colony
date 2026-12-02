@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import {
-  Colony, World, nestBroodOptions, buildableChambers, chambers, digsLeft, diggable, eggsPerTurn, nestEntrances, homeWorkers, chamberSites,
+  Colony, World, conversionRate, nestDistricts, nestBroodOptions, buildableChambers, chambers, digsLeft, diggable, eggsPerTurn, nestEntrances, homeWorkers, chamberSites,
 } from '../sim';
 import { UNIT_SOURCES, unitSpriteKey } from '../render/art';
 import { Sheet } from './Sheet';
@@ -30,6 +30,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
   for (const b of colony.brood) (queue[b.caste] ??= []).push(b.turns_left);
   const digs = digsLeft(colony);
   const canDig = diggable(world, colony).length > 0;
+  const districts = nestDistricts(world, colony);
   const sites = chamberSites(world, colony).length;
   return (
     <Sheet title={selectedLarva === undefined ? "Nest" : `Larva ${selectedLarva} · Choose a caste`} onClose={onClose}>
@@ -44,7 +45,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
         <View key={at.q + ',' + at.r} style={ui.row}>
           <View style={{ flex: 1 }}>
             <Text style={ui.body}>Conversion at ({at.q}, {at.r}) · {at.convertFood ? 'On' : 'Off'}</Text>
-            <Text style={ui.small}>1 protein + 1 honeydew per turn → 1 secretion · {colony.ledger.get('secretions')} stored</Text>
+            <Text style={ui.small}>Up to {conversionRate(world, districts, at)} per turn · 1 protein + 1 honeydew → 1 secretion · {colony.ledger.get('secretions')} stored</Text>
           </View>
           <Switch accessibilityLabel="Convert food to secretions" value={!!at.convertFood}
             onValueChange={on => onConversion({ q: at.q, r: at.r }, on)} />
