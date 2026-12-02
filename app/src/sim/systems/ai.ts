@@ -342,13 +342,14 @@ function ownerAt(world: World, h: HexOnLayer): string | undefined {
   return undefined;
 }
 
-function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], aggressive: boolean, foe?: Colony): boolean {
+function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMember[], aggressive: boolean, foe?: Colony, commit?: (to: HexOnLayer, result: ReturnType<typeof resolveAttack>) => boolean): boolean {
   const castes = [...new Set(members.map((m) => m.caste))];
   const targets = attackTargets(world, c, at, castes);
   let best: { to: HexOnLayer; score: number; odds: string } | null = null;
   for (const to of targets) {
     const p = resolveAttack(world, c.id, at, to, castes, true);
     if (!p.ok) continue;
+    if (commit && !commit(to, p)) continue;
     let score = p.defenderDamage - p.attackerDamage + (p.queenKilled ? 1000 : 0) + p.defenderLosses.length * 3;
     const foeTile = world.map.get(to, to.layer);
     if (foeTile?.chamber === 'royal_chamber') score += 20;
@@ -417,8 +418,13 @@ function army(world: World, c: Colony, foe: Colony) {
     if (defendHere) {
       const end = stepToward(world, c, at, grp, home, cache);
       for (const m of grp) m.data.job = 'guard';
-      // A sortie from the defended hex would open it to the next enemy party.
+      // A guard can thin the attacking force while keeping its defended hex.
       if (hkey(end) !== hkey(home)) tryAttack(world, c, end, grp, false);
+      else if (rivalsAlive === 1) {
+        tryAttack(world, c, end, grp, false, foe, (to, p) =>
+          p.defenderLosses.length > p.attackerLosses.length &&
+          (!p.advanced || near.every(m => distance(m, home) > 1 || hkey(m) === hkey(to))));
+      }
       continue;
     }
     const keep = grp.filter((m) => m.data.garrison);
@@ -428,6 +434,9 @@ function army(world: World, c: Colony, foe: Colony) {
     const target = attacking ? foeRoyal : gate;
     for (const m of members) m.data.job = attacking ? 'hold' : 'muster';
     if (members.every((m) => mpLeft(m, c) <= 0)) continue;
+    // On a single front, clearing a blocking party is also a step toward the capital.
+    if (attacking && rivalsAlive === 1 && tryAttack(world, c, at, members, true, foe, (to, p) =>
+      p.advanced && distance(to, foe.royal) < distance(at, foe.royal))) continue;
     const end = stepToward(world, c, at, members, target, cache);
     tryAttack(world, c, end, members, attacking, foe);
     if (!attacking && hkey(end) === hkey(gate)) for (const m of members) m.data.job = 'guard';
