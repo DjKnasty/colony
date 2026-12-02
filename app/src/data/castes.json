@@ -41,6 +41,7 @@
     "sugar": 1
    },
    "mature_turns": 2,
+   "labor": 4,
    "blurb": "Gathers food, digs tunnels, builds chambers. Fights as militia.",
    "carry": 2
   },

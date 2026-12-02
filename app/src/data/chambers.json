@@ -34,11 +34,12 @@
    },
    "max": 1,
    "effects": {
+    "unit_labor": 1,
     "brood_speed": 1,
     "larvae_cap": 4,
     "eggs": 1
    },
-   "blurb": "Brood hatch 1 turn faster, +1 egg a turn, +4 larvae cap."
+   "blurb": "+1 Labor for cocoons, +1 egg per turn and room for 4 extra larvae. Other brood mature 1 turn faster."
   },
   {
    "id": "fungus_garden",

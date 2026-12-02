@@ -185,10 +185,10 @@ export class Colony {
   }
 
   /** Raise one larva into `casteId` (cost paid now). Prefer nest.raiseBrood, which applies bonuses + checks. */
-  queueBrood(casteId: string, speedBonus = 0): boolean {
+  queueBrood(casteId: string, speedBonus = 0, larvaId?: number): boolean {
     const def = castes[casteId];
-    if (!def || !this.faction.castes.includes(casteId)) return false;
-    if (!this.ledger.spend(def.cost as Amounts, `brood:${casteId}`)) return false;
+    if (!def || def.labor || !this.faction.castes.includes(casteId)) return false;
+    if (!this.ledger.spend(def.cost as Amounts, `brood:${casteId}`, larvaId)) return false;
     this.brood.push({ caste: casteId, turns_left: Math.max(def.mature_turns - speedBonus, 1) });
     return true;
   }
@@ -223,13 +223,13 @@ export class Colony {
     };
   }
 
-  static fromJSON(d: ReturnType<Colony['toJSON']>): Colony {
+  static fromJSON(d: ReturnType<Colony['toJSON']>, layingSite = d.royal ?? d.entrance): Colony {
     const c = new Colony();
     c.id = d.id;
     c.owner = d.owner_id;
     c.factionId = d.faction_id;
     c.visitedSurface = new Set(d.visited_surface ?? []);
-    c.ledger = ResourceLedger.fromJSON(d.ledger);
+    c.ledger = ResourceLedger.fromJSON(d.ledger, layingSite);
     c.members = (d.members ?? []).map((m) => ({ ...m, data: structuredCloneJSON(m.data ?? {}) }));
     c.brood = (d.brood_queue ?? []).map((b) => ({ ...b }));
     c.larvaeCap = d.larvae_cap ?? 8;

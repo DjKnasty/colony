@@ -31,7 +31,7 @@ import { ui } from './ui/theme';
 const DEBUG_TAPS = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 type Mode = { kind: 'normal' } | { kind: 'dig' } | { kind: 'build'; chamber: string };
 type Panel =
-  | { kind: 'none' } | { kind: 'nest' } | { kind: 'tech' } | { kind: 'menu' }
+  | { kind: 'none' } | { kind: 'nest'; larva?: number; chambers?: boolean } | { kind: 'tech' } | { kind: 'menu' }
   | { kind: 'battle'; from: HexOnLayer; to: HexOnLayer; castes: string[] | undefined; preview: BattleResult }
   | { kind: 'report'; report: TurnReport };
 
@@ -160,7 +160,6 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
 
   const members = group ? game.localGroupAt(group) : [];
   const movers = group ? game.movers(group, castesArg) : [];
-  const larvae = Math.floor(me.ledger.get('larvae'));
   const techPick = !me.research.current && techList(me).some((t) => t.status === 'available');
   let info = describeHex(world, selected, layer);
   if (mode.kind === 'dig') info = `Tap an amber hex to dig (${digsLeft(me)} left). Tap elsewhere to stop.`;
@@ -179,7 +178,11 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
+      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} localId={me.id}
+        onBrood={mode.kind === 'normal' && !game.resolving && !game.over ? (marker) => {
+          setSelected(marker.site);
+          setPanel({ kind: 'nest', ...(marker.progress === undefined ? { larva: marker.id } : { chambers: true }) });
+        } : undefined} />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={() => setPanel({ kind: 'menu' })} onTech={() => setPanel({ kind: 'tech' })} />
       {panel.kind === 'none' && !game.over && mode.kind === 'normal' && !group && (
         <Hints turn={world.turn} off={!!world.flags.hints_off} closed={tipClosed} onClose={setTipClosed} onHide={() => game.setUiFlag('hints_off', 1)} />
@@ -187,7 +190,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       <Toast text={toast.text} stamp={toast.stamp} bottom={insets.bottom + 200} />
       <View style={styles.bottomCol} pointerEvents="box-none">
         <View style={styles.fabs} pointerEvents="box-none">
-          <Fab label={'🐜\nNest'} badge={larvae > 0 && !me.flags.auto_brood ? String(larvae) : undefined} onPress={() => setPanel({ kind: 'nest' })} />
+          <Fab label={'🐜\nNest'} onPress={() => setPanel({ kind: 'nest' })} />
           <Fab label={'💡\nTech'} badge={techPick ? '!' : undefined} onPress={() => setPanel({ kind: 'tech' })} style={{ marginLeft: 10 }} />
         </View>
         {group && members.length > 0 && mode.kind === 'normal' && (
@@ -228,8 +231,10 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       {panel.kind === 'nest' && (
         <NestSheet
           world={world} colony={me} onClose={() => setPanel({ kind: 'none' })}
+          selectedLarva={panel.larva} initialTab={panel.chambers ? 'chambers' : 'brood'}
           onRaise={(c) => {
-            const r = game.order('queue_brood', { caste: c });
+            const r = game.order('queue_brood', { caste: c, larva: panel.larva });
+            if (r.ok && panel.larva !== undefined) setPanel({ kind: 'none' });
             if (!r.ok) say(String(r.error));
           }}
           onProduction={(type, payload) => {

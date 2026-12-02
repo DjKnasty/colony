@@ -8,6 +8,8 @@ import { Noise2D } from './noise';
 export type TileFeature = '' | 'tunnel' | 'chamber';
 
 export interface NestProject {
+  /** A cocoon takes the selected larva out of available stock until it hatches or is refunded. */
+  cocoon?: { caste: string; larva: import('./ledger').Larva };
   chamber: string;
   site: Hex;
   progress: number;
@@ -17,7 +19,7 @@ export interface NestProject {
 }
 
 function copyProject(p: NestProject): NestProject {
-  return { ...p, site: { ...p.site }, ...(p.paid && { paid: { ...p.paid } }) };
+  return { ...p, ...(p.cocoon && { cocoon: { ...p.cocoon, larva: { ...p.cocoon.larva } } }), site: { ...p.site }, ...(p.paid && { paid: { ...p.paid } }) };
 }
 
 export interface HexTile {

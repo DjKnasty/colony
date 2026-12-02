@@ -14,14 +14,15 @@ import { TradePanel } from './TradePanel';
 
 type Tab = 'brood' | 'chambers' | 'trade';
 
-export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onConversion, onTrade, onProduction, onAutoBrood }: {
+export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onConversion, onTrade, onProduction, onAutoBrood, selectedLarva, initialTab }: {
+  selectedLarva?: number; initialTab?: Tab;
   onProduction: ProductionOrder;
   onTrade: React.ComponentProps<typeof TradePanel>['order'];
   onConversion: (at: { q: number; r: number }, on: boolean) => void;
   world: World; colony: Colony; onClose: () => void; onRaise: (caste: string) => void;
   onBuild: (chamber: string) => void; onDig: () => void; onAutoBrood: (on: boolean) => void;
 }) {
-  const [tab, setTab] = useState<Tab>('brood');
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'brood');
   const larvae = Math.floor(colony.ledger.get('larvae'));
   const queue: Record<string, number[]> = {};
   for (const b of colony.brood) (queue[b.caste] ??= []).push(b.turns_left);
@@ -29,7 +30,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
   const canDig = diggable(world, colony).length > 0;
   const sites = chamberSites(world, colony).length;
   return (
-    <Sheet title="Nest" onClose={onClose}>
+    <Sheet title={selectedLarva === undefined ? "Nest" : `Larva ${selectedLarva} · Choose a caste`} onClose={onClose}>
       <View style={[ui.row, { marginBottom: 10, gap: 8 }]}>
         {(['brood', 'chambers', 'trade'] as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={[ui.btn, styles.tab, tab === t && styles.tabOn]}>
@@ -50,7 +51,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
       {tab === 'trade' ? <TradePanel world={world} colony={colony} order={onTrade} /> : tab === 'brood' ? (
         <View>
           <Text style={ui.small}>
-            🥚 {larvae}/{colony.larvaeCap} larvae · queen lays {eggsPerTurn(colony)}/turn (1 🥩 each). Raise larvae into castes; they hatch in the Royal Chamber.
+            🥚 {larvae}/{colony.larvaeCap} larvae · queen lays {eggsPerTurn(colony)}/turn (1 🥩 each). Tap a larva underground to choose its caste.
           </Text>
           <View style={[ui.row, { marginVertical: 8 }]}>
             <Text style={[ui.body, { flex: 1 }]}>Auto-raise brood (advisor)</Text>
@@ -61,7 +62,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
               <Image source={UNIT_SOURCES[unitSpriteKey(colony.factionId, o.caste.id) as keyof typeof UNIT_SOURCES]} style={styles.sprite} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>
-                  {o.caste.name} <Text style={ui.small}>({casteName(o.caste.id)}) · {o.turns} turn{o.turns === 1 ? '' : 's'}</Text>
+                  {o.caste.name} <Text style={ui.small}>({casteName(o.caste.id)}) · {o.caste.labor ? `${o.caste.labor} Labor` : `${o.turns} turn${o.turns === 1 ? '' : 's'}`}</Text>
                 </Text>
                 <Text style={styles.stats}>⚔ {o.caste.attack} 🛡 {o.caste.defense} ❤ {o.caste.hp} 👣 {o.caste.speed} · {costText(o.caste.cost as Record<string, number>)}</Text>
                 <Text style={ui.small} numberOfLines={2}>{String(o.caste.blurb ?? '')}</Text>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
-  Colony, World, chamber, chamberCost, factionHasRule, key, nestDistricts, nestEntrances, productionLabor, feedBroodReason,
+  Colony, World, localChamber, projectDef, projectRef, projectCost, chamber, factionHasRule, key, nestDistricts, nestEntrances, productionLabor, feedBroodReason,
   productionRules, projectOption, projectProgress,
 } from '../sim';
 import { costText } from './labels';
@@ -22,6 +22,9 @@ export function ProductionPanel({ world, colony, order }: { world: World; colony
       const { reason } = projectOption(world, colony, gate, nursery.id);
       return <View key={key(nest)} style={{ gap: 4 }}>
         <Text style={ui.h2}>Nest ({key(nest)}) · {labor.amount} Labor/turn</Text>
+        {localChamber(world, districts, gate, 'nursery') && <Text style={ui.small}>
+          Nursery · +{Number(nursery.effects.unit_labor) * labor.multiplier} Labor/turn for cocoons
+        </Text>}
         {labor.royal && <Text style={ui.small}>Royal Chamber occupied · production halted</Text>}
         {labor.tunnels && !labor.royal && <Text style={ui.small}>Hostile in nest tunnels · {productionRules.tunnel_multiplier * 100}% Labor</Text>}
         {labor.tree && <Text style={ui.small}>Hostile at Great Tree · {productionRules.great_tree_multiplier * 100}% Labor</Text>}
@@ -32,18 +35,18 @@ export function ProductionPanel({ world, colony, order }: { world: World; colony
         </Pressable>
         <Text style={ui.small}>Production queue · {queue.length}/{productionRules.queue_limit}{gate.laborOverflow ? ' · ' + gate.laborOverflow + ' Labor carried over' : ''}</Text>
         {queue.map((p, i) => {
-          const def = chamber(p.chamber);
+          const def = projectDef(p);
           const progress = projectProgress(p, world.turn);
           const turns = (p.expiresAt ?? 0) - world.turn;
           const state = i === 0 ? p.paid ? 'Active' : 'Waiting for resources'
             : turns > 0 ? 'Paused · ' + turns + ' turns left' : 'Queued';
-          return <View key={key(p.site)} style={{ gap: 4 }}>
+          return <View key={p.cocoon?.larva.id ?? key(p.site)} style={{ gap: 4 }}>
             <Text style={ui.body}>{i + 1}. {def.name} · {state} · {progress}/{def.labor} Labor</Text>
-            <Text style={ui.small}>{p.paid ? 'Paid' : 'Start cost'} · {costText(p.paid ?? chamberCost(colony, p.chamber))} · tunnel ({key(p.site)})</Text>
+            <Text style={ui.small}>{p.paid ? 'Paid' : 'Start cost'} · {costText(p.paid ?? projectCost(colony, p))}{p.cocoon && ' + 1 larva'} · ({key(p.site)})</Text>
             <View style={[ui.row, { flexWrap: 'wrap', gap: 4 }]}>
-              {i > 0 && <Pressable style={ui.btn} onPress={() => order('swap_projects', { nest, first: queue[i - 1].site, second: p.site })}>
+              {i > 0 && <Pressable style={ui.btn} onPress={() => order('swap_projects', { nest, first: projectRef(queue[i - 1]), second: projectRef(p) })}>
                 <Text style={ui.btnTxt}>Move up</Text></Pressable>}
-              <Pressable style={ui.btn} onPress={() => order('cancel_project', { nest, site: p.site })}>
+              <Pressable style={ui.btn} onPress={() => order('cancel_project', { nest, site: projectRef(p) })}>
                 <Text style={ui.btnTxt}>{p.worked ? 'Cancel · no refund' : p.paid ? 'Cancel & refund' : 'Cancel'}</Text>
               </Pressable>
             </View>

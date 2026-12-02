@@ -90,7 +90,6 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
     c.owner = seat.owner;
     c.factionId = seat.faction;
     const f = c.faction;
-    c.ledger = new ResourceLedger(f.start_resources as Record<string, number>);
     c.government = f.default_government;
     c.entrance = at;
     // clear a dry, walkable patch around the mound
@@ -107,6 +106,8 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
       w.map.excavate(site, c.id, 'chamber', ch);
       c.chambers.push(ch);
     }
+    const nursery = w.map.tiles(Layer.UNDERGROUND).find(t => t.owner === c.id && t.chamber === 'nursery');
+    c.ledger = new ResourceLedger(f.start_resources as Record<string, number>, nursery ?? c.royal);
     // keep one free tunnel to build in
     if (!sites.length) w.map.excavate(add(c.royal, DIRECTIONS[(dirIdx + 4) % 6]), c.id, 'tunnel');
     for (const casteId in f.start_members) {

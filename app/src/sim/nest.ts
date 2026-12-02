@@ -72,7 +72,7 @@ export function eggsPerTurn(c: Colony): number {
 }
 
 /** Queen lays eggs each Dawn (egg_cost each) up to the larvae cap. */
-export function layEggs(c: Colony): number {
+export function layEggs(c: Colony, site: Hex): number {
   const q = c.queen();
   if (!q) return 0;
   const eggCost = casteExtra<Record<string, number>>(memberDef(q), 'egg_cost', {});
@@ -80,7 +80,7 @@ export function layEggs(c: Colony): number {
   for (let i = 0; i < eggsPerTurn(c); i++) {
     if (c.ledger.get(LARVAE) >= c.larvaeCap) break;
     if (!c.ledger.spend(eggCost, 'eggs')) break;
-    c.ledger.add(LARVAE, 1, 'eggs');
+    c.ledger.lay(site);
     laid += 1;
   }
   return laid;
@@ -110,11 +110,11 @@ export function broodOptions(c: Colony): { caste: CasteDef; ok: boolean; why: st
     });
 }
 
-export function raiseBrood(c: Colony, casteId: string): OrderResult {
+export function raiseBrood(c: Colony, casteId: string, larvaId?: number): OrderResult {
   const opt = broodOptions(c).find((o) => o.caste.id === casteId);
   if (!opt) return { ok: false, error: 'not your caste' };
   if (!opt.ok) return { ok: false, error: opt.why };
-  if (!c.queueBrood(casteId, broodSpeed(c))) return { ok: false, error: 'cannot afford' };
+  if (!c.queueBrood(casteId, broodSpeed(c), larvaId)) return { ok: false, error: 'cannot afford' };
   return { ok: true };
 }
 
@@ -245,6 +245,5 @@ export function healMembers(world: World, c: Colony): void {
 
 export const isPassableSurface = (biome: string) => (biomes[biome]?.move_cost ?? 1) < 99;
 
-registerOrder('queue_brood', (_w, c, p) => raiseBrood(c, String(p.caste ?? '')));
 registerOrder('dig', (w, c, p) => dig(w, c, p.at as Hex));
 registerOrder('build_chamber', (w, c, p) => buildChamber(w, c, String(p.chamber ?? ''), p.at as Hex));
