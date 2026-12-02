@@ -64,7 +64,16 @@
     "army": [
      "ember_swarm",
      "soldier"
-    ]
+    ],
+    "plan": {
+     "rationale": "Ember Swarms gain attack when they fight together.",
+     "opening_unit": "ember_swarm",
+     "muster": 3,
+     "signal": "mass",
+     "protect": "gate",
+     "battle": "advance",
+     "food_turns": 1.5
+    }
    },
    "signature_line": {
     "role": "swarm",
@@ -139,6 +148,7 @@
      "tandem_running"
     ],
     "chamber_priority": [
+     "fungus_garden",
      "nursery",
      "fungus_garden",
      "granary",
@@ -149,7 +159,16 @@
      "atta_major"
     ],
     "army_fallback": "media_cutter",
-    "material_parties": 2
+    "material_parties": 2,
+    "plan": {
+     "rationale": "Fed Fungus Gardens support the upkeep of a column of Atta Majors.",
+     "opening_unit": "atta_major",
+     "muster": 2,
+     "signal": "garden",
+     "protect": "fungus_garden",
+     "battle": "preserve",
+     "food_turns": 2
+    }
    },
    "signature_line": {
     "role": "ranged",
@@ -218,8 +237,8 @@
      "nuptial_flight"
     ],
     "chamber_priority": [
-     "nursery",
      "pantry_satellite",
+     "nursery",
      "granary",
      "pantry_satellite",
      "granary"
@@ -229,7 +248,16 @@
      "soldier"
     ],
     "infiltrator": "crumb_scout",
-    "infiltrators": 2
+    "infiltrators": 2,
+    "plan": {
+     "rationale": "Crumb Scouts skim rival stores while a guarded return route feeds the field army.",
+     "opening_unit": "crumb_scout",
+     "muster": 2,
+     "signal": "infiltration",
+     "protect": "food_routes",
+     "battle": "cargo",
+     "food_turns": 1.5
+    }
    },
    "signature_line": {
     "role": "swarm",
@@ -299,7 +327,16 @@
     "gatherer": "worker",
     "army": [
      "fanged_soldier"
-    ]
+    ],
+    "plan": {
+     "rationale": "Nomadic movement closes the distance and Raider kills pay back food.",
+     "opening_unit": "fanged_soldier",
+     "muster": 4,
+     "signal": "march",
+     "protect": "gate",
+     "battle": "plunder",
+     "food_turns": 1
+    }
    },
    "signature_line": {
     "role": "striker",
@@ -385,7 +422,16 @@
      "bullet_striker",
      "soldier"
     ],
-    "army_fallback": "soldier"
+    "army_fallback": "soldier",
+    "plan": {
+     "rationale": "A funded War Chamber replaces costly Strikers for concentrated assaults.",
+     "opening_unit": "bullet_striker",
+     "muster": 2,
+     "signal": "trainer",
+     "protect": "war_chamber",
+     "battle": "capital",
+     "food_turns": 2
+    }
    },
    "signature_line": {
     "role": "striker",

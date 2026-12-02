@@ -69,7 +69,18 @@ export interface FactionDef {
   ai?: FactionAI;
 }
 
+export interface FactionPlan {
+  rationale: string;
+  opening_unit: string;
+  muster: number;
+  signal: 'mass' | 'garden' | 'infiltration' | 'march' | 'trainer';
+  protect: 'gate' | 'food_routes' | 'fungus_garden' | 'war_chamber';
+  battle: 'advance' | 'preserve' | 'cargo' | 'plunder' | 'capital';
+  food_turns: number;
+}
+
 export interface FactionAI {
+  plan: FactionPlan;
   tech_priority: string[];
   chamber_priority: string[];
   /** unit type that gathers */
@@ -141,6 +152,19 @@ const standardLines = castesJson.standard_lines as Record<MilitaryRole, Military
 
 export function militaryLine(species: FactionDef, role: MilitaryRole): MilitaryLine {
   return species.signature_line.role === role ? species.signature_line : standardLines[role];
+}
+
+// Only a tier linked to a runtime caste confirms a military role. Raider is
+// the Army Ant signature's style; its line already declares the Striker role.
+const casteMilitaryRoles = new Map<string, MilitaryRole>();
+for (const line of [...Object.values(standardLines), ...Object.values(factions).map(f => f.signature_line)]) {
+  for (const tier of line.tiers) {
+    if ('caste' in tier) casteMilitaryRoles.set(tier.caste, line.role);
+  }
+}
+
+export function militaryRoleOf(casteId: string): MilitaryRole | undefined {
+  return casteMilitaryRoles.get(casteId);
 }
 
 export function caste(id: string): CasteDef {
