@@ -107,6 +107,12 @@ export function edges(world: World, from: HexOnLayer): { to: HexOnLayer; extra: 
   return out;
 }
 
+/** Optional edge restrictions for orders with a specific exit or destination. */
+export type TravelRoute = {
+  goal: HexOnLayer;
+  allows: (from: HexOnLayer, to: HexOnLayer, cost: number) => boolean;
+};
+
 export type Reach = Map<string, { at: HexOnLayer; cost: number; prev: string }>;
 
 /** Repletes alternate one and two trail steps to maintain half a worker's trail speed. */
@@ -119,7 +125,7 @@ export function trailRate(m: ColonyMember, colony: Colony, turn: number): number
  * Dijkstra over both layers. Returns hkey -> {cost, prev} for every hex the
  * group can reach with `mp` points (the start hex is excluded).
  */
-export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: number, group = moversAt(colony, from)): Reach {
+export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: number, group = moversAt(colony, from), route?: TravelRoute): Reach {
   const rates = group.map(m => trailRate(m, colony, world.turn));
   const groupRate = rates.length ? Math.max(...rates) : 1;
   const best: Reach = new Map();
@@ -129,10 +135,13 @@ export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: nu
     open.sort((a, b) => a.cost - b.cost);
     const cur = open.shift()!;
     if (cur.cost > (best.get(hkey(cur.at))?.cost ?? Infinity)) continue;
+    if (route && hkey(cur.at) === hkey(route.goal)) break;
     for (const e of edges(world, cur.at)) {
       const sc = stepCost(world, colony, e.to, groupRate);
       if (!Number.isFinite(sc)) continue;
-      const total = cur.cost + (e.extra ?? sc);
+      const cost = e.extra ?? sc;
+      if (route && !route.allows(cur.at, e.to, cost)) continue;
+      const total = cur.cost + cost;
       if (total > mp + 1e-9) continue;
       const k = hkey(e.to);
       if (total < (best.get(k)?.cost ?? Infinity) - 1e-9) {
@@ -196,13 +205,13 @@ export function layTrail(world: World, colony: Colony, path: HexOnLayer[]): void
 export type MoveResult = OrderResult & { cost?: number; moved?: number };
 
 /** Validate + apply a group move. Deterministic; used by the instant order and replays. */
-export function moveGroup(world: World, colonyId: string, from: HexOnLayer, to: HexOnLayer, castes?: string[], opts: { manual?: boolean; ids?: string[] } = { manual: true }): MoveResult {
+export function moveGroup(world: World, colonyId: string, from: HexOnLayer, to: HexOnLayer, castes?: string[], opts: { manual?: boolean; ids?: string[]; route?: TravelRoute } = { manual: true }): MoveResult {
   const colony = world.colonies[colonyId];
   if (!colony) return { ok: false, error: 'unknown colony' };
   const group = moversAt(colony, from, castes, opts.ids);
   if (!group.length) return { ok: false, error: 'no group there' };
   const mp = groupMP(group, colony);
-  const r = reachable(world, colony, from, mp, group);
+  const r = reachable(world, colony, from, mp, group, opts.route);
   const dest = r.get(hkey(to));
   if (!dest) return { ok: false, error: 'out of range' };
   const path = [from, ...pathTo(r, to)];
@@ -212,6 +221,7 @@ export function moveGroup(world: World, colonyId: string, from: HexOnLayer, to: 
     m.r = to.r;
     m.layer = to.layer;
     m.data.mp_used = Number(m.data.mp_used ?? 0) + dest.cost;
+    if (opts.manual) delete m.data.rally;
     if (opts.manual && m.data.job !== 'guard') m.data.job = 'hold';
   }
   // Trails: groups with the Trail toggle, and auto-foragers once the tech is known.

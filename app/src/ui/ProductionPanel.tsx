@@ -1,15 +1,15 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
-  Colony, World, localChamber, projectDef, projectRef, projectCost, chamber, factionHasRule, key, nestDistricts, nestEntrances, productionLabor, feedBroodReason,
+  Colony, Hex, World, localChamber, projectDef, projectRef, projectCost, chamber, factionHasRule, key, nestDistricts, nestEntrances, productionLabor, feedBroodReason,
   productionRules, projectOption, projectProgress,
 } from '../sim';
 import { costText } from './labels';
 import { ui } from './theme';
 
-export type ProductionOrder = (type: 'feed_brood' | 'queue_project' | 'swap_projects' | 'cancel_project', payload: Record<string, unknown>) => void;
+export type ProductionOrder = (type: 'set_rally' | 'feed_brood' | 'queue_project' | 'swap_projects' | 'cancel_project', payload: Record<string, unknown>) => void;
 
-export function ProductionPanel({ world, colony, order }: { world: World; colony: Colony; order: ProductionOrder }) {
+export function ProductionPanel({ world, colony, order, onPickRally }: { world: World; colony: Colony; order: ProductionOrder; onPickRally: (site: Hex) => void }) {
   const districts = nestDistricts(world, colony);
   return <View style={{ gap: 8 }}>
     <Text style={ui.small}>Assign workers inside the nest to Tend for +{productionRules.tend_labor} Labor each turn.</Text>
@@ -20,14 +20,25 @@ export function ProductionPanel({ world, colony, order }: { world: World; colony
       const feedReason = feedBroodReason(world, colony, gate);
       const nursery = chamber('nursery');
       const war = chamber('war_chamber');
+      const trainer = localChamber(world, districts, gate, war.id);
       return <View key={key(nest)} style={{ gap: 4 }}>
         <Text style={ui.h2}>Nest ({key(nest)}) · {labor.amount} Labor/turn</Text>
         {localChamber(world, districts, gate, 'nursery') && <Text style={ui.small}>
           Nursery · +{Number(nursery.effects.unit_labor) * labor.multiplier} Labor/turn for cocoons
         </Text>}
-        {localChamber(world, districts, gate, war.id) && <Text style={ui.small}>
-          War Chamber · +{Number(war.effects.military_labor) * labor.multiplier} Labor/turn for military cocoons
-        </Text>}
+        {trainer && <View style={{ gap: 4 }}>
+          <Text style={ui.small}>War Chamber · +{Number(war.effects.military_labor) * labor.multiplier} Labor/turn for military cocoons</Text>
+          <Text style={ui.body}>{trainer.rally ? `Rally to surface (${key(trainer.rally)})` : 'New soldiers hold in this chamber'}</Text>
+          <View style={ui.row}>
+            <Pressable accessibilityRole="button" style={ui.btn} onPress={() => onPickRally({ q: trainer.q, r: trainer.r })}>
+              <Text style={ui.btnTxt}>{trainer.rally ? 'Change rally' : 'Set rally'}</Text>
+            </Pressable>
+            {trainer.rally && <Pressable accessibilityRole="button" style={ui.btn}
+              onPress={() => order('set_rally', { chamber: { q: trainer.q, r: trainer.r }, to: null })}>
+              <Text style={ui.btnTxt}>Clear rally</Text>
+            </Pressable>}
+          </View>
+        </View>}
         {labor.royal && <Text style={ui.small}>Royal Chamber occupied · production halted</Text>}
         {labor.tunnels && !labor.royal && <Text style={ui.small}>Hostile in nest tunnels · {productionRules.tunnel_multiplier * 100}% Labor</Text>}
         {labor.tree && <Text style={ui.small}>Hostile at Great Tree · {productionRules.great_tree_multiplier * 100}% Labor</Text>}

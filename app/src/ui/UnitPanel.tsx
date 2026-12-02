@@ -22,6 +22,8 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
   const hp = active.reduce((s, m) => s + m.hp, 0);
   const mx = active.reduce((s, m) => s + memberDef(m).hp, 0);
   const jobs = [...new Set(active.map(jobOf))];
+  const rallies = [...new Set(active.flatMap(m => m.data.rally ? [`(${m.data.rally.to.q}, ${m.data.rally.to.r})`] : []))];
+  const statuses = [...new Set(active.map(m => m.data.rally ? 'Rallying' : JOB_LABEL[jobOf(m)]))];
   const trail = active.some((m) => m.data.trail);
   const gatherers = active.some((m) => memberDef(m).role === 'worker');
   const loads = new Map<string, number>();
@@ -50,9 +52,13 @@ export function UnitPanel({ colony, members, castes, onToggleCaste, onJob, onTra
         })}
       </View>
       <Text style={styles.status}>
-        {active.length ? `${Number(mp.toFixed(2))} move${mp === 1 ? '' : 's'} · ${jobs.map((j) => JOB_LABEL[j]).join('/')} · HP ${Math.round((100 * hp) / Math.max(mx, 1))}%${trail ? ' · laying trail' : ''}` : 'Royal Chamber'}
+        {active.length ? `${Number(mp.toFixed(2))} move${mp === 1 ? '' : 's'} · ${statuses.join('/')} · HP ${Math.round((100 * hp) / Math.max(mx, 1))}%${trail ? ' · laying trail' : ''}` : 'Royal Chamber'}
         {at.layer === 1 ? ' · underground' : ''}
       </Text>
+      {rallies.length > 0 && <View style={ui.row}>
+        <Text style={styles.hint}>Rallying to {rallies.join(', ')}</Text>
+        <Btn label="Hold here" onPress={() => onJob('hold')} />
+      </View>}
       {loads.size > 0 && <Text style={styles.hint}>Cargo: {[...loads].map(([load, n]) => `${n} × ${load}`).join(' / ')}</Text>}
       <Text style={styles.hint}>{hint}</Text>
       {active.length > 0 && (

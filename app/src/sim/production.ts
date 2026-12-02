@@ -266,7 +266,13 @@ export function advanceProduction(w: World, onHatch?: (colony: string, caste: st
         if (head.cocoon) {
           const member = c.addMember(head.cocoon.caste);
           Object.assign(member, head.site);
-          if (caste(member.caste).training_chamber) member.data.job = 'hold';
+          if (caste(member.caste).training_chamber) {
+            member.data.job = 'hold';
+            const trainer = w.map.get(head.site, Layer.UNDERGROUND);
+            if (trainer?.chamber === 'war_chamber' && trainer.owner === c.id && trainer.rally) {
+              member.data.rally = { exit: { q: gate.q, r: gate.r }, to: { ...trainer.rally } };
+            }
+          }
           onHatch?.(c.id, member.caste);
         } else finishChamber(w, c, head.chamber, head.site);
         queue.shift();

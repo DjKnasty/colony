@@ -29,7 +29,7 @@ import { UnitPanel } from './ui/UnitPanel';
 import { ui } from './ui/theme';
 
 const DEBUG_TAPS = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
-type Mode = { kind: 'normal' } | { kind: 'dig' } | { kind: 'build'; chamber: string };
+type Mode = { kind: 'normal' } | { kind: 'dig' } | { kind: 'build'; chamber: string } | { kind: 'rally'; chamber: Hex };
 type Panel =
   | { kind: 'none' } | { kind: 'nest'; larva?: number; chambers?: boolean } | { kind: 'tech' } | { kind: 'menu' }
   | { kind: 'battle'; from: HexOnLayer; to: HexOnLayer; castes: string[] | undefined; preview: BattleResult }
@@ -104,6 +104,14 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         return;
       }
       const at: HexOnLayer = { ...h, layer };
+      if (mode.kind === 'rally') {
+        const result = game.order('set_rally', { chamber: mode.chamber, to: at });
+        if (!result.ok) return say(String(result.error));
+        setMode({ kind: 'normal' });
+        setSelected(h);
+        say('Rally destination set for future hatches');
+        return;
+      }
       if (mode.kind === 'dig') {
         if (layer === Layer.UNDERGROUND && digSites.some((d) => d.q === h.q && d.r === h.r)) {
           const r = game.order('dig', { at: { q: h.q, r: h.r } });
@@ -164,6 +172,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   let info = describeHex(world, selected, layer);
   if (mode.kind === 'dig') info = `Tap an amber hex to dig (${digsLeft(me)} left). Tap elsewhere to stop.`;
   else if (mode.kind === 'build') info = `Tap a gold tunnel to build the ${chambers[mode.chamber].name}.`;
+  else if (mode.kind === 'rally') info = 'Tap a surface hex for future hatches from this chamber.';
   else if (!selected) info = layer === Layer.SURFACE ? 'Tap your ants to command them. ⬇ Nest shows your tunnels.' : 'Your nest: Royal Chamber, tunnels and chambers.';
 
   const bugInfo = `build ${BUILD} · seed ${world.seed} · turn ${world.turn} · ${world.colonyList().length} colonies · AI ${aiLevel(world)} · ${me.faction.name} · ${Platform.OS}${world.gameId ? ` · game ${world.gameId}` : ''}`;
@@ -190,6 +199,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       <Toast text={toast.text} stamp={toast.stamp} bottom={insets.bottom + 200} />
       <View style={styles.bottomCol} pointerEvents="box-none">
         <View style={styles.fabs} pointerEvents="box-none">
+          {mode.kind === 'rally' && <Fab label="Cancel" onPress={() => setMode({ kind: 'normal' })} />}
           <Fab label={'🐜\nNest'} onPress={() => setPanel({ kind: 'nest' })} />
           <Fab label={'💡\nTech'} badge={techPick ? '!' : undefined} onPress={() => setPanel({ kind: 'tech' })} style={{ marginLeft: 10 }} />
         </View>
@@ -215,7 +225,10 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
           resolving={game.resolving}
           info={group && members.length && mode.kind === 'normal' ? describeHex(world, group, group.layer).split('\n')[0] : info}
           endLabel={game.over ? 'Results' : undefined}
-          onToggleLayer={() => setLayer((l) => (l === Layer.SURFACE ? Layer.UNDERGROUND : Layer.SURFACE))}
+          onToggleLayer={() => {
+            if (mode.kind === 'rally') setMode({ kind: 'normal' });
+            setLayer(l => l === Layer.SURFACE ? Layer.UNDERGROUND : Layer.SURFACE);
+          }}
           onEndTurn={() => {
             if (game.over) {
               setEndHidden(false);
@@ -236,6 +249,12 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
             const r = game.order('queue_brood', { caste: c, larva: panel.larva });
             if (r.ok && panel.larva !== undefined) setPanel({ kind: 'none' });
             if (!r.ok) say(String(r.error));
+          }}
+          onPickRally={chamber => {
+            clearSel();
+            setPanel({ kind: 'none' });
+            setLayer(Layer.SURFACE);
+            setMode({ kind: 'rally', chamber });
           }}
           onProduction={(type, payload) => {
             const r = game.order(type, payload);

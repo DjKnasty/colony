@@ -57,7 +57,7 @@ export interface ColonyMember {
   /** worker forage target node id */
   target: string;
   /** free-form per-member data for future systems (formation, xp, path, movement points...) */
-  data: Record<string, unknown> & { cargo?: { resource: string; amount: number }; shipment?: Shipment };
+  data: Record<string, unknown> & { cargo?: { resource: string; amount: number }; shipment?: Shipment; rally?: { exit: Hex; to: Hex } };
 }
 
 export function makeMember(id: string, casteId: string): ColonyMember {

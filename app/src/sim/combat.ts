@@ -220,6 +220,7 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
       m.data.struck_turn = world.turn;
     }
     m.data.mp_used = maxMP(m, c);
+    delete m.data.rally;
     if (m.data.job === 'forage' || m.data.job === undefined) m.data.job = 'hold';
   }
   if (res.advanced) {

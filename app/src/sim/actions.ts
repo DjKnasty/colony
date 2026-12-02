@@ -12,7 +12,10 @@ registerOrder('set_job', (_w, c, p) => {
   if (!g.length) return { ok: false, error: 'no group there' };
   const assigned = job === 'tend' ? g.filter(m => memberRole(m) === 'worker' && !m.data.cargo) : g;
   if (!assigned.length) return { ok: false, error: 'Tend needs an empty worker' };
-  for (const m of assigned) m.data.job = job;
+  for (const m of assigned) {
+    delete m.data.rally;
+    m.data.job = job;
+  }
   return { ok: true };
 });
 
