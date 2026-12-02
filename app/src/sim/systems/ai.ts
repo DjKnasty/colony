@@ -370,7 +370,7 @@ function tryAttack(world: World, c: Colony, at: HexOnLayer, members: ColonyMembe
 
 function campaignSignal(world: World, c: Colony, foe: Colony): boolean {
   const plan = c.faction.ai?.plan;
-  if (!plan || (c.countByCaste()[plan.opening_unit] ?? 0) < plan.muster) return false;
+  if (!plan) return false;
   switch (plan.signal) {
     case 'mass': return true;
     case 'garden': return c.chamberCount('fungus_garden') > 0 && !c.flags.blight &&
@@ -418,6 +418,7 @@ function army(world: World, c: Colony, foe: Colony) {
   let myStr = strength(mine);
   const foeStr = armyStrength(foe);
   const near = threats(world, c).filter(isSoldier);
+  const nearbyStrength = strength(near);
   let attacking = (c.flags.attacking ?? 0) > 0;
   // draft surplus gatherers that fight (Media Cutters, Foragers with attack >= 1)
   const gatherers = c.living().filter((m) => memberRole(m) === 'worker' && m.caste !== 'replete' && memberDef(m).attack >= 1 && !m.data.draft);
@@ -438,31 +439,48 @@ function army(world: World, c: Colony, foe: Colony) {
   const g = AGGRESSION[aiLevel(world)];
   const upkeep = c.upkeepPerTurn();
   const foodDays = c.ledger.turnsOfFood((upkeep.protein ?? 0) + (upkeep.sugar ?? 0));
-  const supplied = foodDays >= (c.faction.ai?.plan.food_turns ?? 2);
-  const prepared = supplied && campaignSignal(world, c, foe);
-  const defenders = foe.living().filter(m => isSoldier(m) && nearNest(world, m, foe));
-  const opportunity = !defenders.length && mine.length >= 4 && world.turn >= g.earliest &&
-    myStr > g.ratio * strength(near) && (supplied || closeTo(c, foe));
+  const plan = c.faction.ai?.plan;
+  const supplied = foodDays >= (plan?.food_turns ?? 2);
+  const mustered = !!plan && (c.countByCaste()[plan.opening_unit] ?? 0) >= plan.muster;
+  const prepared = supplied && mustered && campaignSignal(world, c, foe);
+  const enemyArmy = foe.living().filter(isSoldier);
+  const defenders = enemyArmy.filter(m => nearNest(world, m, foe));
   const vs = foeStr * g.ratio;
+  const clearlyStronger = myStr >= vs * 1.5;
+  // Compare the guard at the objective and the force approaching our gate
+  // separately. Distant foragers cannot defend either entrance this turn.
+  const incoming = enemyArmy.filter(m => m.layer === Layer.SURFACE && distance(m, c.entrance) < distance(m, foe.entrance));
+  const defendingStrength = g.ratio * strength(defenders);
+  const canOverrun = myStr >= defendingStrength * 1.5;
+  const exposed = !defenders.length || (defenders.length < enemyArmy.length && canOverrun);
+  const safeToLeave = myStr > g.ratio * Math.max(nearbyStrength, strength(incoming));
+  const underPressure = c.starvingTurns > 0 || isBesieged(world, c);
+  const opportunity = safeToLeave && (
+    (mine.length >= 4 && world.turn >= g.earliest && (exposed || (mustered && clearlyStronger))) ||
+    (underPressure && mine.length >= 3 && (exposed || clearlyStronger))
+  );
+  // A planned opening against a larger garrison on Guard needs the same
+  // strength advantage as an ordinary early attack.
+  const guards = defenders.filter(m => jobOf(m) === 'guard');
   const ready =
     opportunity ||
-    (prepared && world.turn >= g.earliest && mine.length >= 3 && myStr >= g.ratio * strength(defenders) &&
-      myStr >= vs * 0.85) ||
-    (foeSoldiers === 0 && mine.length >= 3 && myStr >= vs * 1.5 && world.turn >= g.rushFrom) ||
-    (world.turn >= g.earliest && mine.length >= 6 && myStr >= vs * 1.5) ||
+    (prepared && world.turn >= g.earliest && mine.length >= 3 && myStr >= defendingStrength &&
+      (mine.length >= guards.length || clearlyStronger) && myStr >= vs * 0.85) ||
+    (foeSoldiers === 0 && mine.length >= 3 && clearlyStronger && world.turn >= g.rushFrom) ||
+    (world.turn >= g.earliest && mine.length >= 6 && clearlyStronger) ||
     (world.turn >= g.late && mine.length >= 5 && myStr >= vs * 0.95) ||
     (world.turn >= g.endgame && mine.length >= 4 && myStr >= vs * 0.7) ||
     (mine.length >= 4 && myStr >= vs * 3 && world.turn >= g.rushFrom);
-  // A tempting opening across the map still needs provisions for the march.
-  if (!attacking && ready && (supplied || closeTo(c, foe))) {
+  if (!attacking && ready) {
     attacking = true;
     c.flags.attack_str = Math.round(myStr);
   }
-  if (myStr < (c.flags.attack_str ?? 0) * 0.35 || (c.starvingTurns > 0 && foodDays < 1 && !closeTo(c, foe))) attacking = false; // collapse: fall back and rebuild
+  const hungryRetreat = c.starvingTurns > 0 && foodDays < 1 && !canOverrun && !clearlyStronger && !closeTo(c, foe);
+  if (myStr < (c.flags.attack_str ?? 0) * 0.35 || hungryRetreat) attacking = false;
   c.flags.attacking = attacking ? 1 : 0;
   if (!attacking) delete c.flags.attack_str;
   // only real raids pull the field army home; lone spies/scouts are the garrison's job
-  const defending = near.length > 0 && strength(near) > (rivalsAlive > 1 ? 0 : Math.max(4, 0.2 * myStr));
+  const defending = near.length > 0 && nearbyStrength > (rivalsAlive > 1 ? 0 : Math.max(4, 0.2 * myStr));
   const gate = onLayer(c.entrance, Layer.SURFACE);
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
@@ -480,7 +498,7 @@ function army(world: World, c: Colony, foe: Colony) {
     // other parties together when an enemy army threatens our own capital.
     const defendHere = defending && !(attacking && nearNest(world, grp[0], foe));
     if (defendHere) {
-      const defensiveTile = screen && grp.length >= near.length ? screen : home;
+      const defensiveTile = screen && strength(grp) >= strength(near) ? screen : home;
       const end = stepToward(world, c, at, grp, defensiveTile, cache);
       for (const m of grp) m.data.job = 'guard';
       // A guard can thin the attacking force while keeping its defended hex.
