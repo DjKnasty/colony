@@ -322,7 +322,7 @@ function army(world: World, c: Colony, foe: Colony) {
   let mine = c.living().filter(isSoldier);
   let myStr = strength(mine);
   const foeStr = armyStrength(foe);
-  const near = threats(world, c);
+  const near = threats(world, c).filter(isSoldier);
   let attacking = (c.flags.attacking ?? 0) > 0;
   // draft surplus gatherers that fight (Media Cutters, Foragers with attack >= 1)
   const gatherers = c.living().filter((m) => memberRole(m) === 'worker' && m.caste !== 'replete' && memberDef(m).attack >= 1 && !m.data.draft);
@@ -360,24 +360,29 @@ function army(world: World, c: Colony, foe: Colony) {
   const gate = onLayer(c.entrance, Layer.SURFACE);
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
+  const breached = near.some(m => m.layer === Layer.UNDERGROUND && world.map.get(m, m.layer)?.owner === c.id);
+  const home = breached ? onLayer(c.royal, Layer.UNDERGROUND) : gate;
   for (const { at, members: grp } of soldierGroups(c)) {
+    // A party already at the target nest can exploit an opening there. Rally
+    // other parties together when an enemy army threatens our own capital.
+    const defendHere = defending && !(attacking && nearNest(world, grp[0], foe));
+    if (defendHere) {
+      const end = stepToward(world, c, at, grp, home, cache);
+      for (const m of grp) m.data.job = 'guard';
+      // A sortie from the defended hex would open it to the next enemy party.
+      if (hkey(end) !== hkey(home)) tryAttack(world, c, end, grp, false);
+      continue;
+    }
     const keep = grp.filter((m) => m.data.garrison);
     const members = grp.filter((m) => !m.data.garrison);
     if (keep.length) garrison(world, c, at, keep, cache);
     if (!members.length) continue;
-    if (tryAttack(world, c, at, members, attacking, foe)) continue;
-    let target: HexOnLayer;
-    if (defending) {
-      const t = near.slice().sort((a, b) => distance(a, at) - distance(b, at))[0];
-      target = { q: t.q, r: t.r, layer: t.layer };
-    } else if (attacking) target = foeRoyal;
-    else target = gate;
-    for (const m of members) m.data.job = attacking || defending ? 'hold' : 'muster';
+    const target = attacking ? foeRoyal : gate;
+    for (const m of members) m.data.job = attacking ? 'hold' : 'muster';
     if (members.every((m) => mpLeft(m, c) <= 0)) continue;
     const end = stepToward(world, c, at, members, target, cache);
-    const moved = c.living().filter((m) => members.includes(m));
-    tryAttack(world, c, end, moved, attacking, foe);
-    if (!attacking && !defending && hkey(end) === hkey(gate)) for (const m of moved) m.data.job = 'guard';
+    tryAttack(world, c, end, members, attacking, foe);
+    if (!attacking && hkey(end) === hkey(gate)) for (const m of members) m.data.job = 'guard';
   }
 }
 
