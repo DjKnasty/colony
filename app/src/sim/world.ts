@@ -2,10 +2,11 @@
  * World: the complete, serializable state of one match (port of entities/world.gd).
  * Save/load and multiplayer sync are just world.toJSON() / World.fromJSON().
  */
-import { Colony, ResourceNode } from './entities';
+import { Colony, ResourceNode, structuredCloneJSON } from './entities';
 import { Hex, Layer, eq } from './hex';
 import { HexMap } from './map';
 import { Order } from './orders';
+import type { TurnReport } from './simulation';
 import { Phase } from './phases';
 
 /** 3 = M1 gameplay + 2-5 colonies. Older saves are from pre-gameplay builds and are not loaded. */
@@ -27,6 +28,8 @@ export class World {
   turn = 1;
   phase: Phase = Phase.DAWN;
   tick = 0;
+  /** Exists from End Turn until Dusk commits. phase points to the next phase to run. */
+  activeReport?: TurnReport;
   /** bumps every resolved turn (optimistic concurrency for cloud saves) */
   stateVersion = 0;
   map = new HexMap();
@@ -42,6 +45,10 @@ export class World {
   flags: Record<string, number> = {};
   /** what happened since the last turn report (battles, events); moved into the report at DUSK */
   log: LogEntry[] = [];
+
+  get turnInProgress(): boolean {
+    return this.phase !== Phase.DAWN || !!this.activeReport;
+  }
 
   logEvent(e: Omit<LogEntry, 'turn'>): void {
     this.log.push({ turn: this.turn, ...e });
@@ -63,6 +70,7 @@ export class World {
     return {
       schema_version: SCHEMA_VERSION, game_id: this.gameId, seed: this.seed,
       turn: this.turn, phase: this.phase, tick: this.tick, state_version: this.stateVersion,
+      ...(this.activeReport && { active_report: structuredCloneJSON(this.activeReport) }),
       map: this.map.toJSON(),
       colonies: this.colonyList().map((c) => c.toJSON()),
       resource_nodes: Object.values(this.nodes).map((n) => ({ ...n })),
@@ -81,6 +89,7 @@ export class World {
     w.turn = d.turn ?? 1;
     w.phase = d.phase ?? Phase.DAWN;
     w.tick = d.tick ?? 0;
+    if (d.active_report) w.activeReport = structuredCloneJSON(d.active_report);
     w.stateVersion = d.state_version ?? 0;
     w.map = HexMap.fromJSON(d.map);
     for (const cd of d.colonies ?? []) {

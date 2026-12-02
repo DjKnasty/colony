@@ -46,6 +46,8 @@ export interface ColonyReport {
 }
 export interface TurnReport {
   turn: number;
+  /** Older mid-turn saves omitted prior phase counters and ledger flow. */
+  partial?: boolean;
   colonies: Record<string, ColonyReport>;
   log: LogEntry[];
   winner: string | null;
@@ -68,7 +70,32 @@ export class Simulation {
   readonly hooks: Record<Phase, PhaseHook[]> = { 0: [], 1: [], 2: [], 3: [], 4: [] };
   report: TurnReport = { turn: 0, colonies: {}, log: [], winner: null };
 
-  constructor(public world: World) {}
+  constructor(public world: World) {
+    if (world.activeReport) {
+      this.report = world.activeReport;
+      for (const c of world.colonyList()) {
+        const flow = this.report.colonies[c.id]?.flow;
+        if (flow) c.ledger.turnFlow = flow;
+      }
+    } else if (world.phase !== Phase.DAWN) {
+      this.prepareTurn();
+      this.report.partial = true;
+      for (const c of world.colonyList()) this.initColonyReport(c);
+    }
+  }
+
+  /** Also records an End Turn accepted just before the phone backgrounds at Dawn. */
+  prepareTurn(): void {
+    this.report = { turn: this.world.turn, colonies: {}, log: [], winner: null };
+    this.world.activeReport = this.report;
+  }
+
+  private initColonyReport(c: Colony): void {
+    this.report.colonies[c.id] = {
+      hatched: [], died: [], laid: 0, research: [], gathered: 0, garden: 0,
+      besieged: false, flow: c.ledger.turnFlow,
+    };
+  }
 
   addPhaseHook(phase: Phase, hook: PhaseHook): void {
     this.hooks[phase].push(hook);
@@ -91,16 +118,17 @@ export class Simulation {
     }
     if (phase === Phase.DUSK) this.phaseDusk();
     for (const h of this.hooks[phase]) h(this);
-    this.events.emit('phaseResolved', w.turn, phase);
+    const finished = w.turn;
     if (phase === Phase.DUSK) {
-      const finished = w.turn;
+      delete w.activeReport;
       w.turn += 1;
       w.stateVersion += 1;
       w.phase = Phase.DAWN;
-      this.events.emit('turnEnded', finished, this.report);
     } else {
       w.phase = (phase + 1) as Phase;
     }
+    this.events.emit('phaseResolved', finished, phase);
+    if (phase === Phase.DUSK) this.events.emit('turnEnded', finished, this.report);
   };
 
   /** Resolve phases until the current turn ends (tests, AI fast-forward). */
@@ -116,11 +144,11 @@ export class Simulation {
 
   // ---------------------------------------------------------------------------
   private beginTurn(): void {
-    this.report = { turn: this.world.turn, colonies: {}, log: [], winner: null };
+    if (!this.world.activeReport) this.prepareTurn();
     for (const c of this.world.colonyList()) {
       c.ledger.quantize();
       c.ledger.resetTurnFlow();
-      this.report.colonies[c.id] = { hatched: [], died: [], laid: 0, research: [], gathered: 0, garden: 0, besieged: false };
+      this.initColonyReport(c);
     }
     this.events.emit('turnStarted', this.world.turn);
   }

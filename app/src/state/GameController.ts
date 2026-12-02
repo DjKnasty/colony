@@ -62,6 +62,10 @@ export class GameController {
       saveAll(this.world).catch(() => {});
     });
     this.sim.events.on('victory', (id) => this.events.emit('victory', id));
+    if (world.turnInProgress) {
+      this.tick.requestEndTurn(world.phase);
+      this.startLoop();
+    }
     this.bump();
   }
 
@@ -145,7 +149,12 @@ export class GameController {
 
   endTurn(): void {
     if (this.over || !this.tick.requestEndTurn()) return;
+    this.sim.prepareTurn();
+    this.startLoop();
     this.bump();
+  }
+
+  private startLoop(): void {
     this.lastT = 0;
     const loop = (t: number) => {
       const dt = this.lastT ? (t - this.lastT) / 1000 : 1 / 60;
