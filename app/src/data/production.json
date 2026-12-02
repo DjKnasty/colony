@@ -2,5 +2,10 @@
   "queue_limit": 5,
   "pause_turns": 10,
   "queen_labor": 2,
-  "tend_labor": 1
+  "tend_labor": 1,
+  "feed_honeydew": 2,
+  "feed_labor": 1,
+  "tunnel_multiplier": 0.5,
+  "royal_chamber_multiplier": 0,
+  "great_tree_multiplier": 0.75
 }
