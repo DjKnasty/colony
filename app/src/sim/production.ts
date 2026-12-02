@@ -2,7 +2,7 @@ import rules from '../data/production.json';
 import { caste, chamber, chambers, factionHasRule } from './defs';
 import { Colony, memberRole } from './entities';
 import { Hex, Layer, eq, key, neighbors } from './hex';
-import { SUGAR } from './ledger';
+import { Larva, SUGAR } from './ledger';
 import { Phase } from './phases';
 import { jobOf } from './jobs';
 import type { HexTile, NestProject } from './map';
@@ -134,9 +134,11 @@ export function projectOption(w: World, c: Colony, gate: HexTile, id: string, si
     return { reason: 'Unavailable project' };
   }
   if ((gate.projects?.length ?? 0) >= rules.queue_limit) return { reason: 'Queue full' };
-  const pending = nestEntrances(w, c).reduce((n, g) => n + (g.projects ?? []).filter(p => !p.cocoon && p.chamber === id).length, 0);
-  if (c.chamberCount(id) + pending >= def.max) return { reason: 'Already built or queued' };
   const districts = nestDistricts(w, c);
+  const gates = def.per_nest ? [gate] : nestEntrances(w, c);
+  const built = def.per_nest ? Number(!!localChamber(w, districts, gate, id)) : c.chamberCount(id);
+  const pending = gates.reduce((n, g) => n + (g.projects ?? []).filter(p => !p.cocoon && p.chamber === id).length, 0);
+  if (built + pending >= def.max) return { reason: 'Already built or queued' };
   const free = chamberSites(w, c).find(t => districts.get(key(t)) === gate && (!site || eq(t, site)));
   return free ? { reason: '', site: { q: free.q, r: free.r } } : { reason: 'Dig a free tunnel in this nest' };
 }
@@ -154,22 +156,34 @@ export function queueProject(w: World, c: Colony, at: Hex, id: string, site?: He
   return { ok: true };
 }
 
+export function nestBroodOptions(w: World, c: Colony, larva?: Larva) {
+  const districts = nestDistricts(w, c);
+  const gate = larva && districts.get(key(larva));
+  return broodOptions(c, id => !!gate && !!localChamber(w, districts, gate, id)).map(option => {
+    if (!option.caste.labor || !option.ok) return option;
+    const why = !gate ? 'Choose a larva in an owned nest'
+      : (gate.projects?.length ?? 0) >= rules.queue_limit ? 'Queue full' : '';
+    return { ...option, ok: !why, why };
+  });
+}
+
 registerOrder('queue_brood', (w, c, payload) => {
   const id = String(payload.caste);
   const selected = payload.larva;
   const larva = selected === undefined ? c.ledger.larvae[0] : c.ledger.larvae.find(l => l.id === selected);
   if (!larva) return { ok: false, error: 'No available larva' };
-  const opt = broodOptions(c).find(o => o.caste.id === id);
+  // Legacy castes keep their paid timer and have no trainer or Labor slot to find.
+  if (!c.faction.castes.includes(id) || !caste(id).labor) return raiseBrood(c, id, larva.id);
+  const opt = nestBroodOptions(w, c, larva).find(o => o.caste.id === id);
   if (!opt?.ok) return { ok: false, error: opt?.why || 'Unavailable caste' };
-  if (!opt.caste.labor) return raiseBrood(c, id, larva.id);
   const districts = nestDistricts(w, c);
   const gate = districts.get(key(larva));
   if (!gate) return { ok: false, error: 'Choose a larva in an owned nest' };
   const queue = gate.projects ?? [];
-  if (queue.length >= rules.queue_limit) return { ok: false, error: 'Queue full' };
-  const site = { q: larva.q, r: larva.r };
-  const tile = w.map.get(site, Layer.UNDERGROUND);
-  if (!tile?.chamber) return { ok: false, error: 'Larva needs a brood chamber' };
+  const trainer = opt.caste.training_chamber;
+  const tile = trainer ? localChamber(w, districts, gate, trainer) : w.map.get(larva, Layer.UNDERGROUND);
+  if (!tile?.chamber) return { ok: false, error: trainer ? `Needs ${chamber(trainer).name} in this nest` : 'Larva needs a brood chamber' };
+  const site = { q: tile.q, r: tile.r };
   c.ledger.takeLarva(larva.id);
   const project: NestProject = { chamber: tile.chamber, site, progress: 0, cocoon: { larva, caste: id } };
   queue.push(project);
@@ -229,23 +243,30 @@ export function advanceProduction(w: World, onHatch?: (colony: string, caste: st
       let available = labor.amount + (gate.laborOverflow ?? 0);
       let unitBonus = localChamber(w, districts, gate, 'nursery')
         ? Number(chamber('nursery').effects.unit_labor) * labor.multiplier : 0;
+      let militaryBonus = localChamber(w, districts, gate, 'war_chamber')
+        ? Number(chamber('war_chamber').effects.military_labor) * labor.multiplier : 0;
       while (queue.length) {
         const head = queue[0];
         if (!activate(w, c, head)) break;
         const required = projectDef(head).labor!;
-        const bonus = head.cocoon ? Math.min(unitBonus, required - head.progress) : 0;
-        const applied = Math.min(available, required - head.progress - bonus);
-        if (!(applied + bonus)) break;
+        // Spend the most restricted Labor first. Only general Labor can carry into a building.
+        const remaining = required - head.progress;
+        const military = head.cocoon && caste(head.cocoon.caste).training_chamber === 'war_chamber'
+          ? Math.min(militaryBonus, remaining) : 0;
+        const unit = head.cocoon ? Math.min(unitBonus, remaining - military) : 0;
+        const applied = Math.min(available, remaining - military - unit);
+        if (!(applied + military + unit)) break;
         delete gate.laborOverflow;
-        unitBonus -= bonus;
-        head.progress += bonus;
-        head.progress += applied;
+        militaryBonus -= military;
+        unitBonus -= unit;
+        head.progress += applied + military + unit;
         head.worked = true;
         available -= applied;
         if (head.progress < required) break;
         if (head.cocoon) {
           const member = c.addMember(head.cocoon.caste);
           Object.assign(member, head.site);
+          if (caste(member.caste).training_chamber) member.data.job = 'hold';
           onHatch?.(c.id, member.caste);
         } else finishChamber(w, c, head.chamber, head.site);
         queue.shift();

@@ -95,7 +95,7 @@ export function broodTurns(c: Colony, casteId: string): number {
 }
 
 /** Castes this colony can raise right now, with the reason if not. */
-export function broodOptions(c: Colony): { caste: CasteDef; ok: boolean; why: string; turns: number }[] {
+export function broodOptions(c: Colony, hasTrainer: (id: string) => boolean = id => c.chamberCount(id) > 0): { caste: CasteDef; ok: boolean; why: string; turns: number }[] {
   return c.faction.castes
     .filter((id) => caste(id).role !== 'royal')
     .map((id) => {
@@ -105,6 +105,7 @@ export function broodOptions(c: Colony): { caste: CasteDef; ok: boolean; why: st
       const needs = casteExtra<string>(d, 'requires_chamber', '');
       if (c.living().length < minPop) why = `needs ${minPop} pop`;
       else if (needs && c.chamberCount(needs) < 1) why = `needs ${chamber(needs).name}`;
+      else if (d.training_chamber && !hasTrainer(d.training_chamber)) why = `needs ${chamber(d.training_chamber).name} in this nest`;
       else if (!c.ledger.canAfford(d.cost as Record<string, number>)) why = c.ledger.get(LARVAE) < (d.cost.larvae ?? 0) ? 'no larvae' : 'too costly';
       return { caste: d, ok: !why, why, turns: broodTurns(c, id) };
     });

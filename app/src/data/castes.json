@@ -275,10 +275,12 @@
    },
    "cost": {
     "larvae": 1,
-    "protein": 3,
-    "sugar": 2
+    "protein": 2,
+    "sugar": 1
    },
    "mature_turns": 3,
+   "labor": 6,
+   "training_chamber": "war_chamber",
    "tags": [
     "cleave",
     "shock"
