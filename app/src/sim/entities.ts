@@ -45,6 +45,10 @@ export interface Shipment {
   path: Hex[];
 }
 
+export type BroodCargo = { victim: string; broodId: number } & (
+  { kind: 'larva' } | { kind: 'cocoon'; caste: string }
+);
+
 export interface ColonyMember {
   id: string;
   caste: string;
@@ -57,7 +61,7 @@ export interface ColonyMember {
   /** worker forage target node id */
   target: string;
   /** free-form per-member data for future systems (formation, xp, path, movement points...) */
-  data: Record<string, unknown> & { cargo?: { resource: string; amount: number }; shipment?: Shipment; rally?: { exit: Hex; to: Hex } };
+  data: Record<string, unknown> & { cargo?: { resource: string; amount: number }; shipment?: Shipment; broodCargo?: BroodCargo; lastBroodRaid?: number; rally?: { exit: Hex; to: Hex } };
 }
 
 export function makeMember(id: string, casteId: string): ColonyMember {
@@ -76,7 +80,12 @@ export function placeMember(m: ColonyMember, c: Hex, layer: Layer): void {
 /** TODO(combat, GDD 6.2): armor vs bite, spray vs armor, sting pierces. */
 export function takeDamage(m: ColonyMember, amount: number, _damageType = 'bite'): void {
   m.hp -= Math.max(0, amount - memberDef(m).defense * 0.5);
-  if (m.hp <= 0) m.state = MemberState.DEAD;
+  if (m.hp <= 0) markDead(m);
+}
+
+export function markDead(m: ColonyMember): void {
+  m.state = MemberState.DEAD;
+  delete m.data.broodCargo;
 }
 
 // --- Colony -------------------------------------------------------------------

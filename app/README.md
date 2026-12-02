@@ -31,6 +31,12 @@ Feed the Brood costs 2 honeydew and adds 1 Labor at the selected nest for the cu
 
 During the Colony phase, a living rival underground in the nest halves its new Labor. A living rival on the surface Great Tree multiplies new Labor by 0.75 at every opposing nest. Each penalty applies once regardless of unit count. Together they yield 37.5% of normal output, including fractional Labor. A rival in the nest’s Royal Chamber halts work entirely. Accumulated project progress and completion overflow remain available when the chamber clears. Stored overflow enters production at its original value.
 
+## Brood raids
+
+Move a mobile unit into an enemy Royal Chamber or completed Nursery, then choose **Raid brood**, a carrier, and an individual larva or cocoon. Each unit can take one per turn and carry one at a time. Ordinary movement and enemy occupancy rules apply. A loaded unit can receive movement orders and fight. It must carry its brood underground to a friendly Royal Chamber or Nursery and use **Deliver brood**.
+
+A stolen cocoon leaves the victim’s queue immediately. The victim forfeits its payment, and the next project can start normally. A compatible cocoon enters the receiving queue at zero Labor and pays the receiver’s normal start cost. A larva or incompatible cocoon becomes a free larva in that chamber, subject to the larvae cap. A failed delivery leaves the brood aboard. Abandonment or the carrier’s death loses it. War Chamber cocoons stay in their military queue.
+
 ## Layout
 
 ```

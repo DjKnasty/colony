@@ -11,7 +11,7 @@
  */
 import { hasTag } from '../defs';
 import { hasEffect } from '../effects';
-import { MemberState, memberDef, memberRole } from '../entities';
+import { markDead, memberDef, memberRole } from '../entities';
 import { LAYERS, Layer } from '../hex';
 import { SUGAR } from '../ledger';
 import { groupAt } from '../movement';
@@ -62,7 +62,7 @@ export function flood(world: World): void {
       if (m.layer !== Layer.UNDERGROUND || memberRole(m) === 'royal') continue;
       m.hp -= FLOOD_DAMAGE;
       if (m.hp <= 0) {
-        m.state = MemberState.DEAD;
+        markDead(m);
         dead += 1;
       }
     }
@@ -89,7 +89,7 @@ export function flies(world: World): void {
       hit += 1;
       m.hp -= FLY_DAMAGE;
       if (m.hp <= 0) {
-        m.state = MemberState.DEAD;
+        markDead(m);
         dead += 1;
       }
     }

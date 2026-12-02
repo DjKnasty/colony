@@ -88,6 +88,7 @@ function forage(world: World, colony: Colony, cache: FieldCache): number {
   }
   let delivered = 0;
   for (const m of workers) {
+    if (m.data.broodCargo) continue;
     const at = onLayer(m, m.layer);
     if (m.data.shipment) {
       advanceShipment(world, colony, m, m.data.shipment);

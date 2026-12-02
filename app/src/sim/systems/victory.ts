@@ -5,7 +5,7 @@
  * if your own queen dies you lose at once. Safety net: at TURN_LIMIT the
  * highest score wins (GDD Score victory).
  */
-import { MemberState } from '../entities';
+import { markDead } from '../entities';
 import { Layer, distance } from '../hex';
 import { MATERIAL, PROTEIN, SUGAR } from '../ledger';
 import type { World } from '../world';
@@ -30,7 +30,7 @@ export function checkVictory(world: World): string | null {
     const others = world.colonyList().filter((o) => o.id !== c.id && !o.eliminated);
     const victor = killer && !killer.eliminated ? killer : others.sort((a, b) => distance(a.entrance, c.entrance) - distance(b.entrance, c.entrance))[0];
     // the fallen nest is captured: its tunnels take the victor's scent, survivors scatter
-    for (const m of c.living()) m.state = MemberState.DEAD;
+    for (const m of c.living()) markDead(m);
     let spoils = 0;
     if (victor) {
       for (const r of SPOILS) {

@@ -43,9 +43,11 @@ export class ResourceLedger {
     this.resetTurnFlow();
   }
 
-  lay(site: Hex): void {
-    this.larvae.push({ id: ++this.larvaSeq, q: site.q, r: site.r });
+  lay(site: Hex): Larva {
+    const larva = { id: ++this.larvaSeq, q: site.q, r: site.r };
+    this.larvae.push(larva);
     this.flow('income', LARVAE, 1);
+    return larva;
   }
 
   takeLarva(id: number): Larva | undefined {

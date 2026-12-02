@@ -6,7 +6,7 @@
  * nobody left to starve, the queen does.
  */
 import { chamberSum, techSum } from '../effects';
-import { Colony, MemberState, memberRole } from '../entities';
+import { Colony, markDead, memberRole } from '../entities';
 
 export const STARVE_AFTER_TURNS = 2;
 
@@ -30,7 +30,7 @@ export function applyUpkeep(c: Colony, besieged = false): string[] {
     if (pool.length) {
       pool.sort((a, b) => a.hp - b.hp || (a.id < b.id ? -1 : 1));
       const v = pool[0];
-      v.state = MemberState.DEAD;
+      markDead(v);
       v.hp = 0;
       dead.push(v.caste);
       c.stats.losses += 1;

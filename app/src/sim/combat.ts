@@ -21,7 +21,7 @@
  */
 import { caste, factionHasRule, hasTag } from './defs';
 import { bonus, hasEffect, techSum } from './effects';
-import { Colony, ColonyMember, MemberState, memberDef, memberRole } from './entities';
+import { Colony, ColonyMember, MemberState, markDead, memberDef, memberRole } from './entities';
 import { Layer, distance, neighbors } from './hex';
 import { jobOf } from './jobs';
 import { HexOnLayer, edges, enemyAt, groupAt, hkey, maxMP, moversAt, mpLeft } from './movement';
@@ -203,7 +203,7 @@ export function resolveAttack(world: World, colonyId: string, from: HexOnLayer, 
   // apply
   for (const f of [...A, ...D]) {
     f.m.hp = Math.max(0, Math.round(f.hp * 100) / 100);
-    if (f.m.hp <= 0) f.m.state = MemberState.DEAD;
+    if (f.m.hp <= 0) markDead(f.m);
   }
   // Only resolved casualties surrender their load. Overflow is lost with the carrier.
   for (const [fighters, captor] of [[A, foe.colony], [D, c]] as const) {

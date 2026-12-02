@@ -135,15 +135,39 @@ export function queueProject(w: World, c: Colony, at: Hex, id: string, site?: He
   return { ok: true };
 }
 
-export function nestBroodOptions(w: World, c: Colony, larva?: Larva) {
+export function nestBroodOptions(w: World, c: Colony, site?: Hex, carriedLarva = false) {
   const districts = nestDistricts(w, c);
-  const gate = larva && districts.get(key(larva));
-  return broodOptions(c, id => !!gate && !!localChamber(w, districts, gate, id)).map(option => {
+  const gate = site && districts.get(key(site));
+  return broodOptions(c, id => !!gate && !!localChamber(w, districts, gate, id), carriedLarva).map(option => {
     if (!option.caste.labor || !option.ok) return option;
     const why = !gate ? 'Choose a larva in an owned nest'
       : (gate.projects?.length ?? 0) >= rules.queue_limit ? 'Queue full' : '';
     return { ...option, ok: !why, why };
   });
+}
+
+/** Reserve a local larva, or register a delivered cocoon with a fresh owner-local ID after validation. */
+export function queueCocoon(w: World, c: Colony, id: string, source: { stock: Larva } | { delivery: Hex }) {
+  const at = 'stock' in source ? source.stock : source.delivery;
+  const opt = nestBroodOptions(w, c, at, 'delivery' in source).find(o => o.caste.id === id);
+  if (!opt?.ok) return { ok: false, error: opt?.why || 'Unavailable caste' };
+  const districts = nestDistricts(w, c);
+  const gate = districts.get(key(at));
+  if (!gate) return { ok: false, error: 'Choose a larva in an owned nest' };
+  const queue = gate.projects ?? [];
+  if (!opt.caste.labor) return { ok: false, error: 'This caste does not use a cocoon' };
+  const trainer = opt.caste.training_chamber;
+  const tile = trainer ? localChamber(w, districts, gate, trainer) : w.map.get(at, Layer.UNDERGROUND);
+  if (!tile?.chamber) return { ok: false, error: trainer ? `Needs ${chamber(trainer).name} in this nest` : 'Larva needs a brood chamber' };
+  const site = { q: tile.q, r: tile.r };
+  const idInStock = 'stock' in source ? source.stock.id : c.ledger.lay(at).id;
+  const larva = c.ledger.takeLarva(idInStock);
+  if (!larva) return { ok: false, error: 'No available larva' };
+  const project: NestProject = { chamber: tile.chamber, site, progress: 0, cocoon: { larva, caste: id } };
+  queue.push(project);
+  gate.projects = queue;
+  if (queue.length === 1) activate(w, c, project);
+  return { ok: true };
 }
 
 registerOrder('queue_brood', (w, c, payload) => {
@@ -153,22 +177,7 @@ registerOrder('queue_brood', (w, c, payload) => {
   if (!larva) return { ok: false, error: 'No available larva' };
   // Legacy castes keep their paid timer and have no trainer or Labor slot to find.
   if (!c.faction.castes.includes(id) || !caste(id).labor) return raiseBrood(c, id, larva.id);
-  const opt = nestBroodOptions(w, c, larva).find(o => o.caste.id === id);
-  if (!opt?.ok) return { ok: false, error: opt?.why || 'Unavailable caste' };
-  const districts = nestDistricts(w, c);
-  const gate = districts.get(key(larva));
-  if (!gate) return { ok: false, error: 'Choose a larva in an owned nest' };
-  const queue = gate.projects ?? [];
-  const trainer = opt.caste.training_chamber;
-  const tile = trainer ? localChamber(w, districts, gate, trainer) : w.map.get(larva, Layer.UNDERGROUND);
-  if (!tile?.chamber) return { ok: false, error: trainer ? `Needs ${chamber(trainer).name} in this nest` : 'Larva needs a brood chamber' };
-  const site = { q: tile.q, r: tile.r };
-  c.ledger.takeLarva(larva.id);
-  const project: NestProject = { chamber: tile.chamber, site, progress: 0, cocoon: { larva, caste: id } };
-  queue.push(project);
-  gate.projects = queue;
-  if (queue.length === 1) activate(w, c, project);
-  return { ok: true };
+  return queueCocoon(w, c, id, { stock: larva });
 });
 
 registerOrder('queue_project', (w, c, p) => queueProject(w, c, p.nest as Hex, String(p.project), p.site as Hex));
@@ -187,18 +196,25 @@ registerOrder('swap_projects', (w, c, p) => {
   return { ok: true };
 });
 
+/** Both theft and cancellation vacate the slot immediately. Only cancellation can refund a payment. */
+export function removeNestProject(w: World, c: Colony, gate: HexTile, index: number) {
+  const queue = gate.projects!;
+  queue.splice(index, 1);
+  if (!queue.length) {
+    delete gate.projects;
+    delete gate.laborOverflow;
+  } else if (index === 0) activate(w, c, queue[0]);
+}
+
 registerOrder('cancel_project', (w, c, p) => {
   const gate = ownedNest(w, c, p.nest);
   const queue = gate?.projects;
   const i = queue?.findIndex(item => matches(item, p.site)) ?? -1;
   if (!gate || !queue || i < 0) return { ok: false, error: 'Choose a queued project' };
-  const [item] = queue.splice(i, 1);
+  const item = queue[i];
   if (item.cocoon && !item.worked) c.ledger.returnLarva(item.cocoon.larva);
   if (item.paid && !item.worked) c.ledger.refund(item.paid);
-  if (!queue.length) {
-    delete gate.projects;
-    delete gate.laborOverflow;
-  } else if (i === 0) activate(w, c, queue[0]);
+  removeNestProject(w, c, gate, i);
   return { ok: true };
 });
 
