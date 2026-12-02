@@ -38,9 +38,17 @@ export class ResourceLedger {
   add(res: string, amount: number, _reason = ''): void {
     if (amount <= 0) return;
     let v = this.get(res) + amount;
-    if (res in this.caps) v = Math.min(v, this.caps[res]);
+    if (res in this.caps) v = Math.max(this.get(res), Math.min(v, this.caps[res]));
     this.amounts[res] = v;
     this.flow('income', res, amount);
+  }
+
+  /** Return the entire start payment, even when storage filled after the debit. */
+  refund(paid: Amounts): void {
+    for (const [res, amount] of Object.entries(paid)) {
+      this.amounts[res] = this.get(res) + amount;
+      this.flow('income', res, amount);
+    }
   }
 
   /** Deposit a physical load up to the storage cap and return what was accepted. */

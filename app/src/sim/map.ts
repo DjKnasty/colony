@@ -7,6 +7,19 @@ import { Noise2D } from './noise';
 
 export type TileFeature = '' | 'tunnel' | 'chamber';
 
+export interface NestProject {
+  chamber: string;
+  site: Hex;
+  progress: number;
+  paid?: Record<string, number>;
+  worked?: true;
+  expiresAt?: number;
+}
+
+function copyProject(p: NestProject): NestProject {
+  return { ...p, site: { ...p.site }, ...(p.paid && { paid: { ...p.paid } }) };
+}
+
 export interface HexTile {
   q: number;
   r: number;
@@ -26,6 +39,8 @@ export interface HexTile {
   /** chamber type built on this tile (e.g. "granary"); extension point for nest building */
   chamber?: string;
   convertFood?: true;
+  projects?: NestProject[];
+  laborOverflow?: number;
 }
 
 export const NOISE_FREQ = 0.11;
@@ -144,7 +159,7 @@ export class HexMap {
     const m = new HexMap();
     m.radius = d.radius;
     m.seed = d.seed;
-    for (const t of d.surface ?? []) m.layers[Layer.SURFACE][key(t)] = { ...t, scent: { ...t.scent } };
+    for (const t of d.surface ?? []) m.layers[Layer.SURFACE][key(t)] = { ...t, scent: { ...t.scent }, ...(t.projects && { projects: t.projects.map(copyProject) }) };
     for (const t of d.underground ?? []) {
       const tile = { ...t, scent: { ...t.scent } };
       if (tile.chamber === 'guard_post') {
@@ -168,6 +183,8 @@ export function makeTile(c: Hex, layer: Layer, biome: string, h: number): HexTil
 function tileJSON(t: HexTile): HexTile {
   const o: HexTile = { q: t.q, r: t.r, layer: t.layer, biome: t.biome, entrance: t.entrance, h: snap3(t.h), f: t.f, owner: t.owner, scent: { ...t.scent } };
   if (t.chamber) o.chamber = t.chamber;
+  if (t.laborOverflow) o.laborOverflow = t.laborOverflow;
+  if (t.projects?.length) o.projects = t.projects.map(copyProject);
   if (t.convertFood) o.convertFood = true;
   return o;
 }

@@ -8,7 +8,7 @@ export const CHAMBER_ICON: Record<string, string> = {
   pantry_satellite: '🍯', venom_gallery: '🧪',
 };
 export const JOB_LABEL: Record<string, string> = {
-  forage: 'Foraging', muster: 'Mustering', explore: 'Exploring', guard: 'Guarding', nurse: 'In the nest', hold: 'Holding',
+  forage: 'Foraging', muster: 'Mustering', explore: 'Exploring', guard: 'Guarding', nurse: 'In the nest', tend: 'Tending', hold: 'Holding',
 };
 export const RES_ICON: Record<string, string> = { sugar: '🍯', protein: '🥩', material: '🍂', larvae: '🥚', knowledge: '💡' };
 

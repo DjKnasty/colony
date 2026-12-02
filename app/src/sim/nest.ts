@@ -7,7 +7,7 @@
 import { CasteDef, biomes, caste, casteExtra, chamber, chambers, factionHasRule } from './defs';
 import { bonus, hasEffect, techSum } from './effects';
 import { Colony, memberDef, memberRole } from './entities';
-import { Hex, Layer, neighbors } from './hex';
+import { Hex, Layer, key, neighbors } from './hex';
 import { LARVAE, MATERIAL, PROTEIN, SUGAR } from './ledger';
 import { OrderResult, registerOrder } from './orders';
 import type { World } from './world';
@@ -52,10 +52,11 @@ export function larvaeCap(c: Colony): number {
 /** Ledger caps follow chambers; call after building / loading. */
 export function applyCaps(c: Colony): void {
   const f = foodCap(c);
+  const previous = c.ledger.caps;
   c.ledger.caps = { [SUGAR]: f, [PROTEIN]: f, [MATERIAL]: BASE_MATERIAL_CAP + bonus(c, 'food_cap') / 2 };
   c.larvaeCap = larvaeCap(c);
   for (const r of [SUGAR, PROTEIN, MATERIAL]) {
-    if (c.ledger.get(r) > c.ledger.caps[r]) c.ledger.amounts[r] = c.ledger.caps[r];
+    if (c.ledger.caps[r] < (previous[r] ?? Infinity)) c.ledger.amounts[r] = Math.min(c.ledger.get(r), c.ledger.caps[r]);
   }
 }
 
@@ -161,7 +162,7 @@ export function dig(world: World, c: Colony, at: Hex): OrderResult {
 
 export function chamberCost(c: Colony, id: string): Record<string, number> {
   const cost: Record<string, number> = {};
-  const disc = techSum(c, 'chamber_discount');
+  const disc = chamber(id).labor ? 0 : techSum(c, 'chamber_discount');
   for (const [k, v] of Object.entries(chamber(id).cost)) cost[k] = Math.max(1, Number(v) - (k === MATERIAL ? disc : 0));
   return cost;
 }
@@ -169,7 +170,7 @@ export function chamberCost(c: Colony, id: string): Record<string, number> {
 export function buildableChambers(c: Colony): { id: string; ok: boolean; why: string; cost: Record<string, number> }[] {
   if (factionHasRule(c.faction, 'no_chambers')) return []; // Army Ants: the bivouac is made of their own bodies
   return Object.values(chambers)
-    .filter((d) => d.buildable !== false && (!d.faction || d.faction === c.factionId))
+    .filter((d) => d.buildable !== false && !d.labor && (!d.faction || d.faction === c.factionId))
     .map((d) => {
       const cost = chamberCost(c, d.id);
       let why = '';
@@ -182,20 +183,27 @@ export function buildableChambers(c: Colony): { id: string; ok: boolean; why: st
 
 /** Own tunnel tiles a chamber can go on (not the entrance shaft). */
 export function chamberSites(world: World, c: Colony): Hex[] {
-  return world.map.tiles(Layer.UNDERGROUND).filter((t) => t.owner === c.id && t.f === 'tunnel' && !t.entrance);
+  const reserved = new Set(nestEntrances(world, c).flatMap(t => (t.projects ?? []).map(p => key(p.site))));
+  return world.map.tiles(Layer.UNDERGROUND).filter(t =>
+    t.owner === c.id && t.f === 'tunnel' && !t.entrance && !reserved.has(key(t)));
 }
 
 export function buildChamber(world: World, c: Colony, id: string, at: Hex): OrderResult {
+  if (chambers[id]?.labor) return { ok: false, error: 'Use the nest production queue' };
   const opt = buildableChambers(c).find((o) => o.id === id);
   if (!opt) return { ok: false, error: 'unknown chamber' };
   if (!opt.ok) return { ok: false, error: opt.why };
   if (!chamberSites(world, c).some((h) => h.q === at.q && h.r === at.r)) return { ok: false, error: 'build on your own tunnel' };
   c.ledger.spend(opt.cost, `chamber:${id}`);
+  finishChamber(world, c, id, at);
+  return { ok: true };
+}
+
+export function finishChamber(world: World, c: Colony, id: string, at: Hex): void {
   world.map.excavate(at, c.id, 'chamber', id);
   c.chambers.push(id);
   c.stats.chambers_built += 1;
   applyCaps(c);
-  return { ok: true };
 }
 
 /** Enemy units standing on this colony's entrance (either layer): foraged food can't get in. */

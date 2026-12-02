@@ -232,6 +232,10 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
             const r = game.order('queue_brood', { caste: c });
             if (!r.ok) say(String(r.error));
           }}
+          onProduction={(type, payload) => {
+            const r = game.order(type, payload);
+            if (!r.ok) say(String(r.error));
+          }}
           onTrade={(type, payload) => {
             const r = game.order(type, payload);
             if (!r.ok) say(String(r.error));

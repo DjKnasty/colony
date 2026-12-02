@@ -10,6 +10,7 @@
  *  CONFLICT siege status, victory check
  *  DUSK     report, victory, MP reset
  */
+import { advanceProduction } from './production';
 import { runAutopilot } from './autopilot';
 import { runMemberPhase } from './behaviors';
 import { Colony, regenNode } from './entities';
@@ -169,6 +170,7 @@ export class Simulation {
   private phaseColony(): void {
     applyPendingOrders(this.world);
     planAI(this.world);
+    advanceProduction(this.world);
     this.membersPhase(Phase.COLONY);
     const done = advanceResearch(this.world);
     for (const id in done) {

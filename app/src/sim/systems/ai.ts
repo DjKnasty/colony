@@ -11,7 +11,7 @@
  *    the attack collapses.
  * Workers are handled by the shared forage autopilot.
  */
-import { caste, hasTag } from '../defs';
+import { caste, chambers, hasTag } from '../defs';
 import { attackTargets, resolveAttack, strength } from '../combat';
 import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
 import { Layer, distance } from '../hex';
@@ -152,9 +152,14 @@ function nest(world: World, c: Colony) {
   const sites = chamberSites(world, c);
   const opts = buildableChambers(c);
   const counts: Record<string, number> = {};
+  const projects = world.map.get(c.entrance, Layer.SURFACE)?.projects ?? [];
   for (const id of c.faction.ai?.chamber_priority ?? []) {
     counts[id] = (counts[id] ?? 0) + 1;
-    if (c.chamberCount(id) >= counts[id]) continue;
+    if (c.chamberCount(id) + projects.filter(p => p.chamber === id).length >= counts[id]) continue;
+    if (chambers[id].labor) {
+      if (c.ledger.canAfford(chambers[id].cost)) run(world, c, 'queue_project', { nest: c.entrance, project: id });
+      break;
+    }
     const o = opts.find((x) => x.id === id);
     if (!o || !o.ok) break; // save up for the next one in line
     const site = sites.sort((a, b) => distance(a, c.royal) - distance(b, c.royal))[0];
