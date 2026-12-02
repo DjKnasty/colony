@@ -114,6 +114,8 @@ export function newMatch(seed = 1337, radius?: number, seats: Seat[] = DEFAULT_S
     }
     for (const t of f.start_techs ?? []) if (!c.research.known.includes(t)) c.research.known.push(t);
     placeStartMembers(c, dirIdx);
+    c.visit(c.entrance, Layer.SURFACE);
+    for (const m of c.members) c.visit(m, m.layer);
     c.flags.dir = dirIdx;
     applyCaps(c);
     if (!c.isAI) c.flags.auto_brood = 1;

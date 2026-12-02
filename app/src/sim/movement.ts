@@ -109,15 +109,19 @@ export function edges(world: World, from: HexOnLayer): { to: HexOnLayer; extra: 
 
 export type Reach = Map<string, { at: HexOnLayer; cost: number; prev: string }>;
 
+/** Repletes alternate one and two trail steps to maintain half a worker's trail speed. */
+export function trailRate(m: ColonyMember, colony: Colony, turn: number): number {
+  if (memberDef(m).role !== 'worker') return hasEffect(colony, 'trails') ? 0.5 : 1;
+  return m.caste === 'replete' ? (turn % 2 ? 1 : 0.5) : 2 / 3;
+}
+
 /**
  * Dijkstra over both layers. Returns hkey -> {cost, prev} for every hex the
  * group can reach with `mp` points (the start hex is excluded).
  */
 export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: number, group = moversAt(colony, from)): Reach {
-  // One and two trail steps on alternating turns gives repletes half a worker's trail speed.
-  const rates = group.map(m => memberDef(m).role !== 'worker' ? (hasEffect(colony, 'trails') ? 0.5 : 1)
-    : m.caste === 'replete' ? (world.turn % 2 ? 1 : 0.5) : 2 / 3);
-  const trailRate = rates.length ? Math.max(...rates) : 1;
+  const rates = group.map(m => trailRate(m, colony, world.turn));
+  const groupRate = rates.length ? Math.max(...rates) : 1;
   const best: Reach = new Map();
   best.set(hkey(from), { at: from, cost: 0, prev: '' });
   const open: { at: HexOnLayer; cost: number }[] = [{ at: from, cost: 0 }];
@@ -126,7 +130,7 @@ export function reachable(world: World, colony: Colony, from: HexOnLayer, mp: nu
     const cur = open.shift()!;
     if (cur.cost > (best.get(hkey(cur.at))?.cost ?? Infinity)) continue;
     for (const e of edges(world, cur.at)) {
-      const sc = stepCost(world, colony, e.to, trailRate);
+      const sc = stepCost(world, colony, e.to, groupRate);
       if (!Number.isFinite(sc)) continue;
       const total = cur.cost + (e.extra ?? sc);
       if (total > mp + 1e-9) continue;
@@ -202,6 +206,7 @@ export function moveGroup(world: World, colonyId: string, from: HexOnLayer, to: 
   const dest = r.get(hkey(to));
   if (!dest) return { ok: false, error: 'out of range' };
   const path = [from, ...pathTo(r, to)];
+  for (const h of path) colony.visit(h, h.layer);
   for (const m of group) {
     m.q = to.q;
     m.r = to.r;

@@ -13,6 +13,7 @@ export * from './nest';
 export * from './research';
 export * from './combat';
 export * from './autopilot';
+export * from './trade';
 import './actions';
 export * from './behaviors';
 export * from './world';

@@ -4,7 +4,7 @@
  * per-phase rules in systems/. Everything round-trips through toJSON/fromJSON.
  */
 import { CasteDef, FactionDef, caste, castes, faction } from './defs';
-import { Hex, Layer } from './hex';
+import { Hex, Layer, key } from './hex';
 import { Amounts, ResourceLedger } from './ledger';
 
 // --- Resource nodes ----------------------------------------------------------
@@ -40,6 +40,11 @@ export function regenNode(n: ResourceNode): void {
 export enum MemberState { IDLE, FORAGING, GUARDING, MOVING, NURSING, FIGHTING, DEAD }
 
 /** One individual of a caste. Species-agnostic on purpose (GDD: no class named Ant). */
+export interface Shipment {
+  recipient: string;
+  path: Hex[];
+}
+
 export interface ColonyMember {
   id: string;
   caste: string;
@@ -52,7 +57,7 @@ export interface ColonyMember {
   /** worker forage target node id */
   target: string;
   /** free-form per-member data for future systems (formation, xp, path, movement points...) */
-  data: Record<string, unknown> & { cargo?: { resource: string; amount: number } };
+  data: Record<string, unknown> & { cargo?: { resource: string; amount: number }; shipment?: Shipment };
 }
 
 export function makeMember(id: string, casteId: string): ColonyMember {
@@ -97,7 +102,12 @@ export class Colony {
   factionId = '';
   ledger = new ResourceLedger();
   members: ColonyMember[] = [];
+  visitedSurface = new Set<string>();
   brood: BroodItem[] = [];
+
+  visit(at: Hex, layer: Layer): void {
+    if (layer === Layer.SURFACE) this.visitedSurface.add(key(at));
+  }
   larvaeCap = 8;
   starvingTurns = 0;
   seq = 0;
@@ -201,7 +211,7 @@ export class Colony {
   toJSON() {
     return {
       id: this.id, owner_id: this.owner, faction_id: this.factionId,
-      ledger: this.ledger.toJSON(),
+      ledger: this.ledger.toJSON(), visited_surface: [...this.visitedSurface].sort(),
       members: this.members.filter(isAlive).map((m) => ({ ...m, data: structuredCloneJSON(m.data) })),
       brood_queue: this.brood.map((b) => ({ ...b })),
       larvae_cap: this.larvaeCap, starving_turns: this.starvingTurns, seq: this.seq,
@@ -218,6 +228,7 @@ export class Colony {
     c.id = d.id;
     c.owner = d.owner_id;
     c.factionId = d.faction_id;
+    c.visitedSurface = new Set(d.visited_surface ?? []);
     c.ledger = ResourceLedger.fromJSON(d.ledger);
     c.members = (d.members ?? []).map((m) => ({ ...m, data: structuredCloneJSON(m.data ?? {}) }));
     c.brood = (d.brood_queue ?? []).map((b) => ({ ...b }));

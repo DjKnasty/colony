@@ -85,6 +85,11 @@ export class World {
     w.map = HexMap.fromJSON(d.map);
     for (const cd of d.colonies ?? []) {
       const c = Colony.fromJSON(cd);
+      if (!cd.visited_surface) {
+        // Legacy saves can establish current occupation, but cannot reconstruct past trips.
+        for (const t of w.map.tiles(Layer.SURFACE)) if (t.entrance && t.owner === c.id) c.visit(t, t.layer);
+        for (const m of c.living()) c.visit(m, m.layer);
+      }
       w.colonies[c.id] = c;
     }
     w.pendingOrders = JSON.parse(JSON.stringify(d.pending_orders ?? []));

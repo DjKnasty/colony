@@ -66,7 +66,10 @@ test('a stored procedural duel retains its terrain, depleted node and legacy dro
   // Captured after one turn on PR #6 (b29506f), with seed 31.
   const saved = JSON.stringify(legacyDuel);
   const loaded = worldFromJSONString(saved)!;
-  expect(worldToJSONString(loaded)).toBe(saved);
+  // Visit history is the only added field. Every byte of the original map and economy survives.
+  expect(JSON.stringify(loaded.toJSON(), (field, value) => field === 'visited_surface' ? undefined : value)).toBe(saved);
+  const migrated = worldToJSONString(loaded);
+  expect(worldToJSONString(worldFromJSONString(migrated)!)).toBe(migrated);
   const nodeCount = Object.keys(loaded.nodes).length;
   loaded.turn = 5;
   spawnNodes(loaded);
