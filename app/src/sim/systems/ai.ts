@@ -166,7 +166,17 @@ function nest(world: World, c: Colony) {
     counts[id] = (counts[id] ?? 0) + 1;
     if (c.chamberCount(id) + projects.filter(p => !p.cocoon && p.chamber === id).length >= counts[id]) continue;
     if (chambers[id].labor) {
-      if (c.ledger.canAfford(chambers[id].cost)) run(world, c, 'queue_project', { nest: c.entrance, project: id });
+      const cost = chambers[id].cost;
+      if (cost.secretions) {
+        // Supply this project with the existing conversion order once the colony can cover two return-trip turns from pooled food.
+        const gate = world.map.get(c.entrance, Layer.SURFACE)!;
+        const upkeep = c.upkeepPerTurn();
+        const dailyFood = (upkeep.protein ?? 0) + (upkeep.sugar ?? 0) + eggsPerTurn(c);
+        const convert = c.ledger.get('secretions') < cost.secretions &&
+          c.stats.food_gathered >= 4 * dailyFood && c.ledger.foodTotal() - 2 >= 2 * dailyFood;
+        if (convert !== !!gate.convertFood) run(world, c, 'set_conversion', { at: c.entrance, enabled: convert });
+      }
+      if (c.ledger.canAfford(cost)) run(world, c, 'queue_project', { nest: c.entrance, project: id });
       break;
     }
     const o = opts.find((x) => x.id === id);

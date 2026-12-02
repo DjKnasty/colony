@@ -42,6 +42,21 @@
    "blurb": "+1 Labor for cocoons, +1 egg per turn and room for 4 extra larvae. Other brood mature 1 turn faster."
   },
   {
+   "id": "war_chamber",
+   "name": "War Chamber",
+   "labor": 20,
+   "cost": {
+    "material": 10,
+    "secretions": 4
+   },
+   "max": 1,
+   "per_nest": true,
+   "effects": {
+    "military_labor": 2
+   },
+   "blurb": "Trains military cocoons and contributes 2 Labor per turn to military work in this nest."
+  },
+  {
    "id": "fungus_garden",
    "name": "Fungus Garden",
    "faction": "leafcutters",

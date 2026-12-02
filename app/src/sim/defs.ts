@@ -35,6 +35,7 @@ export interface CasteDef {
   damage_type: 'bite' | 'sting' | 'spray' | string;
   upkeep: ResourceMap;
   cost: ResourceMap;
+  training_chamber?: string;
   mature_turns: number;
   labor?: number;
   tags?: string[];
@@ -91,6 +92,7 @@ export interface ChamberDef {
   cost: ResourceMap;
   /** how many one colony may build */
   max: number;
+  per_nest?: boolean;
   buildable?: boolean;
   labor?: number;
   effects: Record<string, number | boolean>;

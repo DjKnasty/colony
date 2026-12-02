@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import {
-  Colony, World, broodOptions, buildableChambers, chambers, digsLeft, diggable, eggsPerTurn, nestEntrances, homeWorkers, chamberSites,
+  Colony, World, nestBroodOptions, buildableChambers, chambers, digsLeft, diggable, eggsPerTurn, nestEntrances, homeWorkers, chamberSites,
 } from '../sim';
 import { UNIT_SOURCES, unitSpriteKey } from '../render/art';
 import { Sheet } from './Sheet';
@@ -24,6 +24,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
 }) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'brood');
   const larvae = Math.floor(colony.ledger.get('larvae'));
+  const larva = selectedLarva === undefined ? colony.ledger.larvae[0] : colony.ledger.larvae.find(l => l.id === selectedLarva);
   const queue: Record<string, number[]> = {};
   for (const b of colony.brood) (queue[b.caste] ??= []).push(b.turns_left);
   const digs = digsLeft(colony);
@@ -57,7 +58,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
             <Text style={[ui.body, { flex: 1 }]}>Auto-raise brood (advisor)</Text>
             <Switch value={!!colony.flags.auto_brood} onValueChange={onAutoBrood} trackColor={{ true: '#8a6a2a', false: '#444' }} thumbColor={GOLD} />
           </View>
-          {broodOptions(colony).map((o) => (
+          {nestBroodOptions(world, colony, larva).map((o) => (
             <View key={o.caste.id} style={styles.item}>
               <Image source={UNIT_SOURCES[unitSpriteKey(colony.factionId, o.caste.id) as keyof typeof UNIT_SOURCES]} style={styles.sprite} />
               <View style={{ flex: 1 }}>
@@ -65,6 +66,7 @@ export function NestSheet({ world, colony, onClose, onRaise, onBuild, onDig, onC
                   {o.caste.name} <Text style={ui.small}>({casteName(o.caste.id)}) · {o.caste.labor ? `${o.caste.labor} Labor` : `${o.turns} turn${o.turns === 1 ? '' : 's'}`}</Text>
                 </Text>
                 <Text style={styles.stats}>⚔ {o.caste.attack} 🛡 {o.caste.defense} ❤ {o.caste.hp} 👣 {o.caste.speed} · {costText(o.caste.cost as Record<string, number>)}</Text>
+                {o.caste.training_chamber && <Text style={ui.small}>Hatches in the {chambers[o.caste.training_chamber].name}</Text>}
                 <Text style={ui.small} numberOfLines={2}>{String(o.caste.blurb ?? '')}</Text>
                 {queue[o.caste.id] && <Text style={styles.queued}>In brood: {queue[o.caste.id].length} (next in {Math.min(...queue[o.caste.id])})</Text>}
               </View>

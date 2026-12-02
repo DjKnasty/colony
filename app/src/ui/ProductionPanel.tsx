@@ -19,11 +19,14 @@ export function ProductionPanel({ world, colony, order }: { world: World; colony
       const labor = productionLabor(world, colony, gate, districts);
       const feedReason = feedBroodReason(world, colony, gate);
       const nursery = chamber('nursery');
-      const { reason } = projectOption(world, colony, gate, nursery.id);
+      const war = chamber('war_chamber');
       return <View key={key(nest)} style={{ gap: 4 }}>
         <Text style={ui.h2}>Nest ({key(nest)}) · {labor.amount} Labor/turn</Text>
         {localChamber(world, districts, gate, 'nursery') && <Text style={ui.small}>
           Nursery · +{Number(nursery.effects.unit_labor) * labor.multiplier} Labor/turn for cocoons
+        </Text>}
+        {localChamber(world, districts, gate, war.id) && <Text style={ui.small}>
+          War Chamber · +{Number(war.effects.military_labor) * labor.multiplier} Labor/turn for military cocoons
         </Text>}
         {labor.royal && <Text style={ui.small}>Royal Chamber occupied · production halted</Text>}
         {labor.tunnels && !labor.royal && <Text style={ui.small}>Hostile in nest tunnels · {productionRules.tunnel_multiplier * 100}% Labor</Text>}
@@ -52,10 +55,14 @@ export function ProductionPanel({ world, colony, order }: { world: World; colony
             </View>
           </View>;
         })}
-        {!factionHasRule(colony.faction, 'no_chambers') && <Pressable style={[ui.btn, !!reason && ui.btnOff]} disabled={!!reason}
-          onPress={() => order('queue_project', { nest, project: nursery.id })}>
-          <Text style={ui.btnTxt}>{nursery.name} · {nursery.cost.material} material · {nursery.labor} Labor · {reason || 'Queue'}</Text>
-        </Pressable>}
+        {!factionHasRule(colony.faction, 'no_chambers') && [nursery, war].map(building => {
+          const { reason } = projectOption(world, colony, gate, building.id);
+          return <Pressable key={building.id} style={[ui.btn, !!reason && ui.btnOff]} disabled={!!reason}
+            onPress={() => order('queue_project', { nest, project: building.id })}>
+            <Text style={ui.btnTxt}>{building.name} · {building.labor} Labor · {reason || 'Queue'}</Text>
+            <Text style={ui.small}>{Object.entries(building.cost).map(([res, n]) => `${n} ${res}`).join(' + ')}</Text>
+          </Pressable>;
+        })}
       </View>;
     })}
   </View>;
