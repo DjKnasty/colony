@@ -2,6 +2,8 @@ import rules from '../data/production.json';
 import { chamber, chambers, factionHasRule } from './defs';
 import { Colony, memberRole } from './entities';
 import { Hex, Layer, eq, key, neighbors } from './hex';
+import { SUGAR } from './ledger';
+import { Phase } from './phases';
 import { jobOf } from './jobs';
 import type { HexTile, NestProject } from './map';
 import { chamberCost, chamberSites, finishChamber, nestEntrances } from './nest';
@@ -37,6 +39,29 @@ export function nestLabor(c: Colony, gate: HexTile, districts: Map<string, HexTi
   return labor;
 }
 
+/** Modifiers apply once per source to new Labor, including the paid boost. */
+export function productionLabor(w: World, c: Colony, gate: HexTile, districts: Map<string, HexTile>) {
+  const fed = gate.broodFeed?.turn === w.turn && gate.broodFeed.colony === c.id;
+  const base = nestLabor(c, gate, districts) + (fed ? rules.feed_labor : 0);
+  let tunnels = false;
+  let royal = false;
+  let tree = false;
+  for (const other of w.colonyList()) {
+    if (other.id === c.id || other.eliminated) continue;
+    for (const unit of other.living()) {
+      if (unit.layer === Layer.SURFACE) {
+        if (w.map.get(unit, Layer.SURFACE)?.biome === 'great_tree') tree = true;
+      } else if (districts.get(key(unit)) === gate) {
+        if (w.map.get(unit, Layer.UNDERGROUND)?.chamber === 'royal_chamber') royal = true;
+        else tunnels = true;
+      }
+    }
+  }
+  const local = royal ? rules.royal_chamber_multiplier : tunnels ? rules.tunnel_multiplier : 1;
+  const multiplier = local * (tree ? rules.great_tree_multiplier : 1);
+  return { amount: base * multiplier, multiplier, tunnels, royal, tree };
+}
+
 export function projectProgress(p: NestProject, turn: number): number {
   return p.expiresAt !== undefined && turn >= p.expiresAt ? 0 : p.progress;
 }
@@ -57,6 +82,23 @@ function ownedNest(w: World, c: Colony, at: unknown) {
   const gate = w.map.get(at as Hex, Layer.SURFACE);
   return gate?.entrance && gate.owner === c.id ? gate : undefined;
 }
+
+export function feedBroodReason(w: World, c: Colony, gate: HexTile): string {
+  if (gate.broodFeed?.turn === w.turn) return 'Used this turn';
+  if (w.phase > Phase.COLONY) return 'Production resolved this turn';
+  if (c.ledger.get(SUGAR) < rules.feed_honeydew) return 'Insufficient honeydew';
+  return '';
+}
+
+registerOrder('feed_brood', (w, c, p) => {
+  const gate = ownedNest(w, c, p.nest);
+  if (!gate) return { ok: false, error: 'Choose an owned nest' };
+  const reason = feedBroodReason(w, c, gate);
+  if (reason) return { ok: false, error: reason };
+  c.ledger.spend({ [SUGAR]: rules.feed_honeydew }, 'feed brood');
+  gate.broodFeed = { turn: w.turn, colony: c.id };
+  return { ok: true };
+});
 
 /** Use the same placement and chamber limits for the Nest screen and orders. */
 export function projectOption(w: World, c: Colony, gate: HexTile, id: string, site?: Hex): { reason: string; site?: Hex } {
@@ -130,7 +172,9 @@ export function advanceProduction(w: World) {
           delete item.expiresAt;
         }
       }
-      let available = nestLabor(c, gate, districts) + (gate.laborOverflow ?? 0);
+      const labor = productionLabor(w, c, gate, districts);
+      if (labor.multiplier === 0) continue;
+      let available = labor.amount + (gate.laborOverflow ?? 0);
       while (queue.length) {
         const head = queue[0];
         if (!activate(w, c, head) || !available) break;

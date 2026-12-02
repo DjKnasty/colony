@@ -1,6 +1,6 @@
 import {
-  Hex, Layer, Simulation, advanceProduction, broodSpeed, chamber, chambers, eggsPerTurn,
-  executeInstantOrder, jobOf, key, nestDistricts, nestLabor, newMatch, onLayer, worldFromJSONString, worldToJSONString,
+  Hex, Layer, Phase, Simulation, advanceProduction, broodSpeed, chamber, chambers, eggsPerTurn,
+  executeInstantOrder, jobOf, key, makeSeats, nestDistricts, nestLabor, newMatch, onLayer, productionLabor, worldFromJSONString, worldToJSONString,
 } from '../src/sim';
 
 // A repeatable, one-Labor chamber exercises the generic queue while Nursery is the only shipped project.
@@ -161,4 +161,131 @@ test('only completion overflow survives an unfunded queue head and reload', () =
   advanceProduction(copy);
   expect(savedGate.projects![0].progress).toBe(3);
   expect(savedGate.laborOverflow).toBeUndefined();
+});
+
+test('Feed the Brood spends exactly two honeydew once per owned nest and turn', () => {
+  const { w, c, gate, order } = setup();
+  const satellite = { q: 0, r: 2 };
+  w.map.setEntrance(satellite, c.id);
+  const second = w.map.get(satellite, Layer.SURFACE)!;
+  const districts = nestDistricts(w, c);
+  const labor = () => [gate, second].map(g => productionLabor(w, c, g, districts).amount);
+  const feed = (nest: Hex) => order('feed_brood', { nest });
+  c.ledger.amounts.sugar = 3.99999;
+  expect(feed(w.colonies.col2.entrance).ok).toBe(false);
+  expect(feed(c.royal).ok).toBe(false);
+  expect(feed(gate).ok).toBe(true);
+  expect(feed(gate).ok).toBe(false);
+  expect(feed(second).ok).toBe(false);
+  expect(c.ledger.get('sugar')).toBeCloseTo(1.99999, 6);
+  expect(second.broodFeed).toBeUndefined();
+  expect(labor()).toEqual([3, 0]);
+
+  c.ledger.amounts.sugar = 2;
+  expect(feed(second).ok).toBe(true);
+  expect(feed(second).ok).toBe(false);
+  expect(c.ledger.get('sugar')).toBe(0);
+  expect(labor()).toEqual([3, 1]);
+
+  w.turn++;
+  c.ledger.add('sugar', 2);
+  expect(labor()).toEqual([2, 0]);
+  expect(feed(second).ok).toBe(true);
+  expect(labor()).toEqual([2, 1]);
+  w.phase = Phase.FORAGE;
+  c.ledger.add('sugar', 2);
+  expect(feed(gate).ok).toBe(false);
+  expect(c.ledger.get('sugar')).toBe(2);
+});
+
+test('a save after feeding resumes the paid turn with the same balance and exactly one boost', () => {
+  const { w, c, gate, enqueue, order } = setup();
+  expect(enqueue().ok).toBe(true);
+  const initial = c.ledger.get('sugar');
+  expect(order('feed_brood', {}).ok).toBe(true);
+  const restored = worldFromJSONString(worldToJSONString(w))!;
+  const copyGate = restored.map.get(gate, Layer.SURFACE)!;
+  const feed = { colony: c.id, type: 'feed_brood', payload: { nest: c.entrance } };
+  expect(executeInstantOrder(restored, feed).ok).toBe(false);
+  expect(restored.colonies.col1.ledger.get('sugar')).toBe(initial - 2);
+  const sim = new Simulation(restored);
+  // The same order replayed from the pending queue must also be harmless.
+  sim.submitOrder(feed);
+  sim.runTurn();
+  new Simulation(w).runTurn();
+  expect(worldToJSONString(restored)).toBe(worldToJSONString(w));
+  expect(copyGate.projects![0].progress).toBe(3);
+  sim.runTurn();
+  expect(copyGate.projects![0].progress).toBe(5);
+});
+
+test('multiple intruders halve only their underground district; the Great Tree stacks once on each opposing nest', () => {
+  const { w, c, gate, order, enqueue } = setup();
+  const satellite = { q: 0, r: 2 };
+  w.map.setEntrance(satellite, c.id);
+  const tunnel = { q: 0, r: 3 };
+  w.map.excavate(tunnel, c.id, 'tunnel');
+  const second = w.map.get(satellite, Layer.SURFACE)!;
+  const districts = nestDistricts(w, c);
+  const labor = () => [gate, second].map(g => productionLabor(w, c, g, districts).amount);
+  expect(enqueue('nursery', satellite).ok).toBe(true);
+  const foe = w.colonies.col2;
+  for (let i = 0; i < 2; i++) Object.assign(foe.addMember('soldier'), onLayer(tunnel, Layer.UNDERGROUND));
+  expect(order('feed_brood', { nest: satellite }).ok).toBe(true);
+  expect(labor()).toEqual([2, 0.5]);
+  for (let i = 0; i < 2; i++) Object.assign(foe.addMember('soldier'), onLayer({ q: 0, r: 0 }, Layer.SURFACE));
+  expect(labor()).toEqual([1.5, 0.375]);
+  advanceProduction(w);
+  expect(second.projects![0].progress).toBe(0.375);
+  const royal = { q: 1, r: 2 };
+  w.map.excavate(royal, c.id, 'chamber', 'royal_chamber');
+  Object.assign(foe.addMember('soldier'), onLayer(royal, Layer.UNDERGROUND));
+  advanceProduction(w);
+  expect(second.projects![0].progress).toBe(0.375);
+  expect(productionLabor(w, c, second, nestDistricts(w, c))).toMatchObject({ amount: 0, royal: true, tree: true });
+});
+
+test('Royal Chamber occupation preserves overflow; clearing it releases the full overflow and reduced new Labor', () => {
+  const { w, c, gate, enqueue } = setup();
+  c.ledger.amounts.material = 3;
+  expect(enqueue(sample).ok).toBe(true);
+  expect(enqueue().ok).toBe(true);
+  advanceProduction(w);
+  expect(gate.laborOverflow).toBe(1);
+  c.ledger.add('material', 8);
+  const invader = w.colonies.col2.addMember('soldier');
+  Object.assign(invader, onLayer(c.royal, Layer.UNDERGROUND));
+  w.turn++;
+  advanceProduction(w);
+  expect(gate.projects![0].progress).toBe(0);
+  expect(gate.laborOverflow).toBe(1);
+  expect(c.ledger.get('material')).toBe(8);
+  const resumed = worldFromJSONString(worldToJSONString(w))!;
+  const savedGate = resumed.map.get(c.entrance, Layer.SURFACE)!;
+  const soldier = resumed.colonies.col2.members.find(m => m.id === invader.id)!;
+  Object.assign(soldier, onLayer(gate.projects![0].site, Layer.UNDERGROUND));
+  resumed.turn++;
+  advanceProduction(resumed);
+  expect(savedGate.projects![0].progress).toBe(2); // 1 saved + (2 new × 0.5)
+  expect(savedGate.laborOverflow).toBeUndefined();
+  Object.assign(soldier, onLayer(c.entrance, Layer.SURFACE));
+  resumed.turn++;
+  advanceProduction(resumed);
+  expect(savedGate.projects![0].progress).toBe(4);
+});
+
+test('friendly units, fallen intruders and the center of a map without a Great Tree do not reduce Labor', () => {
+  for (const seats of [2, 3]) {
+    const w = newMatch(12, undefined, makeSeats('red_ants', seats));
+    const c = w.colonies.col1;
+    const gate = w.map.get(c.entrance, Layer.SURFACE)!;
+    const foe = w.colonies.col2;
+    const center = onLayer({ q: 0, r: 0 }, Layer.SURFACE);
+    const tree = w.map.get(center, Layer.SURFACE)?.biome === 'great_tree';
+    expect(tree).toBe(seats === 2);
+    Object.assign(c.addMember('soldier'), center);
+    Object.assign(foe.addMember('soldier'), onLayer(c.royal, Layer.UNDERGROUND), { hp: 0 });
+    Object.assign(foe.addMember('soldier'), center, { hp: tree ? 0 : 1 });
+    expect(productionLabor(w, c, gate, nestDistricts(w, c))).toMatchObject({ amount: 2, tree: false, royal: false });
+  }
 });

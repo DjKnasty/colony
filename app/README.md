@@ -25,6 +25,12 @@ Supabase is optional. Copy `.env.example` to `.env` and set
 anon key only, and enable anonymous sign-ins in the dashboard. The schema lives
 in `../supabase/migrations` (0001 init, 0002 lobby).
 
+## Nest production
+
+Feed the Brood costs 2 honeydew and adds 1 Labor at the selected nest for the current turn. Each entrance can be fed once before production resolves. The boost goes through the same siege calculation as queen and Tend Labor.
+
+During the Colony phase, a living rival underground in the nest halves its new Labor. A living rival on the surface Great Tree multiplies new Labor by 0.75 at every opposing nest. Each penalty applies once regardless of unit count. Together they yield 37.5% of normal output, including fractional Labor. A rival in the nest’s Royal Chamber halts work entirely. Accumulated project progress and completion overflow remain available when the chamber clears. Stored overflow enters production at its original value.
+
 ## Layout
 
 ```

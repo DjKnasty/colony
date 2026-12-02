@@ -1,13 +1,13 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
-  Colony, World, chamber, chamberCost, factionHasRule, key, nestDistricts, nestEntrances, nestLabor,
+  Colony, World, chamber, chamberCost, factionHasRule, key, nestDistricts, nestEntrances, productionLabor, feedBroodReason,
   productionRules, projectOption, projectProgress,
 } from '../sim';
 import { costText } from './labels';
 import { ui } from './theme';
 
-export type ProductionOrder = (type: 'queue_project' | 'swap_projects' | 'cancel_project', payload: Record<string, unknown>) => void;
+export type ProductionOrder = (type: 'feed_brood' | 'queue_project' | 'swap_projects' | 'cancel_project', payload: Record<string, unknown>) => void;
 
 export function ProductionPanel({ world, colony, order }: { world: World; colony: Colony; order: ProductionOrder }) {
   const districts = nestDistricts(world, colony);
@@ -16,10 +16,20 @@ export function ProductionPanel({ world, colony, order }: { world: World; colony
     {nestEntrances(world, colony).map(gate => {
       const nest = { q: gate.q, r: gate.r };
       const queue = gate.projects ?? [];
+      const labor = productionLabor(world, colony, gate, districts);
+      const feedReason = feedBroodReason(world, colony, gate);
       const nursery = chamber('nursery');
       const { reason } = projectOption(world, colony, gate, nursery.id);
       return <View key={key(nest)} style={{ gap: 4 }}>
-        <Text style={ui.h2}>Nest ({key(nest)}) · {nestLabor(colony, gate, districts)} Labor/turn</Text>
+        <Text style={ui.h2}>Nest ({key(nest)}) · {labor.amount} Labor/turn</Text>
+        {labor.royal && <Text style={ui.small}>Royal Chamber occupied · production halted</Text>}
+        {labor.tunnels && !labor.royal && <Text style={ui.small}>Hostile in nest tunnels · {productionRules.tunnel_multiplier * 100}% Labor</Text>}
+        {labor.tree && <Text style={ui.small}>Hostile at Great Tree · {productionRules.great_tree_multiplier * 100}% Labor</Text>}
+        <Pressable accessibilityRole="button" disabled={!!feedReason} style={[ui.btn, !!feedReason && ui.btnOff]}
+          onPress={() => order('feed_brood', { nest })}>
+          <Text style={ui.btnTxt}>Feed the Brood · {productionRules.feed_honeydew} honeydew for +{productionRules.feed_labor} Labor</Text>
+          <Text style={ui.small}>{feedReason || 'Available this turn'}</Text>
+        </Pressable>
         <Text style={ui.small}>Production queue · {queue.length}/{productionRules.queue_limit}{gate.laborOverflow ? ' · ' + gate.laborOverflow + ' Labor carried over' : ''}</Text>
         {queue.map((p, i) => {
           const def = chamber(p.chamber);
