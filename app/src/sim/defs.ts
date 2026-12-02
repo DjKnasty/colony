@@ -36,6 +36,7 @@ export interface CasteDef {
   upkeep: ResourceMap;
   cost: ResourceMap;
   mature_turns: number;
+  labor?: number;
   tags?: string[];
   /** role-specific extras: eggs_per_turn, egg_cost, carry, cargo_resource, vision ... */
   [extra: string]: unknown;

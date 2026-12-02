@@ -1,12 +1,12 @@
 import rules from '../data/production.json';
-import { chamber, chambers, factionHasRule } from './defs';
+import { caste, chamber, chambers, factionHasRule } from './defs';
 import { Colony, memberRole } from './entities';
 import { Hex, Layer, eq, key, neighbors } from './hex';
 import { SUGAR } from './ledger';
 import { Phase } from './phases';
 import { jobOf } from './jobs';
 import type { HexTile, NestProject } from './map';
-import { chamberCost, chamberSites, finishChamber, nestEntrances } from './nest';
+import { broodOptions, chamberCost, chamberSites, finishChamber, nestEntrances, raiseBrood } from './nest';
 import { registerOrder } from './orders';
 import type { World } from './world';
 
@@ -62,6 +62,33 @@ export function productionLabor(w: World, c: Colony, gate: HexTile, districts: M
   return { amount: base * multiplier, multiplier, tunnels, royal, tree };
 }
 
+export function localChamber(w: World, districts: Map<string, HexTile>, gate: HexTile, id: string) {
+  return w.map.tiles(Layer.UNDERGROUND).find(t => t.chamber === id && districts.get(key(t)) === gate);
+}
+
+export function layingSite(w: World, c: Colony): Hex {
+  if (!c.chamberCount('nursery')) return c.royal;
+  const districts = nestDistricts(w, c);
+  const gate = districts.get(key(c.royal));
+  return (gate && localChamber(w, districts, gate, 'nursery')) ?? c.royal;
+}
+
+export function projectDef(p: NestProject) {
+  return p.cocoon ? caste(p.cocoon.caste) : chamber(p.chamber);
+}
+
+export function projectCost(c: Colony, p: NestProject): Record<string, number> {
+  if (!p.cocoon) return chamberCost(c, p.chamber);
+  // The selected larva is already reserved in this slot. Pay the remaining stock on activation.
+  const { larvae: _reserved, ...food } = caste(p.cocoon.caste).cost;
+  return food as Record<string, number>;
+}
+
+export const projectRef = (p: NestProject) => p.cocoon?.larva.id ?? p.site;
+function matches(p: NestProject, ref: unknown) {
+  return p.cocoon ? p.cocoon.larva.id === ref : !!ref && typeof ref === 'object' && eq(p.site, ref as Hex);
+}
+
 export function projectProgress(p: NestProject, turn: number): number {
   return p.expiresAt !== undefined && turn >= p.expiresAt ? 0 : p.progress;
 }
@@ -70,7 +97,7 @@ function activate(w: World, c: Colony, p: NestProject): boolean {
   p.progress = projectProgress(p, w.turn);
   delete p.expiresAt;
   if (p.paid) return true;
-  const cost = chamberCost(c, p.chamber);
+  const cost = projectCost(c, p);
   if (Object.entries(cost).some(([res, amount]) => c.ledger.get(res) < amount)) return false;
   c.ledger.spend(cost, 'start project');
   p.paid = cost;
@@ -107,7 +134,7 @@ export function projectOption(w: World, c: Colony, gate: HexTile, id: string, si
     return { reason: 'Unavailable project' };
   }
   if ((gate.projects?.length ?? 0) >= rules.queue_limit) return { reason: 'Queue full' };
-  const pending = nestEntrances(w, c).reduce((n, g) => n + (g.projects ?? []).filter(p => p.chamber === id).length, 0);
+  const pending = nestEntrances(w, c).reduce((n, g) => n + (g.projects ?? []).filter(p => !p.cocoon && p.chamber === id).length, 0);
   if (c.chamberCount(id) + pending >= def.max) return { reason: 'Already built or queued' };
   const districts = nestDistricts(w, c);
   const free = chamberSites(w, c).find(t => districts.get(key(t)) === gate && (!site || eq(t, site)));
@@ -127,12 +154,36 @@ export function queueProject(w: World, c: Colony, at: Hex, id: string, site?: He
   return { ok: true };
 }
 
+registerOrder('queue_brood', (w, c, payload) => {
+  const id = String(payload.caste);
+  const selected = payload.larva;
+  const larva = selected === undefined ? c.ledger.larvae[0] : c.ledger.larvae.find(l => l.id === selected);
+  if (!larva) return { ok: false, error: 'No available larva' };
+  const opt = broodOptions(c).find(o => o.caste.id === id);
+  if (!opt?.ok) return { ok: false, error: opt?.why || 'Unavailable caste' };
+  if (!opt.caste.labor) return raiseBrood(c, id, larva.id);
+  const districts = nestDistricts(w, c);
+  const gate = districts.get(key(larva));
+  if (!gate) return { ok: false, error: 'Choose a larva in an owned nest' };
+  const queue = gate.projects ?? [];
+  if (queue.length >= rules.queue_limit) return { ok: false, error: 'Queue full' };
+  const site = { q: larva.q, r: larva.r };
+  const tile = w.map.get(site, Layer.UNDERGROUND);
+  if (!tile?.chamber) return { ok: false, error: 'Larva needs a brood chamber' };
+  c.ledger.takeLarva(larva.id);
+  const project: NestProject = { chamber: tile.chamber, site, progress: 0, cocoon: { larva, caste: id } };
+  queue.push(project);
+  gate.projects = queue;
+  if (queue.length === 1) activate(w, c, project);
+  return { ok: true };
+});
+
 registerOrder('queue_project', (w, c, p) => queueProject(w, c, p.nest as Hex, String(p.project), p.site as Hex));
 
 registerOrder('swap_projects', (w, c, p) => {
   const queue = ownedNest(w, c, p.nest)?.projects;
-  const a = queue?.findIndex(item => p.first && eq(item.site, p.first as Hex)) ?? -1;
-  const b = queue?.findIndex(item => p.second && eq(item.site, p.second as Hex)) ?? -1;
+  const a = queue?.findIndex(item => matches(item, p.first)) ?? -1;
+  const b = queue?.findIndex(item => matches(item, p.second)) ?? -1;
   if (!queue || a < 0 || b < 0 || a === b) return { ok: false, error: 'Choose two queued projects' };
   const old = queue[0];
   [queue[a], queue[b]] = [queue[b], queue[a]];
@@ -146,9 +197,10 @@ registerOrder('swap_projects', (w, c, p) => {
 registerOrder('cancel_project', (w, c, p) => {
   const gate = ownedNest(w, c, p.nest);
   const queue = gate?.projects;
-  const i = queue?.findIndex(item => p.site && eq(item.site, p.site as Hex)) ?? -1;
+  const i = queue?.findIndex(item => matches(item, p.site)) ?? -1;
   if (!gate || !queue || i < 0) return { ok: false, error: 'Choose a queued project' };
   const [item] = queue.splice(i, 1);
+  if (item.cocoon && !item.worked) c.ledger.returnLarva(item.cocoon.larva);
   if (item.paid && !item.worked) c.ledger.refund(item.paid);
   if (!queue.length) {
     delete gate.projects;
@@ -158,7 +210,7 @@ registerOrder('cancel_project', (w, c, p) => {
 });
 
 /** Resolve once in the Colony phase. Only surplus from a completion can wait for the next queued project. */
-export function advanceProduction(w: World) {
+export function advanceProduction(w: World, onHatch?: (colony: string, caste: string) => void) {
   for (const c of w.colonyList()) {
     if (c.eliminated) continue;
     const gates = nestEntrances(w, c).filter(t => t.projects?.length);
@@ -175,17 +227,27 @@ export function advanceProduction(w: World) {
       const labor = productionLabor(w, c, gate, districts);
       if (labor.multiplier === 0) continue;
       let available = labor.amount + (gate.laborOverflow ?? 0);
+      let unitBonus = localChamber(w, districts, gate, 'nursery')
+        ? Number(chamber('nursery').effects.unit_labor) * labor.multiplier : 0;
       while (queue.length) {
         const head = queue[0];
-        if (!activate(w, c, head) || !available) break;
+        if (!activate(w, c, head)) break;
+        const required = projectDef(head).labor!;
+        const bonus = head.cocoon ? Math.min(unitBonus, required - head.progress) : 0;
+        const applied = Math.min(available, required - head.progress - bonus);
+        if (!(applied + bonus)) break;
         delete gate.laborOverflow;
-        const required = chamber(head.chamber).labor!;
-        const applied = Math.min(available, required - head.progress);
+        unitBonus -= bonus;
+        head.progress += bonus;
         head.progress += applied;
         head.worked = true;
         available -= applied;
         if (head.progress < required) break;
-        finishChamber(w, c, head.chamber, head.site);
+        if (head.cocoon) {
+          const member = c.addMember(head.cocoon.caste);
+          Object.assign(member, head.site);
+          onHatch?.(c.id, member.caste);
+        } else finishChamber(w, c, head.chamber, head.site);
         queue.shift();
         if (queue.length && available) gate.laborOverflow = available;
       }

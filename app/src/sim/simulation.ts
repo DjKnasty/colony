@@ -10,7 +10,7 @@
  *  CONFLICT siege status, victory check
  *  DUSK     report, victory, MP reset
  */
-import { advanceProduction } from './production';
+import { advanceProduction, layingSite } from './production';
 import { runAutopilot } from './autopilot';
 import { runMemberPhase } from './behaviors';
 import { Colony, regenNode } from './entities';
@@ -147,7 +147,7 @@ export class Simulation {
         this.events.emit('memberHatched', c.id, casteId);
         r.hatched.push(casteId);
       }
-      r.laid = layEggs(c);
+      r.laid = layEggs(c, layingSite(w, c));
       healMembers(w, c);
       const g = tendGardens(c);
       r.garden = g.protein + g.sugar;
@@ -170,7 +170,10 @@ export class Simulation {
   private phaseColony(): void {
     applyPendingOrders(this.world);
     planAI(this.world);
-    advanceProduction(this.world);
+    advanceProduction(this.world, (id, casteId) => {
+      this.events.emit('memberHatched', id, casteId);
+      this.report.colonies[id].hatched.push(casteId);
+    });
     this.membersPhase(Phase.COLONY);
     const done = advanceResearch(this.world);
     for (const id in done) {

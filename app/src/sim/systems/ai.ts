@@ -14,10 +14,11 @@
 import { caste, chambers, hasTag } from '../defs';
 import { attackTargets, resolveAttack, strength } from '../combat';
 import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
+import { jobOf } from '../jobs';
 import { Layer, distance } from '../hex';
 import { stepToward } from '../autopilot';
 import { HexOnLayer, hkey, mpLeft, onLayer } from '../movement';
-import { broodOptions, buildableChambers, chamberSites, eggsPerTurn, diggable } from '../nest';
+import { broodOptions, nestEntrances, buildableChambers, chamberSites, eggsPerTurn, diggable } from '../nest';
 import { executeInstantOrder } from '../orders';
 import { techList } from '../research';
 import type { World } from '../world';
@@ -135,6 +136,14 @@ export function aiTurn(world: World, c: Colony): void {
   research(world, c);
   nest(world, c);
   brood(world, c);
+  // Use the nurses already at home for cocoons without recalling food carriers.
+  if (nestEntrances(world, c).some(g => g.projects?.[0]?.cocoon)) {
+    for (const m of c.living()) {
+      if (m.layer === Layer.UNDERGROUND && hasTag(memberDef(m), 'nurse') && jobOf(m) === 'nurse') {
+        run(world, c, 'set_job', { at: onLayer(m, m.layer), castes: [m.caste], job: 'tend' });
+      }
+    }
+  }
   if (foe) {
     army(world, c, foe);
     infiltrate(world, c, foe);
@@ -155,7 +164,7 @@ function nest(world: World, c: Colony) {
   const projects = world.map.get(c.entrance, Layer.SURFACE)?.projects ?? [];
   for (const id of c.faction.ai?.chamber_priority ?? []) {
     counts[id] = (counts[id] ?? 0) + 1;
-    if (c.chamberCount(id) + projects.filter(p => p.chamber === id).length >= counts[id]) continue;
+    if (c.chamberCount(id) + projects.filter(p => !p.cocoon && p.chamber === id).length >= counts[id]) continue;
     if (chambers[id].labor) {
       if (c.ledger.canAfford(chambers[id].cost)) run(world, c, 'queue_project', { nest: c.entrance, project: id });
       break;
@@ -188,10 +197,13 @@ function brood(world: World, c: Colony) {
   const gatherer = ai?.gatherer ?? c.faction.castes.find((id) => caste(id).role === 'worker') ?? 'worker';
   const nurse = c.faction.castes.find((id) => hasTag(caste(id), 'nurse'));
   const scout = c.faction.castes.find((id) => caste(id).role === 'scout' && !hasTag(caste(id), 'infiltrator'));
-  for (let i = 0; i < 3 && c.brood.length < 4; i++) {
+  for (let i = 0; i < 3; i++) {
+    const pending = [...c.brood, ...nestEntrances(world, c).flatMap(g =>
+      (g.projects ?? []).flatMap(p => p.cocoon ? [p.cocoon] : []))];
+    if (pending.length >= 4) break;
     // Budget the full return trip, including the hatchlings already in the queue.
     const upkeep = c.upkeepPerTurn();
-    const hatchlingUpkeep = c.brood.reduce((sum, item) => {
+    const hatchlingUpkeep = pending.reduce((sum, item) => {
       const u = caste(item.caste).upkeep;
       return sum + (u.sugar ?? 0) + (u.protein ?? 0);
     }, 0);
@@ -205,9 +217,9 @@ function brood(world: World, c: Colony) {
     const reserve = Math.max(2 * dailyFood, turnsToCover * (dailyFood + eggsPerTurn(c)) - incoming);
     if (c.ledger.foodTotal() < reserve) break;
     const counts = c.countByCaste();
-    const queued = (id: string) => c.brood.filter((b) => b.caste === id).length;
+    const queued = (id: string) => pending.filter((b) => b.caste === id).length;
     const n = (id: string) => (counts[id] ?? 0) + queued(id);
-    const soldiers = c.living().filter(isSoldier).length + c.brood.filter((b) => caste(b.caste).role === 'soldier').length;
+    const soldiers = c.living().filter(isSoldier).length + pending.filter((b) => caste(b.caste).role === 'soldier').length;
     const gatherers = n(gatherer);
     const threat = strength(threats(world, c));
     const myArmy = strength(c.living().filter(isSoldier));

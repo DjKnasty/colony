@@ -23,7 +23,7 @@ export function TopBar({ world, colonyId, resolving, onMenu, onTech }: { world: 
   const cap = foodCap(c);
   const res: [keyof typeof RESOURCE_ICONS, number, number | null][] = [
     ['sugar', c.ledger.get(SUGAR), cap], ['protein', c.ledger.get(PROTEIN), cap],
-    ['material', c.ledger.get('material'), null], ['larvae', c.ledger.get('larvae'), c.larvaeCap],
+    ['material', c.ledger.get('material'), null],
   ];
   const cur = techs[c.research.current];
   return (

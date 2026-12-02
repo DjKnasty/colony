@@ -84,7 +84,8 @@ export class World {
     w.stateVersion = d.state_version ?? 0;
     w.map = HexMap.fromJSON(d.map);
     for (const cd of d.colonies ?? []) {
-      const c = Colony.fromJSON(cd);
+      const nursery = w.map.tiles(Layer.UNDERGROUND).find(t => t.owner === cd.id && t.chamber === 'nursery');
+      const c = Colony.fromJSON(cd, nursery ?? cd.royal ?? cd.entrance);
       if (!cd.visited_surface) {
         // Legacy saves can establish current occupation, but cannot reconstruct past trips.
         for (const t of w.map.tiles(Layer.SURFACE)) if (t.entrance && t.owner === c.id) c.visit(t, t.layer);

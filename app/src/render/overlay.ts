@@ -3,7 +3,7 @@
  * rebuilt only when the world changes (phase/turn/selection/layer), never on
  * pan/zoom. Port of scenes/map/map_overlay.gd:
  *  - resource props sized by remaining amount
- *  - nests: soil mound + Civ-style city banner on the surface; brood pile underground
+ *  - nests: soil mound + Civ-style city banner on the surface; individual brood underground
  *  - unit stacks as ant FORMATIONS (1-5 sprites in a wedge) with a faction
  *    pennant (caste + count) and a health bar
  *  - selection highlight
@@ -14,6 +14,7 @@ import { PaintStyle, SkCanvas, SkFont, SkImage, SkPicture, Skia, createPicture }
 import { Colony, ColonyMember, Hex, HexLayout, HexOnLayer, Layer, ResourceNode, World, caste, chambers, hashString, key } from '../sim';
 import { CASTE_LABEL, CASTE_PRIORITY, unitScale, unitSpriteKey } from './art';
 import { RGB, darken, hexToRgb, lighten, rgba } from './color';
+import { BroodMarker, broodMarkers } from './brood';
 import { Rect, mapBounds } from './terrain';
 import type { Art } from './useArt';
 
@@ -134,6 +135,9 @@ function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
     const c = layout.toPixel(t);
     d.cityBanner(col, c.x, c.y + s * (layer === Layer.SURFACE ? 0.52 : 0.8), s);
   }
+  if (layer === Layer.UNDERGROUND) {
+    for (const m of broodMarkers(world, layout)) d.brood(m);
+  }
   if (selected) d.selectionOutline(layout, selected);
 }
 
@@ -203,8 +207,17 @@ class Draw {
     if (layer === Layer.SURFACE) {
       this.shadow(x + s * 0.06, y + s * 0.3, s * 0.78, 0.4);
       this.sprite(this.art.props.nest_mound, x, y, s * 1.55);
-    } else {
-      this.sprite(this.art.props.brood_pile, x - s * 0.32, y + s * 0.1, s * 0.5);
+    }
+  }
+
+  brood({ x, y, radius, progress }: BroodMarker) {
+    const ring = Skia.XYWHRect(x - radius, y - radius, radius * 2, radius * 2);
+    this.canvas.drawCircle(x, y, radius, this.paint('#35281f'));
+    this.canvas.drawOval(Skia.XYWHRect(x - radius * 0.55, y - radius * 0.8, radius * 1.1, radius * 1.6),
+      this.paint(progress === undefined ? '#fff2ce' : '#c89054'));
+    if (progress !== undefined) {
+      this.canvas.drawOval(ring, this.paint('#796a5a', 1.5));
+      this.canvas.drawArc(ring, -90, 360 * progress, false, this.paint('#a4ed95', 2));
     }
   }
 

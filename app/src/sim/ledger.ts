@@ -2,6 +2,10 @@
  * Per-colony resource ledger (GDD 3.3); port of entities/resource_ledger.gd.
  * Stockpiled: sugar, protein, material, larvae, knowledge, secretions, genome. Scent lives on tiles.
  */
+import type { Hex } from './hex';
+
+export interface Larva extends Hex { id: number }
+
 export const SUGAR = 'sugar';
 export const PROTEIN = 'protein';
 export const MATERIAL = 'material';
@@ -27,15 +31,44 @@ export class ResourceLedger {
   caps: Amounts = {};
   turnFlow: TurnFlow = { income: {}, expense: {} };
 
-  constructor(start: Partial<Amounts> = {}) {
-    for (const r of ALL_RESOURCES) this.amounts[r] = Number(start[r] ?? 0);
+  larvae: Larva[] = [];
+  private larvaSeq = 0;
+
+  constructor(start: Partial<Amounts> = {}, private home: Hex = { q: 0, r: 0 }) {
+    for (const r of ALL_RESOURCES) {
+      if (r === LARVAE) {
+        for (let i = 0; i < Number(start[r] ?? 0); i++) this.lay(this.home);
+      } else this.amounts[r] = Number(start[r] ?? 0);
+    }
+    this.resetTurnFlow();
+  }
+
+  lay(site: Hex): void {
+    this.larvae.push({ id: ++this.larvaSeq, q: site.q, r: site.r });
+    this.flow('income', LARVAE, 1);
+  }
+
+  takeLarva(id: number): Larva | undefined {
+    const i = this.larvae.findIndex(l => l.id === id);
+    if (i < 0) return undefined;
+    this.flow('expense', LARVAE, 1);
+    return this.larvae.splice(i, 1)[0];
+  }
+
+  returnLarva(larva: Larva): void {
+    this.larvae.push(larva);
+    this.flow('income', LARVAE, 1);
   }
 
   get(res: string): number {
-    return this.amounts[res] ?? 0;
+    return res === LARVAE ? this.larvae.length : this.amounts[res] ?? 0;
   }
 
   add(res: string, amount: number, _reason = ''): void {
+    if (res === LARVAE) {
+      for (let i = 0; i < Math.floor(amount); i++) this.lay(this.home);
+      return;
+    }
     if (amount <= 0) return;
     let v = this.get(res) + amount;
     if (res in this.caps) v = Math.max(this.get(res), Math.min(v, this.caps[res]));
@@ -46,6 +79,10 @@ export class ResourceLedger {
   /** Return the entire start payment, even when storage filled after the debit. */
   refund(paid: Amounts): void {
     for (const [res, amount] of Object.entries(paid)) {
+      if (res === LARVAE) {
+        this.add(res, amount);
+        continue;
+      }
       this.amounts[res] = this.get(res) + amount;
       this.flow('income', res, amount);
     }
@@ -65,10 +102,14 @@ export class ResourceLedger {
   }
 
   /** Atomic: spends everything or nothing. */
-  spend(cost: Partial<Amounts>, _reason = ''): boolean {
-    if (!this.canAfford(cost)) return false;
+  spend(cost: Partial<Amounts>, _reason = '', larvaId?: number): boolean {
+    if (!this.canAfford(cost) || (larvaId !== undefined && !this.larvae.some(l => l.id === larvaId))) return false;
     for (const res in cost) {
       const amt = Number(cost[res]);
+      if (res === LARVAE) {
+        for (let i = 0; i < amt; i++) this.takeLarva(i === 0 && larvaId !== undefined ? larvaId : this.larvae[0].id);
+        continue;
+      }
       this.amounts[res] = Math.max(0, this.get(res) - amt);
       this.flow('expense', res, amt);
     }
@@ -79,6 +120,10 @@ export class ResourceLedger {
   drain(res: string, amount: number): number {
     const have = this.get(res);
     const paid = Math.min(have, amount);
+    if (res === LARVAE) {
+      for (let i = 0; i < Math.floor(paid); i++) this.takeLarva(this.larvae[0].id);
+      return amount - Math.floor(paid);
+    }
     this.amounts[res] = have - paid;
     this.flow('expense', res, paid);
     return amount - paid;
@@ -100,7 +145,7 @@ export class ResourceLedger {
   }
 
   totals(): Amounts {
-    return { ...this.amounts };
+    return { ...this.amounts, larvae: this.larvae.length };
   }
 
   quantize(): void {
@@ -116,11 +161,15 @@ export class ResourceLedger {
   }
 
   toJSON() {
-    return { amounts: { ...this.amounts }, caps: { ...this.caps } };
+    return { amounts: { ...this.amounts }, caps: { ...this.caps }, larvae: this.larvae.map(l => ({ ...l })), larva_seq: this.larvaSeq };
   }
 
-  static fromJSON(d: { amounts?: Amounts; caps?: Amounts }): ResourceLedger {
-    const l = new ResourceLedger(d.amounts ?? {});
+  static fromJSON(d: { amounts?: Amounts; caps?: Amounts; larvae?: Larva[]; larva_seq?: number }, site?: Hex): ResourceLedger {
+    const l = new ResourceLedger({ ...d.amounts, larvae: d.larvae ? 0 : d.amounts?.larvae ?? 0 }, site);
+    if (d.larvae) {
+      l.larvae = d.larvae.map(larva => ({ ...larva }));
+      l.larvaSeq = Math.max(d.larva_seq ?? 0, ...l.larvae.map(larva => larva.id));
+    }
     l.caps = { ...(d.caps ?? {}) };
     return l;
   }

@@ -13,6 +13,7 @@ import {
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
+import { BroodMarker, hitBrood } from './brood';
 import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
 
@@ -40,12 +41,14 @@ interface Props {
   highlights: Highlight[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
+  localId: string;
+  onBrood?: (marker: BroodMarker) => void;
   onSelect: (h: Hex | null) => void;
 }
 
 const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 
-export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect, localId, onBrood }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -190,11 +193,18 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
 
   // Stable JS-side tap handler reading the latest props through a ref, so the
   // UI-thread tap worklet never calls a stale closure on device.
-  const latest = useRef({ onSelect, world, layer });
-  latest.current = { onSelect, world, layer };
+  const latest = useRef({ onSelect, world, layer, localId, onBrood });
+  latest.current = { onSelect, world, layer, localId, onBrood };
   const selectAt = useMemo(
     () => (wx: number, wy: number) => {
       const { onSelect: cb, world: w, layer: l } = latest.current;
+      if (l === Layer.UNDERGROUND && latest.current.onBrood) {
+        const marker = hitBrood(w, layout, latest.current.localId, wx, wy);
+        if (marker) {
+          latest.current.onBrood(marker);
+          return;
+        }
+      }
       const h = layout.fromPixel(wx, wy);
       try {
         cb(w.map.has(h, l) ? h : null);
