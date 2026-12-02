@@ -136,8 +136,11 @@ export function aiTurn(world: World, c: Colony): void {
   research(world, c);
   nest(world, c);
   brood(world, c);
-  // Use the nurses already at home for cocoons without recalling food carriers.
-  if (nestEntrances(world, c).some(g => g.projects?.[0]?.cocoon)) {
+  // Use idle nurses for cocoons and their trainer without recalling food carriers.
+  if (nestEntrances(world, c).some(g => {
+    const head = g.projects?.[0];
+    return head && (head.cocoon || chambers[head.chamber]?.effects.military_labor);
+  })) {
     for (const m of c.living()) {
       if (m.layer === Layer.UNDERGROUND && hasTag(memberDef(m), 'nurse') && jobOf(m) === 'nurse') {
         run(world, c, 'set_job', { at: onLayer(m, m.layer), castes: [m.caste], job: 'tend' });
@@ -162,18 +165,23 @@ function nest(world: World, c: Colony) {
   const opts = buildableChambers(c);
   const counts: Record<string, number> = {};
   const projects = world.map.get(c.entrance, Layer.SURFACE)?.projects ?? [];
-  for (const id of c.faction.ai?.chamber_priority ?? []) {
+  const priorities = c.faction.ai?.chamber_priority ?? [];
+  // Stock the trainer for a playable army caste before spending its material on other chambers.
+  const trainers = c.faction.ai?.army.map(id => caste(id).training_chamber) ?? [];
+  const ordered = [...priorities.filter(id => trainers.includes(id)), ...priorities.filter(id => !trainers.includes(id))];
+  for (const id of ordered) {
     counts[id] = (counts[id] ?? 0) + 1;
     if (c.chamberCount(id) + projects.filter(p => !p.cocoon && p.chamber === id).length >= counts[id]) continue;
     if (chambers[id].labor) {
       const cost = chambers[id].cost;
       if (cost.secretions) {
-        // Supply this project with the existing conversion order once the colony can cover two return-trip turns from pooled food.
+        // Supply this project with the existing conversion order while keeping the opening food reserve.
         const gate = world.map.get(c.entrance, Layer.SURFACE)!;
         const upkeep = c.upkeepPerTurn();
         const dailyFood = (upkeep.protein ?? 0) + (upkeep.sugar ?? 0) + eggsPerTurn(c);
+        const reserveTurns = c.stats.food_gathered >= 4 * dailyFood ? 2 : 4;
         const convert = c.ledger.get('secretions') < cost.secretions &&
-          c.stats.food_gathered >= 4 * dailyFood && c.ledger.foodTotal() - 2 >= 2 * dailyFood;
+          c.ledger.foodTotal() - 2 >= reserveTurns * dailyFood;
         if (convert !== !!gate.convertFood) run(world, c, 'set_conversion', { at: c.entrance, enabled: convert });
       }
       if (c.ledger.canAfford(cost)) run(world, c, 'queue_project', { nest: c.entrance, project: id });
@@ -233,16 +241,24 @@ function brood(world: World, c: Colony) {
     const gatherers = n(gatherer);
     const threat = strength(threats(world, c));
     const myArmy = strength(c.living().filter(isSoldier));
+    const trained = ai?.army.find(id => {
+      const trainer = caste(id).training_chamber;
+      return trainer && c.chamberCount(trainer) > 0 && n(id) <= (c.faction.start_members[id] ?? 0);
+    });
     let pick: string;
     if (nurse && n(nurse) < 2) pick = nurse;
     else if (n('replete') < Math.min(4, Math.ceil(gatherers / 3))) pick = 'replete';
     else if (threat > myArmy) pick = soldierCaste(c, soldiers);
+    else if (trained && gatherers >= (c.faction.start_members[gatherer] ?? 0)) pick = trained;
     else if (gatherers < Math.min(AI_KEEP_GATHERERS + 2, 6 + Math.floor(world.turn / 3))) pick = gatherer;
     else if (ai?.infiltrator && n(ai.infiltrator) < (world.turn > 6 ? ai.infiltrators ?? 1 : 1)) pick = ai.infiltrator;
     else if (scout && n(scout) < (world.turn > 12 ? 2 : 1)) pick = scout;
     else pick = soldierCaste(c, soldiers);
+    // Conversion runs after brood orders. Budget only this turn's debit so gathering
+    // capacity can grow between deliveries.
+    const conversionFood = nestEntrances(world, c).some(g => g.convertFood) ? 2 : 0;
     const cost = caste(pick).cost;
-    if (c.ledger.foodTotal() - (cost.sugar ?? 0) - (cost.protein ?? 0) < reserve) break;
+    if (c.ledger.foodTotal() - (cost.sugar ?? 0) - (cost.protein ?? 0) - conversionFood < reserve) break;
     let r = run(world, c, 'queue_brood', { caste: pick });
     if (!r.ok && pick !== gatherer && pick !== nurse) r = run(world, c, 'queue_brood', { caste: gatherer });
     if (!r.ok) break;
