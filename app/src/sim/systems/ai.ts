@@ -11,15 +11,17 @@
  *    the attack collapses.
  * Workers are handled by the shared forage autopilot.
  */
-import { caste, chambers, hasTag } from '../defs';
+import { caste, casteExtra, chambers, hasTag, ResourceMap } from '../defs';
 import { attackTargets, resolveAttack, strength } from '../combat';
 import { Colony, ColonyMember, memberDef, memberRole } from '../entities';
 import { jobOf } from '../jobs';
 import { Layer, distance } from '../hex';
 import { stepToward } from '../autopilot';
-import { HexOnLayer, hkey, mpLeft, onLayer } from '../movement';
-import { affordableConversions, broodOptions, nestEntrances, buildableChambers, chamberSites, eggsPerTurn, diggable } from '../nest';
+import { HexOnLayer, hkey, mpLeft, onLayer, reachable } from '../movement';
+import { affordableConversions, broodOptions, nestEntrances, buildableChambers, chamberSites, eggsPerTurn, diggable, isBesieged } from '../nest';
 import { executeInstantOrder } from '../orders';
+import { upkeepMultiplier } from './upkeep';
+import { projectRef } from '../production';
 import { techList } from '../research';
 import type { World } from '../world';
 
@@ -210,6 +212,28 @@ function soldierCaste(c: Colony, n: number): string {
   return pick;
 }
 
+// For a new trainer or immediate defense, budget food that can unload this Forage.
+// Keep one full upkeep in stock even if those loads are interrupted.
+function militaryFoodReserve(world: World, c: Colony, daily: number, turns: number, larvae: number, reserve: number): number {
+  const home = onLayer(c.entrance, Layer.SURFACE);
+  const besieged = isBesieged(world, c);
+  const upkeep = daily * upkeepMultiplier(c, besieged);
+  let returning = 0;
+  if (!besieged) {
+    for (const m of c.living()) {
+      const load = m.data.cargo;
+      if (!load || !['sugar', 'protein'].includes(load.resource) || m.data.shipment || jobOf(m) !== 'forage') continue;
+      const at = onLayer(m, m.layer);
+      if (hkey(at) === hkey(home) || reachable(world, c, at, mpLeft(m, c), [m]).has(hkey(home))) returning += load.amount;
+    }
+  }
+  if (!returning) return reserve;
+  const room = Math.max(0, c.larvaeCap - c.ledger.get('larvae') + larvae);
+  const egg = casteExtra<ResourceMap>(caste('queen'), 'egg_cost', {});
+  const laying = Math.min(room, turns * eggsPerTurn(c)) * ((egg.sugar ?? 0) + (egg.protein ?? 0));
+  return Math.max(upkeep, turns * upkeep + laying - returning);
+}
+
 function brood(world: World, c: Colony) {
   const ai = c.faction.ai;
   const gatherer = ai?.gatherer ?? c.faction.castes.find((id) => caste(id).role === 'worker') ?? 'worker';
@@ -233,13 +257,13 @@ function brood(world: World, c: Colony) {
     // Before the first trips finish, even laden workers may be several turns out.
     const turnsToCover = c.stats.food_gathered < 4 * dailyFood ? 4 : 2;
     const reserve = Math.max(2 * dailyFood, turnsToCover * (dailyFood + eggsPerTurn(c)) - incoming);
-    if (c.ledger.foodTotal() < reserve) break;
     const counts = c.countByCaste();
     const queued = (id: string) => pending.filter((b) => b.caste === id).length;
     const n = (id: string) => (counts[id] ?? 0) + queued(id);
     const soldiers = c.living().filter(isSoldier).length + pending.filter((b) => caste(b.caste).role === 'soldier').length;
     const gatherers = n(gatherer);
-    const threat = strength(threats(world, c));
+    const nearby = threats(world, c);
+    const threat = strength(nearby);
     const myArmy = strength(c.living().filter(isSoldier));
     const trained = ai?.army.find(id => {
       const trainer = caste(id).training_chamber;
@@ -257,10 +281,33 @@ function brood(world: World, c: Colony) {
     // Conversion runs after brood orders. Budget only this turn's debit so gathering
     // capacity can grow between deliveries.
     const conversionFood = 2 * affordableConversions(world, c);
-    const cost = caste(pick).cost;
-    if (c.ledger.foodTotal() - (cost.sugar ?? 0) - (cost.protein ?? 0) - conversionFood < reserve) break;
-    let r = run(world, c, 'queue_brood', { caste: pick });
-    if (!r.ok && pick !== gatherer && pick !== nurse) r = run(world, c, 'queue_brood', { caste: gatherer });
+    const stock = c.ledger.foodTotal() - conversionFood;
+    const foodAfter = (id: string) => stock - (caste(id).cost.sugar ?? 0) - (caste(id).cost.protein ?? 0);
+    if (foodAfter(pick) < reserve) {
+      // The normal build order cannot proceed. During the opening, fund an
+      // available trainer or a defense against a stronger party at the nest.
+      if (world.turn >= AGGRESSION[aiLevel(world)].late) break;
+      if (trained && gatherers >= (c.faction.start_members[gatherer] ?? 0)) pick = trained;
+      else if (strength(nearby.filter(m => isSoldier(m) && nearNest(world, m, c))) > myArmy) pick = soldierCaste(c, soldiers);
+      else break;
+      if (!c.ledger.canAfford(caste(pick).cost) ||
+          foodAfter(pick) < militaryFoodReserve(world, c, dailyFood, turnsToCover, caste(pick).cost.larvae ?? 0, reserve)) break;
+    }
+    const larva = c.ledger.larvae[0];
+    let r = run(world, c, 'queue_brood', { caste: pick, larva: larva?.id });
+    if (r.ok && larva && pick === trained) {
+      // Pay while the inputs are in stock. Keep paid projects in place.
+      for (const gate of nestEntrances(world, c)) {
+        const queue = gate.projects ?? [];
+        const last = queue.at(-1);
+        if (queue.length > 1 && !queue[0].paid && last?.cocoon?.larva.id === larva.id) {
+          run(world, c, 'swap_projects', { nest: gate, first: projectRef(queue[0]), second: projectRef(last) });
+        }
+      }
+    }
+    if (!r.ok && pick !== gatherer && pick !== nurse && foodAfter(gatherer) >= reserve) {
+      r = run(world, c, 'queue_brood', { caste: gatherer });
+    }
     if (!r.ok) break;
   }
 }
@@ -360,7 +407,8 @@ function army(world: World, c: Colony, foe: Colony) {
   const gate = onLayer(c.entrance, Layer.SURFACE);
   const foeRoyal = onLayer(foe.royal, Layer.UNDERGROUND);
 
-  const breached = near.some(m => m.layer === Layer.UNDERGROUND && world.map.get(m, m.layer)?.owner === c.id);
+  const breached = near.some(m => hkey(onLayer(m, m.layer)) === hkey(gate) ||
+    (m.layer === Layer.UNDERGROUND && world.map.get(m, m.layer)?.owner === c.id));
   const home = breached ? onLayer(c.royal, Layer.UNDERGROUND) : gate;
   for (const { at, members: grp } of soldierGroups(c)) {
     // A party already at the target nest can exploit an opening there. Rally
