@@ -10,6 +10,7 @@ import { Colony, memberDef, memberRole } from './entities';
 import { Hex, Layer, key, neighbors } from './hex';
 import { LARVAE, MATERIAL, PROTEIN, SUGAR } from './ledger';
 import { OrderResult, registerOrder } from './orders';
+import type { HexTile } from './map';
 import type { World } from './world';
 
 export const BASE_FOOD_CAP = 50;
@@ -33,11 +34,45 @@ registerOrder('set_conversion', (world, colony, payload) => {
   return { ok: true };
 });
 
+/** Assign shared tunnels to their closest owned entrance by walkable tunnel distance. */
+export function nestDistricts(w: World, c: Colony): Map<string, HexTile> {
+  const gates = nestEntrances(w, c);
+  const district = new Map(gates.map(g => [key(g), g]));
+  const frontier: Hex[] = [...gates];
+  for (let i = 0; i < frontier.length; i++) {
+    const gate = district.get(key(frontier[i]))!;
+    for (const at of neighbors(frontier[i])) {
+      const tile = w.map.get(at, Layer.UNDERGROUND);
+      if (!tile?.f || tile.owner !== c.id || district.has(key(at))) continue;
+      district.set(key(at), gate);
+      frontier.push(at);
+    }
+  }
+  return district;
+}
+
+export function localChamber(w: World, districts: Map<string, HexTile>, gate: HexTile, id: string) {
+  return w.map.tiles(Layer.UNDERGROUND).find(t => t.owner === gate.owner && t.chamber === id && districts.get(key(t)) === gate);
+}
+
+export function conversionRate(world: World, districts: Map<string, HexTile>, gate: HexTile) {
+  return 1 + (localChamber(world, districts, gate, 'war_chamber')
+    ? Number(chamber('war_chamber').effects.conversion_slots) : 0);
+}
+
+/** All enabled nests draw from the same stock. AI can preview switching one more nest on. */
+export function affordableConversions(world: World, colony: Colony, enable?: HexTile): number {
+  const gates = nestEntrances(world, colony).filter(g => g.convertFood || g === enable);
+  if (!gates.length) return 0;
+  const districts = nestDistricts(world, colony);
+  const slots = gates.reduce((sum, gate) => sum + conversionRate(world, districts, gate), 0);
+  return Math.floor(Math.min(slots, colony.ledger.get(PROTEIN), colony.ledger.get(SUGAR)));
+}
+
 export function convertFood(world: World, colony: Colony) {
-  for (const nest of nestEntrances(world, colony)) {
-    if (!nest.convertFood || colony.ledger.get(PROTEIN) < 1 || colony.ledger.get(SUGAR) < 1) continue;
-    colony.ledger.spend({ protein: 1, sugar: 1 }, 'conversion');
-    colony.ledger.add('secretions', 1, 'conversion');
+  const count = affordableConversions(world, colony);
+  if (count > 0 && colony.ledger.spend({ protein: count, sugar: count }, 'conversion')) {
+    colony.ledger.add('secretions', count, 'conversion');
   }
 }
 

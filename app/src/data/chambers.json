@@ -52,7 +52,8 @@
    "max": 1,
    "per_nest": true,
    "effects": {
-    "military_labor": 2
+    "military_labor": 2,
+    "conversion_slots": 1
    },
    "blurb": "Trains military cocoons and contributes 2 Labor per turn to military work in this nest."
   },
