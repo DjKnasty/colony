@@ -119,3 +119,8 @@ export_credentials.cfg
 *.ipa
 # Secrets: real Supabase config is never committed (see config/supabase.example.cfg)
 config/supabase.cfg
+
+# Android signing material never goes in the repo
+*.keystore
+*.jks
+/colony-builds/
