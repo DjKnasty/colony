@@ -1,0 +1,28 @@
+/** Public surface of the pure simulation (no React / Expo imports allowed under src/sim). */
+export * from './hex';
+export * from './ledger';
+export * from './defs';
+export * from './effects';
+export * from './entities';
+export * from './map';
+export * from './phases';
+export * from './orders';
+export * from './jobs';
+export * from './movement';
+export * from './nest';
+export * from './research';
+export * from './combat';
+export * from './autopilot';
+import './actions';
+export * from './behaviors';
+export * from './world';
+export * from './worldFactory';
+export * from './simulation';
+export * from './tick';
+export * from './serializer';
+export * from './rng';
+export { planAI, threats, pickTarget, besiegedByOther, armyStrength, AI_ENDGAME, AI_LEVELS, aiLevel } from './systems/ai';
+export type { AILevel } from './systems/ai';
+export { checkVictory, score, TURN_LIMIT, SPOILS_SHARE } from './systems/victory';
+export { rollWorldEvents, flood, flies, rain } from './systems/events';
+export { applyTraitsDawn, marchPhase, trait, PANTRY_RAID, PANTRY_FLOOR, MARCH_PHASE_TURNS } from './systems/traits';

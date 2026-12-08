@@ -1,5 +1,8 @@
 # Colony
 
+> **Active build: [`app/`](app/README.md), the Expo (React Native + TypeScript) port, which opens in Expo Go on iPhone.**
+> The Godot 4.3 project below is the original prototype. It stays in the repo as a reference and is no longer the main target.
+
 Turn-based insect 4X ("Civilization, told from under a leaf"). This repo is the
 **bare-bones backbone**: project structure, game loop, data model, resource
 tracking, a phone-first hex map, and Supabase save/multiplayer plumbing. No art,

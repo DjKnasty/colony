@@ -1,0 +1,267 @@
+{
+ "_comment": "Species-agnostic castes (GDD 6.1). 'role' picks the runtime behavior (royal/worker/soldier/scout). 'speed' = movement points per turn. Combat: attack = damage dealt per strike, defense = armor added to hp when hit. Tuned for the M1 slice (Red Ants vs Leafcutters, ~30-45 turn matches).",
+ "castes": [
+  {
+   "id": "queen",
+   "name": "Founding Queen",
+   "role": "royal",
+   "faction": null,
+   "hp": 30,
+   "attack": 2,
+   "defense": 4,
+   "speed": 0,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.5,
+    "protein": 0.5
+   },
+   "cost": {},
+   "mature_turns": 0,
+   "eggs_per_turn": 1,
+   "egg_cost": {
+    "protein": 1
+   },
+   "blurb": "Lays the eggs. If she dies the colony falls (Queen's Court)."
+  },
+  {
+   "id": "worker",
+   "name": "Forager",
+   "role": "worker",
+   "faction": null,
+   "hp": 6,
+   "attack": 1,
+   "defense": 1,
+   "speed": 3,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.25
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 1
+   },
+   "mature_turns": 2,
+   "gather_per_turn": 2,
+   "blurb": "Gathers food, digs tunnels, builds chambers. Fights as militia."
+  },
+  {
+   "id": "minim",
+   "name": "Minim",
+   "role": "worker",
+   "faction": null,
+   "hp": 3,
+   "attack": 0.5,
+   "defense": 0,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.1
+   },
+   "cost": {
+    "larvae": 1
+   },
+   "mature_turns": 1,
+   "gather_per_turn": 1,
+   "tags": [
+    "nurse",
+    "escort"
+   ],
+   "blurb": "Tiny nurse. Speeds brood at home; escorts carriers against parasitic flies."
+  },
+  {
+   "id": "soldier",
+   "name": "Major Worker",
+   "role": "soldier",
+   "faction": null,
+   "hp": 12,
+   "attack": 4,
+   "defense": 2,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.3,
+    "protein": 0.3
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 2,
+    "sugar": 1
+   },
+   "mature_turns": 3,
+   "blurb": "Biggest of the workers: solid frontline."
+  },
+  {
+   "id": "scout",
+   "name": "Pathfinder",
+   "role": "scout",
+   "faction": null,
+   "hp": 4,
+   "attack": 1,
+   "defense": 0,
+   "speed": 5,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.2
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 2
+   },
+   "mature_turns": 1,
+   "knowledge_per_turn": 1,
+   "blurb": "Fast. Each scout adds +1 knowledge a turn."
+  },
+  {
+   "id": "ember_swarm",
+   "name": "Ember Swarm",
+   "role": "soldier",
+   "faction": "red_ants",
+   "hp": 8,
+   "attack": 3,
+   "defense": 1,
+   "speed": 3,
+   "damage_type": "sting",
+   "upkeep": {
+    "sugar": 0.25,
+    "protein": 0.2
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 1,
+    "sugar": 1
+   },
+   "mature_turns": 2,
+   "tags": [
+    "swarm_sting_bonus"
+   ],
+   "blurb": "Cheap stinging infantry: +1 attack per friendly group next to the target, and +1 per 3 other Ember Swarms in the attacking stack (max +3)."
+  },
+  {
+   "id": "media_cutter",
+   "name": "Media Cutter",
+   "role": "worker",
+   "faction": "leafcutters",
+   "hp": 7,
+   "attack": 1,
+   "defense": 2,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.25
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 2
+   },
+   "mature_turns": 2,
+   "gather_per_turn": 2,
+   "harvest_range": 1,
+   "tags": [
+    "hitchhiker_minim"
+   ],
+   "blurb": "Cuts leaves from 1 hex away; its hitchhiker minim wards off parasitic flies."
+  },
+  {
+   "id": "atta_major",
+   "name": "Atta Major",
+   "role": "soldier",
+   "faction": "leafcutters",
+   "hp": 18,
+   "attack": 4,
+   "defense": 3,
+   "speed": 2,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.4,
+    "protein": 0.4
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 6,
+    "sugar": 2
+   },
+   "mature_turns": 3,
+   "min_population": 12,
+   "tags": [
+    "heavy_wall"
+   ],
+   "blurb": "Huge-headed defender: takes hits first and gets +2 armor when defending. Needs 12+ population."
+  },
+  {
+   "id": "crumb_scout",
+   "name": "Crumb Scout",
+   "role": "scout",
+   "faction": "sugar_ants",
+   "hp": 3,
+   "attack": 1,
+   "defense": 0,
+   "speed": 5,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.1
+   },
+   "cost": {
+    "larvae": 1,
+    "sugar": 2
+   },
+   "mature_turns": 1,
+   "knowledge_per_turn": 1,
+   "tags": [
+    "infiltrator"
+   ],
+   "blurb": "Tiny infiltrator. Parked on or next to a rival's nest entrance it siphons 1 sugar a turn from its surplus above 10 (Pantry Raid)."
+  },
+  {
+   "id": "fanged_soldier",
+   "name": "Fanged Soldier",
+   "role": "soldier",
+   "faction": "army_ants",
+   "hp": 13,
+   "attack": 5,
+   "defense": 2,
+   "speed": 3,
+   "damage_type": "bite",
+   "upkeep": {
+    "sugar": 0.3,
+    "protein": 0.4
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 3,
+    "sugar": 1
+   },
+   "mature_turns": 3,
+   "tags": [
+    "raider"
+   ],
+   "blurb": "Huge mandibles: +50% attack against nests (entrances and tunnels)."
+  },
+  {
+   "id": "bullet_striker",
+   "name": "Bullet Striker",
+   "role": "soldier",
+   "faction": "bullet_ants",
+   "hp": 10,
+   "attack": 9,
+   "defense": 1,
+   "speed": 3,
+   "damage_type": "sting",
+   "upkeep": {
+    "sugar": 0.4,
+    "protein": 0.3
+   },
+   "cost": {
+    "larvae": 1,
+    "protein": 3,
+    "sugar": 2
+   },
+   "mature_turns": 3,
+   "tags": [
+    "cleave",
+    "shock"
+   ],
+   "requires_chamber": "venom_gallery",
+   "blurb": "Glass cannon. Sting hits light stacks (no soldiers) 50% harder. Tires fast: -20% attack each turn in a row it attacks."
+  }
+ ]
+}
