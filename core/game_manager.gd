@@ -29,6 +29,8 @@ func _start(w: World) -> void:
 	ticks = TickSystem.new()
 	ticks.configure(tick_mode, tick_rate)
 	ticks.tick_index = world.tick
+	if tick_mode == TickSystem.Mode.TURN and world.phase != TurnPhase.Phase.DAWN:
+		ticks.request_end_turn(world.phase)
 
 	ticks.ticked.connect(sim.on_tick)
 	ticks.ticked.connect(func(i: int) -> void: EventBus.tick.emit(i))

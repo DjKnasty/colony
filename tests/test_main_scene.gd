@@ -9,6 +9,7 @@ var _bus: Node
 var _turns_ended := 0
 var _selected := false
 var _fail := 0
+var _expected_resume := ""
 
 func _initialize() -> void:
 	_bus = root.get_node("EventBus")
@@ -69,8 +70,28 @@ func _process(_delta: float) -> bool:
 			_check(cam.zoom.x > z0, "two-finger pinch zooms")
 			_bus.layer_toggle_requested.emit()
 			_check(map.layer == 1, "layer toggles to underground")
-	if _frames > 240 or (_frames > 10 and _turns_ended >= 1):
-		_check(_turns_ended == 1, "End Turn resolved one turn through the real game loop")
+	if _turns_ended == 1 and _expected_resume.is_empty():
+		_check(_main.world.turn == 2, "End Turn resolved one turn through the real game loop")
+		_bus.end_turn_requested.emit()
+		for i in 3:
+			_main.ticks.step()
+		var uninterrupted := Simulation.new(WorldFactory.new_match(_main.map_seed, _main.map_radius))
+		for turn in 2:
+			uninterrupted.run_turn()
+		_expected_resume = WorldSerializer.to_json(uninterrupted.world)
+		_main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		_main.free()
+		_main = (load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene).instantiate()
+		root.add_child(_main)
+		_check(_main.world.phase == TurnPhase.Phase.CONFLICT, "relaunch reads the background save")
+	elif _turns_ended >= 2 or _frames > 240:
+		_check(_turns_ended == 2 and WorldSerializer.to_json(_main.world) == _expected_resume,
+			"relaunch finishes the interrupted turn once and stops at Dawn")
+		if "--offline-build" in OS.get_cmdline_user_args():
+			_check(OS.has_feature("offline_play"), "loaded the offline export")
+			_check(not root.get_node("SupabaseClient").is_configured(), "backend disabled even with config present")
+			_check(not FileAccess.file_exists("res://config/supabase.cfg"), "private config excluded")
+			_check(ResourceLoader.exists("res://art/units/red_ants_worker.png"), "packed unit art available")
 		_check(_selected, "tap selected a hex")
 		var gm := _main
 		print("  world turn=%d tick=%d  local sugar=%.1f" % [gm.world.turn, gm.world.tick, gm.local_colony().ledger.get_amount("sugar")])

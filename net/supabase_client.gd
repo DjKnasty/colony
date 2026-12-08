@@ -24,6 +24,8 @@ var _heartbeat_accum: float = 0.0
 var _pending_joins: Array[Dictionary] = []
 
 func _ready() -> void:
+	if OS.has_feature("offline_play"):
+		return
 	config = SupabaseConfig.load_config()
 	_load_session()
 	if not is_configured():

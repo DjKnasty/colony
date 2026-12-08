@@ -153,18 +153,11 @@ Tables: `profiles`, `games` (state_version, current_turn/phase/tick), `game_play
 `save_snapshots` (full World JSON, unique per owner+slot), `turn_actions`
 (append-only action log, realtime-published).
 
-## Mobile export notes (no builds yet)
+## iPhone test build
 
-Install export templates (Editor → Manage Export Templates), then Project → Export:
-
-- **Android:** Android SDK + JDK 17 configured in Editor Settings; add an *Android* preset;
-  enable **INTERNET** permission (required for Supabase); orientation portrait (already set
-  in project); arm64-v8a; debug keystore for testing, upload keystore for Play (keep out of git;
-  `export_credentials.cfg` is gitignored). Gradle build only if plugins are needed.
-- **iOS:** macOS + Xcode required; add an *iOS* preset with Team ID + bundle id
-  (e.g. `com.djknasty.colony`); export the Xcode project and build/sign there.
-- Renderer is **Mobile** (Vulkan/Metal); the Compatibility renderer is a fallback for old Android devices.
-- TODO: safe-area insets (notches), app icons/splash, `NOTIFICATION_APPLICATION_PAUSED` autosave is already in.
+The iOS preset boots the two-colony Godot slice in portrait and saves on-device.
+For the unsigned archive check, Apple signing, and TestFlight installation, see
+[the iPhone build guide](docs/IOS_BUILD.md).
 
 ## Android test build (debug APK)
 
