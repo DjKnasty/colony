@@ -42,12 +42,13 @@ const DB={prepare(sql){
     run:()=>({success:true,meta:{changes:stmt.run(...args).changes}})
   }}};
 }};
-async function request(url,body,token){
+async function request(url,body,token,expected){
   const headers={'Content-Type':'application/json'};
   if(token)headers.Authorization='Bearer '+token;
   const res=await server.fetch(new Request('http://local.test/api/rooms'+url+'?compact=1',{
     method:body?'POST':'GET',headers,body:JSON.stringify(body)
   }),{DB});
+  if(expected)return assert.equal(res.status,expected);
   assert(res.ok,'Local room response '+res.status);
   return res.json();
 }
@@ -64,5 +65,12 @@ try{
   const two=expand(await request(url+'/end',{revision:one.revision},b.seatToken));
   assert.equal(two.world.turn,view.world.turn+1);
   assert.deepEqual(Object.keys(two.report.colonies),[b.seat]);
+  // Expire disposable records, leaving the real TTL and seat checks intact.
+  const waiting=await request('',{faction:seats[0].faction});
+  db.exec('UPDATE colony_rooms SET expires_at=0');
+  await request('/'+waiting.roomId+'/join',{invite:waiting.invite},undefined,404);
+  await request(url,undefined,a.seatToken,403);
+  await request(url+'/end',{revision:two.revision},b.seatToken,403);
+  console.log('Expired invite, seat and write rejected.');
   console.log('Parity passed: Carpenter start, legacy cargo and job, compact room roster and two-seat round.');
 }finally{db.close()}

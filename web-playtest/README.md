@@ -33,3 +33,27 @@ The input is the two v31 archives checked into Git at `1442697`. Their manifest 
 ## What checks run
 
 The shipped Timber regression checks both engines, including migration of synthetic older workers, pending brood, cargo and depot rules. [checks/parity.mjs](checks/parity.mjs) compares both fresh rosters, loads exactly the same pre-Timber bytes in each engine, and verifies the authenticated Worker roster through the actual compact browser decoder. It checks one ready seat, one advancement and a seat-private report. The shipped friend test covers 100 turns, stale requests, conditional polls and a separate Evolution finish. All rooms are disposable.
+
+## Play a Friend checks
+
+The candidate also runs [room-controller.mjs](checks/room-controller.mjs) and the shipped 12-colony Next Move check. The controller test exercises the actual client with an in-memory transport and controllable timers. The parity check expires temporary database records and verifies that the real room API rejects an invite, read and write.
+
+For optional touch timing and recovery runs, use Python 3 with Playwright and Chromium. Run the two previews in separate terminals on a trusted network. Each has its own disposable database.
+
+```sh
+node web-playtest/web.mjs --baseline --port 3101
+node web-playtest/web.mjs --port 3102
+```
+
+In another terminal run the following. Set `CHROMIUM` to an installed browser path to use a system Chromium. Otherwise use Playwright's Chromium. Run one sample at a time, since the two seats share GPU resources.
+
+```sh
+for delay in 0 500; do
+  for port in 3101 3102; do
+    python3 web-playtest/checks/friends.py "$port" "$delay"
+  done
+done
+python3 web-playtest/checks/friends.py 3102 0 --recovery
+```
+
+The harness opens two isolated 390 × 844 touch contexts on localhost and creates a room via Play a friend. Only the harness wraps room fetches. It adds half the selected delay before a request and half after receiving the response headers. It never logs invites, tokens, game payloads or screenshots. No telemetry ships with the client. See [the test notes](FRIEND-TURNS.md) for timing boundaries, measured costs and the iPhone check.

@@ -98,6 +98,10 @@ console.log('Verified 77 inputs. Ready at',root);
 if(!opts.prepare){
   run(root,process.execPath,'release-timber-worker/verify.mjs');
   run(root,process.execPath,path.join(here,'checks/parity.mjs'));
+  if(!opts.baseline){
+    run(root,process.execPath,path.join(here,'checks/room-controller.mjs'));
+    run(root,process.execPath,'release-next-move/verify.mjs');
+  }
   run(root,process.execPath,'release-v16-draft/verify-friend-room.mjs');
   if(!opts.check){
     console.log('Open http://localhost:'+opts.port+' · disposable local rooms · Ctrl-C to stop');
