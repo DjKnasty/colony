@@ -7,17 +7,15 @@
 
 ## Open and verify
 
-Use Node.js 24, with no install needed for this preview:
+With Node.js 24, Bash and unzip, run this from the repository root. No npm install is needed.
 
 ```sh
-bash web-playtest/unpack.sh
-cd web-playtest/runtime/colony-v31-web
-node release-timber-worker/verify.mjs
-node release-v16-draft/verify-friend-room.mjs
-npm run dev -- --port 3000
+node web-playtest/web.mjs
 ```
 
-Open `http://localhost:3000`. The local room server uses in-memory SQLite and doesn't access the live service. See `README-CODEX.md` in the extracted project for the UI bundle and patch/test entry points. Run both regression commands from inside the extracted project. Both passed on the exact export, including a 100-turn simulated friend room. No two-physical-iPhone claim.
+This verifies the v31 archive, prepares the ignored web workspace, runs the Carpenter, browser/room parity and 100-turn friend-room checks, then serves http://localhost:3000. Use `--check` for checks only, `--prepare` for a build only, or `--baseline` for the original v31 runtime. The preview uses in-memory SQLite and independent local saves. See [the workspace guide](web-playtest/README.md) and [module index](web-playtest/modules.json). Commit changes in `web-playtest/edits`, never the generated runtime.
+
+The workspace workflow was tested on the 77 verified inputs from `1442697aeb313466e9512b6c036baf4815a3a376`. With no edits, both dist trees compared byte-for-byte equal. Both original regressions and the new parity test passed. The public playtest was not updated.
 
 ## Current game and next work
 

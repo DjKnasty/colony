@@ -1,0 +1,33 @@
+{
+  "client": {
+    "876": "AppShell and game session",
+    "878": "Game screen, tap handlers and HUD wiring",
+    "896": "MapView gestures, camera and drawing",
+    "1134": "Simulation public exports",
+    "1138": "Castes including Timber Worker",
+    "1139": "Faction definitions",
+    "1144": "Entities and Carpenter member normalization",
+    "1165": "Forage assignments and Field Depot status",
+    "1169": "Order handlers",
+    "1171": "Save schema, pending orders and brood migration",
+    "1196": "Map overlay",
+    "1284": "Top and bottom HUD",
+    "1294": "UnitPanel selected stack controls",
+    "1296": "Game controller, online polling and actions",
+    "1297": "Room requests and saved seat",
+    "1298": "Expand compact room view",
+    "1299": "Local save slots",
+    "1351": "Online lobby, invite and resume",
+    "1352": "Main menu"
+  },
+  "server": {
+    "0": "Room API, authorization, compact seat views and revision checks",
+    "1": "Simulation public exports",
+    "5": "Castes",
+    "6": "Factions",
+    "11": "Entities and Carpenter member normalization",
+    "32": "Forage assignments and Field Depot status",
+    "38": "Save schema, pending orders and brood migration",
+    "43": "CPU planning"
+  }
+}
