@@ -1,5 +1,7 @@
 # Colony
 
+> **Working on the current Safari/iPhone playtest?** Start with [HANDOFF.md](HANDOFF.md) and the v31 web export. The Godot prototype is documented below.
+
 Turn-based insect 4X ("Civilization, told from under a leaf"). This repo is the
 **bare-bones backbone**: project structure, game loop, data model, resource
 tracking, a phone-first hex map, and Supabase save/multiplayer plumbing. No art,
