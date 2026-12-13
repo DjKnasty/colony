@@ -19,6 +19,8 @@ var resource_nodes: Dictionary = {}  ## id -> ResourceNode
 ## Same dict shape is written to Supabase turn_actions for multiplayer:
 ## {"colony": id, "type": "queue_brood", "payload": {...}}
 var pending_orders: Array = []
+## Events from phases already resolved when the phone saves mid-turn.
+var turn_report: Dictionary = {}
 
 func colony_list() -> Array:
 	return colonies.values()
@@ -66,7 +68,7 @@ func to_dict() -> Dictionary:
 		"schema_version": SCHEMA_VERSION, "game_id": game_id, "seed": seed_value,
 		"turn": turn, "phase": phase, "tick": tick, "state_version": state_version,
 		"map": map.to_dict(), "colonies": cols, "resource_nodes": nodes,
-		"pending_orders": pending_orders.duplicate(true),
+		"pending_orders": pending_orders.duplicate(true), "turn_report": turn_report.duplicate(true),
 	}
 
 static func from_dict(d: Dictionary) -> World:
@@ -82,6 +84,7 @@ static func from_dict(d: Dictionary) -> World:
 	for cd in d.get("colonies", []):
 		var c := Colony.from_dict(cd)
 		w.colonies[c.id] = c
+	w.turn_report = d.get("turn_report", {}).duplicate(true)
 	w.pending_orders = d.get("pending_orders", []).duplicate(true)
 	for nd in d.get("resource_nodes", []):
 		var n := ResourceNode.from_dict(nd)

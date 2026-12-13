@@ -98,9 +98,10 @@ func _flow(kind: String, res: String, amt: float) -> void:
 	turn_flow[kind][res] = float(turn_flow[kind].get(res, 0.0)) + amt
 
 func to_dict() -> Dictionary:
-	return {"amounts": amounts.duplicate(), "caps": caps.duplicate()}
+	return {"amounts": amounts.duplicate(), "caps": caps.duplicate(), "turn_flow": turn_flow.duplicate(true)}
 
 static func from_dict(d: Dictionary) -> ResourceLedger:
 	var l := ResourceLedger.new(d.get("amounts", {}))
+	l.turn_flow = d.get("turn_flow", l.turn_flow).duplicate(true)
 	l.caps = d.get("caps", {}).duplicate()
 	return l

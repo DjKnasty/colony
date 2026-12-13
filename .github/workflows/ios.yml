@@ -1,0 +1,66 @@
+name: iPhone archive
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.3 and its matching iOS template
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.3-stable
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_macos.universal.zip" -o editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.tpz
+          shasum -a 512 -c <<'SUMS'
+          8a556637aa6b83a60473decdb43a448b214f31fd13318b6f7ba2ebc4cca4e40d1f7a933330ce40afa8d72273ef6a6f3a0e3b0f0abf8e1be3fe4f03119cae62c2  editor.zip
+          476366caf0fd45a8f24136cf9cf1dc0bc2b96f7c82d53e5f82200b55aefd07b286d283fd6f1ce29e0de70648c5a51d3b12f96c6d4fafd4e8c4878ecda6406d6a  templates.tpz
+          SUMS
+          unzip -q editor.zip
+          templates="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$templates"
+          unzip -qj templates.tpz templates/ios.zip -d "$templates"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Import and export the release project
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          "$GODOT" --headless --import
+          "$GODOT" --headless --script res://tests/test_sim.gd
+          "$GODOT" --headless --script res://tests/test_lobby.gd
+          mkdir "$RUNNER_TEMP/ios"
+          "$GODOT" --headless --export-release iOS "$RUNNER_TEMP/ios/Colony.xcodeproj"
+
+      - name: Exercise touch and save recovery using the exported pack
+        working-directory: ${{ runner.temp }}/ios
+        env:
+          SUPABASE_URL: https://offline-test.invalid
+          SUPABASE_ANON_KEY: offline-test
+        run: |
+          "$GODOT" --headless --fixed-fps 60 --main-pack Colony.pck \
+            --script "$GITHUB_WORKSPACE/tests/test_main_scene.gd" -- --offline-build
+
+      - name: Archive for a physical iPhone without signing
+        working-directory: ${{ runner.temp }}/ios
+        run: |
+          xcodebuild -project Colony.xcodeproj -scheme Colony -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Colony.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          app="$RUNNER_TEMP/Colony.xcarchive/Products/Applications/Colony.app"
+          test -x "$app/Colony"
+          test -s "$app/Colony.pck"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -d "$app/Launch Screen.storyboardc"
+          test -s "$app/Assets.car"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = com.djknasty.colony
+          test "$(/usr/libexec/PlistBuddy -c 'Print UISupportedInterfaceOrientations:0' "$app/Info.plist")" = UIInterfaceOrientationPortrait

@@ -44,10 +44,10 @@ func set_speed(v: float) -> void:
 	speed_changed.emit(speed)
 
 ## Player pressed End Turn. Ignored while a turn is already resolving.
-func request_end_turn() -> bool:
+func request_end_turn(from_phase: int = TurnPhase.Phase.DAWN) -> bool:
 	if is_resolving():
 		return false
-	_pending_ticks = TurnPhase.COUNT
+	_pending_ticks = TurnPhase.COUNT - from_phase
 	return true
 
 func is_resolving() -> bool:

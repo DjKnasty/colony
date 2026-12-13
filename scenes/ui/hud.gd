@@ -3,7 +3,7 @@
 ##   bottom: [Layer toggle] [selected-hex info] [End Turn]
 ## Large touch targets (>= 96 px tall at 720x1280 base). The full-rect root
 ## ignores input so map taps pass through to MapView.
-## TODO(UI): theme, icons, safe-area insets (DisplayServer.get_display_safe_area),
+## TODO(UI): theme, icons,
 ## colony/brood/research panels, turn report sheet.
 extends CanvasLayer
 
@@ -23,6 +23,7 @@ func _ready() -> void:
 	_build()
 	EventBus.world_loaded.connect(func(w: World) -> void:
 		world = w
+		_end_turn_button.disabled = w.phase != TurnPhase.Phase.DAWN
 		var home: Colony = w.colonies.get(local_colony_id)
 		if home:
 			_apply_faction_style(home.get_faction().color)
@@ -52,6 +53,9 @@ func _build() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	if DisplayServer.get_name() == "iOS":
+		get_viewport().size_changed.connect(_fit_safe_area.bind(root))
+		_fit_safe_area.call_deferred(root)
 
 	# --- top: turn + resources -------------------------------------------------
 	_top = PanelContainer.new()
@@ -118,6 +122,19 @@ func _build() -> void:
 		EventBus.end_turn_requested.emit())
 	row.add_child(_end_turn_button)
 	_apply_faction_style(Color(0.75, 0.22, 0.17))
+
+## iOS reports physical screen pixels. The HUD uses stretched canvas coordinates.
+func _fit_safe_area(root: Control) -> void:
+	var safe := DisplayServer.get_display_safe_area()
+	var screen := DisplayServer.screen_get_size()
+	if safe.has_area() and screen.x > 0 and screen.y > 0:
+		var scale := get_viewport().get_visible_rect().size / Vector2(screen)
+		var inset_start := Vector2(safe.position) * scale
+		var inset_end := Vector2(screen - safe.end) * scale
+		root.offset_left = inset_start.x
+		root.offset_top = inset_start.y
+		root.offset_right = -inset_end.x
+		root.offset_bottom = -inset_end.y
 
 ## Faction-tinted chrome (Civ-style): dark panels with a faction-color edge,
 ## gold-trimmed buttons, End Turn filled with the faction color.

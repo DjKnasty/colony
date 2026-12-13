@@ -13,11 +13,12 @@ signal member_hatched(colony_id: String, caste_id: String)
 signal member_died(colony_id: String, caste_id: String, cause: String)
 
 var world: World
-## Per-turn report being assembled; emitted at DUSK.
-var _report: Dictionary = {}
 
 func _init(p_world: World) -> void:
 	world = p_world
+	if world.phase != TurnPhase.Phase.DAWN and world.turn_report.is_empty():
+		# Older snapshots omitted earlier events. Resume at the recorded phase.
+		_init_report()
 
 ## Connect this to TickSystem.ticked.
 func on_tick(tick_index: int) -> void:
@@ -37,7 +38,9 @@ func on_tick(tick_index: int) -> void:
 		world.turn += 1
 		world.state_version += 1
 		world.phase = TurnPhase.Phase.DAWN
-		turn_ended.emit(finished, _report)
+		var report := world.turn_report
+		world.turn_report = {}
+		turn_ended.emit(finished, report)
 	else:
 		world.phase = phase + 1
 
@@ -52,12 +55,16 @@ func submit_order(order: Dictionary) -> void:
 	world.pending_orders.append(order)
 
 # ---------------------------------------------------------------------------
+func _init_report() -> void:
+	world.turn_report = {"turn": world.turn, "colonies": {}}
+	for c: Colony in world.colony_list():
+		world.turn_report.colonies[c.id] = {"hatched": [], "died": [], "laid": 0}
+
 func _begin_turn() -> void:
-	_report = {"turn": world.turn, "colonies": {}}
+	_init_report()
 	for c: Colony in world.colony_list():
 		c.ledger.quantize()
 		c.ledger.reset_turn_flow()
-		_report.colonies[c.id] = {"hatched": [], "died": [], "laid": 0}
 	turn_started.emit(world.turn)
 
 func _ctx(c: Colony) -> Dictionary:
@@ -75,13 +82,13 @@ func _phase_dawn() -> void:
 		# Upkeep first (stored food is siege endurance), then brood.
 		for dead in UpkeepSystem.apply(c):
 			member_died.emit(c.id, dead, "starvation")
-			_report.colonies[c.id].died.append(dead)
+			world.turn_report.colonies[c.id].died.append(dead)
 		for caste_id in c.mature_brood():
 			member_hatched.emit(c.id, caste_id)
-			_report.colonies[c.id].hatched.append(caste_id)
+			world.turn_report.colonies[c.id].hatched.append(caste_id)
 	_members_phase(TurnPhase.Phase.DAWN)   # queen lays eggs here
 	for c: Colony in world.colony_list():
-		_report.colonies[c.id].laid = int(c.ledger.turn_flow.income.get(ResourceLedger.LARVAE, 0.0))
+		world.turn_report.colonies[c.id].laid = int(c.ledger.turn_flow.income.get(ResourceLedger.LARVAE, 0.0))
 	ScentSystem.spread_and_decay(world)
 	WorldEventSystem.roll(world)
 	for n: ResourceNode in world.resource_nodes.values():
@@ -105,7 +112,7 @@ func _phase_conflict() -> void:
 func _phase_dusk() -> void:
 	_members_phase(TurnPhase.Phase.DUSK)
 	for c: Colony in world.colony_list():
-		var r: Dictionary = _report.colonies[c.id]
+		var r: Dictionary = world.turn_report.colonies[c.id]
 		r.totals = c.ledger.totals()
 		r.flow = c.ledger.turn_flow.duplicate(true)
 		r.population = c.living_members().size()
