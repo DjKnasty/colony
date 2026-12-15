@@ -92,16 +92,16 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** Mouse wheel zooms the web map toward the cursor and stays inside the zoom clamp.
 
-## [ ] COL-07 · P1 · S · Park the tips card above the bottom bar
-**Status:** todo
+## [x] COL-07 · P1 · S · Park the tips card above the bottom bar
+**Status:** done
 **Prompt:** `app/src/ui/Hints.tsx` pins the tip at `top: insets.top + 78`, which covers the upper map. On the hosted phone screenshot the card sits on top of unit stacks (`04_turn1_map.png`). On the local web build it covers the ground directly above the nest (`local_03_turn1.png`). Anchor the card to the bottom of the screen, above the bottom bar and the Nest/Tech buttons: use `bottom: insets.bottom + 132` (tune so End Turn, the layer toggle, and both round buttons stay fully visible and tappable). Remove the `top` offset. The card still dismisses with Got it and Hide tips. Do not change hint copy except wrapping. `pointerEvents` on the card stay active so its buttons work, and it must not stretch across the whole map. Typecheck is the test; do not snapshot the whole HUD.
 **Acceptance criteria:**
-- [ ] Turn-1 tip no longer uses a top offset over the nest
-- [ ] End Turn, layer toggle, Nest, and Tech remain visible beside or above the card
-- [ ] Got it and Hide tips still call the existing callbacks
+- [x] Turn-1 tip no longer uses a top offset over the nest
+- [x] End Turn, layer toggle, Nest, and Tech remain visible beside or above the card
+- [x] Got it and Hide tips still call the existing callbacks
 **Tests:** cd app && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Tips sit above the bottom bar so the nest and End Turn stay visible.
 
 ## [ ] COL-08 · P1 · S · Add a center-on-nest control
 **Status:** todo
