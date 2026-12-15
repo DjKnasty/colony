@@ -138,16 +138,16 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** Underground chambers and the royal hex get a soft radial light; the surface does not.
 
-## [ ] COL-11 · P2 · S · Grade the map with a warm tonemap
-**Status:** todo
+## [x] COL-11 · P2 · S · Grade the map with a warm tonemap
+**Status:** done
 **Prompt:** The map canvas in `MapView.tsx` draws terrain and the overlay with no color grade, so the underground and the grass sit at the texture's raw contrast. Add a Skia `ColorMatrix` color filter on the transformed `Group` that contains the terrain images and the overlay picture, not on the HUD (the HUD is outside the canvas). Use this matrix and do not tune it further in this pass: contrast about 1.05, a slight warm lift in the red row (+6 on the translate column), no change to alpha. Put the 20 floats in `app/src/render/grade.ts` as `MAP_GRADE` and a one-line comment that it is a display tonemap, not a sim input. Test that in `app/__tests__/camera.test.ts` (create the file if it is not there yet): the matrix has length 20 and the last row is `0,0,0,1,0`. Skip the filter when it cannot be constructed so web without the color-filter API still draws. No new sprites and no normal maps.
 **Acceptance criteria:**
-- [ ] The map group uses `MAP_GRADE` and the HUD does not
-- [ ] The matrix is exactly the one in `grade.ts` and is unit-tested
-- [ ] Missing color-filter support still draws the unfiltered map
+- [x] The map group uses `MAP_GRADE` and the HUD does not
+- [x] The matrix is exactly the one in `grade.ts` and is unit-tested
+- [x] Missing color-filter support still draws the unfiltered map
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** The map canvas uses a warm 1.05 contrast tonemap; the HUD is outside it.
 
 ## [ ] COL-12 · P2 · S · Letterbox the web build to a phone column
 **Status:** todo

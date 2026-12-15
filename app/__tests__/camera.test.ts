@@ -1,4 +1,5 @@
 import { Layer, makeSeats, newMatch } from '../src/sim';
+import { MAP_GRADE } from '../src/render/grade';
 import { MAX_ZOOM, MIN_ZOOM, lightHexes, shakeOffsets, zoomAtPoint } from '../src/render/camera';
 
 function focal(s: { tx: number; ty: number; zoom: number; cursorX: number; cursorY: number }) {
@@ -51,5 +52,10 @@ describe('[camera]', () => {
     const under = lightHexes(world, Layer.UNDERGROUND, me.id);
     expect(under.some((h) => h.q === me.royal.q && h.r === me.royal.r)).toBe(true);
     expect(lightHexes(world, Layer.SURFACE, me.id)).toEqual([]);
+  });
+
+  test('MAP_GRADE is 20 floats and leaves alpha unchanged', () => {
+    expect(MAP_GRADE).toHaveLength(20);
+    expect(MAP_GRADE.slice(15)).toEqual([0, 0, 0, 1, 0]);
   });
 });
