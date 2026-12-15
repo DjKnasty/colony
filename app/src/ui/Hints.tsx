@@ -16,7 +16,7 @@ export function Hints({ turn, off, closed, onClose, onHide }: { turn: number; of
   const text = HINTS[turn];
   if (off || !text || closed === turn) return null;
   return (
-    <View style={[styles.card, { top: insets.top + 78 }]} accessibilityLabel="Tip">
+    <View style={[styles.card, { bottom: insets.bottom + 132 }]} accessibilityLabel="Tip">
       <Text style={styles.txt}>💬 {text}</Text>
       <View style={styles.row}>
         <Pressable onPress={onHide} hitSlop={8}><Text style={styles.link}>Hide tips</Text></Pressable>
