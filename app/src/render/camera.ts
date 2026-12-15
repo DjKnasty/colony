@@ -2,6 +2,8 @@
  * Pure camera math for the hex map. No React. screen = world * zoom + (tx, ty).
  * Motion helpers are display-only and are not a simulation input.
  */
+import { Hex, Layer, key } from '../sim/hex';
+import type { World } from '../sim/world';
 export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 2.6;
 
@@ -38,6 +40,25 @@ export function shakeOffsets(steps: number): { x: number; y: number }[] {
       x: Math.round(sign * amp * 10) / 10,
       y: Math.round(sign * -amp * 0.5 * 10) / 10,
     });
+  }
+  return out;
+}
+
+/** Underground chamber and royal hexes to light for one colony. Surface returns none. */
+export function lightHexes(world: World, layer: Layer, colonyId: string): Hex[] {
+  if (layer !== Layer.UNDERGROUND) return [];
+  const colony = world.colonies[colonyId];
+  const seen = new Set<string>();
+  const out: Hex[] = [];
+  const add = (h: Hex) => {
+    const k = key(h);
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ q: h.q, r: h.r });
+  };
+  if (colony) add(colony.royal);
+  for (const t of world.map.tiles(layer)) {
+    if (t.owner === colonyId && t.chamber) add(t);
   }
   return out;
 }

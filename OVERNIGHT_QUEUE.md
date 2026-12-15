@@ -126,17 +126,17 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** Recenter eases over 280ms and a resolved attack shakes only the map.
 
-## [ ] COL-10 · P2 · S · Light underground chambers with soft 2D radial lights
-**Status:** todo
+## [x] COL-10 · P2 · S · Light underground chambers with soft 2D radial lights
+**Status:** done
 **Prompt:** The fresh underground view (`local_08_underground_fresh.png`) is a flat dark bake. The queen and tunnels read as stickers on dirt. In `app/src/render/overlay.ts` (underground branch only), draw a soft radial gradient at each friendly chamber hex and at the local colony's royal hex: amber core `rgba(255, 196, 120, 0.22)` falling to transparent at about `1.4 * hex size`. Use Skia, no new image files, no normal maps (there are no normal textures in `app/assets`). Lights are part of the overlay picture, so they rebuild with the world version and do not rerun during pan. Add `lightHexes(world, layer, colonyId)` in `app/src/render/overlay.ts` or `camera.ts` returning the axial keys to light, and test it in `app/__tests__/camera.test.ts` (create that file if it is not there yet): the local royal hex is included on the underground layer and a surface call for the same colony returns an empty list. Do not change surface terrain art. Do not change sim state.
 **Acceptance criteria:**
-- [ ] Underground chambers and the royal hex get a soft radial light
-- [ ] Surface rendering does not gain those lights
-- [ ] Pan and zoom do not rebake the lights beyond the existing overlay rebuild
-- [ ] `lightHexes` is unit-tested
+- [x] Underground chambers and the royal hex get a soft radial light
+- [x] Surface rendering does not gain those lights
+- [x] Pan and zoom do not rebake the lights beyond the existing overlay rebuild
+- [x] `lightHexes` is unit-tested
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Underground chambers and the royal hex get a soft radial light; the surface does not.
 
 ## [ ] COL-11 · P2 · S · Grade the map with a warm tonemap
 **Status:** todo

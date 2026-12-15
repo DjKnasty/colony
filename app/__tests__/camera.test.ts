@@ -1,4 +1,5 @@
-import { MAX_ZOOM, MIN_ZOOM, shakeOffsets, zoomAtPoint } from '../src/render/camera';
+import { Layer, makeSeats, newMatch } from '../src/sim';
+import { MAX_ZOOM, MIN_ZOOM, lightHexes, shakeOffsets, zoomAtPoint } from '../src/render/camera';
 
 function focal(s: { tx: number; ty: number; zoom: number; cursorX: number; cursorY: number }) {
   return { x: (s.cursorX - s.tx) / s.zoom, y: (s.cursorY - s.ty) / s.zoom };
@@ -42,5 +43,13 @@ describe('[camera]', () => {
     }
     expect(offsets[offsets.length - 1]).toEqual({ x: 0, y: 0 });
     expect(shakeOffsets(6)).toEqual(offsets);
+  });
+
+  test('underground lights include the royal hex and the surface list is empty', () => {
+    const world = newMatch(1, undefined, makeSeats('red_ants', 2));
+    const me = world.colonies.col1;
+    const under = lightHexes(world, Layer.UNDERGROUND, me.id);
+    expect(under.some((h) => h.q === me.royal.q && h.r === me.royal.r)).toBe(true);
+    expect(lightHexes(world, Layer.SURFACE, me.id)).toEqual([]);
   });
 });
