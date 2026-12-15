@@ -49,6 +49,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   const [endHidden, setEndHidden] = useState(false);
   const [tipClosed, setTipClosed] = useState(0);
   const [toast, setToast] = useState({ text: '', stamp: 0 });
+  const [shakeNonce, setShakeNonce] = useState(0);
   const say = useCallback((text: string) => setToast({ text, stamp: Date.now() }), []);
   const world = game.world;
   const me = game.localColony;
@@ -179,7 +180,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
+      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} shakeNonce={shakeNonce} onSelect={onTapHex} />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={() => setPanel({ kind: 'menu' })} onTech={() => setPanel({ kind: 'tech' })} />
       {panel.kind === 'none' && !game.over && mode.kind === 'normal' && !group && (
         <Hints turn={world.turn} off={!!world.flags.hints_off} closed={tipClosed} onClose={setTipClosed} onHide={() => game.setUiFlag('hints_off', 1)} />
@@ -264,6 +265,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
           setPanel({ kind: 'none' });
           if (!r.ok) return say(String(r.error));
           say(`Killed ${r.defenderLosses.length}, lost ${r.attackerLosses.length}${r.advanced ? ' · hex taken' : ''}`);
+          setShakeNonce((n) => n + 1);
           if (r.advanced) {
             setGroup(panel.to);
             setSelected(panel.to);

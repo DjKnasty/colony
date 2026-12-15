@@ -10,9 +10,10 @@ import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
   GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
 } from 'react-native-gesture-handler';
-import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
+import { prefersReducedMotion, shakeOffsets } from './camera';
 import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
 
@@ -40,12 +41,14 @@ interface Props {
   highlights: Highlight[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
+  /** Bump after a resolved player attack to shake the map only. */
+  shakeNonce?: number;
   onSelect: (h: Hex | null) => void;
 }
 
 const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 
-export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights = [], focus, shakeNonce = 0, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -137,10 +140,35 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
     centered.current = world;
     const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, size.w / (layout.size * 1.732 * 4.6)));
     const p = layout.toPixel(focus);
-    zoom.value = z;
-    tx.value = size.w / 2 - p.x * z;
-    ty.value = size.h * 0.45 - p.y * z;
+    const txN = size.w / 2 - p.x * z;
+    const tyN = size.h * 0.45 - p.y * z;
+    if (prefersReducedMotion()) {
+      zoom.value = z;
+      tx.value = txN;
+      ty.value = tyN;
+    } else {
+      const ease = { duration: 280, easing: Easing.out(Easing.cubic) };
+      zoom.value = withTiming(z, ease);
+      tx.value = withTiming(txN, ease);
+      ty.value = withTiming(tyN, ease);
+    }
   }, [size, world, focus, layout, tx, ty, zoom]);
+
+  const shaken = useRef(0);
+  useEffect(() => {
+    if (!shakeNonce || shaken.current === shakeNonce || prefersReducedMotion()) {
+      shaken.current = shakeNonce;
+      return;
+    }
+    shaken.current = shakeNonce;
+    const baseX = tx.value;
+    const baseY = ty.value;
+    const timers = shakeOffsets(6).map((o, i) => setTimeout(() => {
+      tx.value = baseX + o.x;
+      ty.value = baseY + o.y;
+    }, i * 40));
+    return () => { for (const t of timers) clearTimeout(t); };
+  }, [shakeNonce, tx, ty]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
