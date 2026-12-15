@@ -149,16 +149,16 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** The map canvas uses a warm 1.05 contrast tonemap; the HUD is outside it.
 
-## [ ] COL-12 · P2 · S · Letterbox the web build to a phone column
-**Status:** todo
+## [x] COL-12 · P2 · S · Letterbox the web build to a phone column
+**Status:** done
 **Prompt:** The hosted playtest at 1280×800 stretches the HUD and End Turn across the full window (`51_desktop_wide_turn1.png`). `app/` uses the same full-bleed React Native layout (`GameScreen` root and `Hud` bars are `left: 0, right: 0` with no max width), so a desktop browser does the same. On `Platform.OS === 'web'`, wrap the app content in `app/src/AppShell.tsx` (or the root view in `GameScreen` if the shell cannot see it) in a centered column with `maxWidth: 480`, `width: '100%'`, `alignSelf: 'center'`, and a `#0c0a08` backdrop on the outer page. Native iOS/Android must stay full-bleed with no max width. The map, HUD, and sheets all live inside the column so taps still line up with hexes. Do not add a desktop sidebar. Typecheck only.
 **Acceptance criteria:**
-- [ ] Web layout is capped at 480px and centered
-- [ ] Native builds do not get a max width
-- [ ] HUD, map, and sheets share that column
+- [x] Web layout is capped at 480px and centered
+- [x] Native builds do not get a max width
+- [x] HUD, map, and sheets share that column
 **Tests:** cd app && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Web layout is a centered 480px column; native stays full-bleed.
 
 ## [ ] COL-13 · P1 · S · Log what the brood advisor queued
 **Status:** todo

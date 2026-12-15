@@ -53,19 +53,26 @@ export default function AppShell() {
 
   // Web only: expose the controller for automated screenshot scripts.
   if (Platform.OS === 'web' && typeof window !== 'undefined') (window as unknown as { __colony?: GameController | null }).__colony = game;
+  let screen: React.ReactNode;
   if (game) {
-    return (
+    screen = (
       <ErrorBoundary onReset={exit}>
         <GameScreen key={game.world.seed + ':' + game.world.gameId} game={game} onExit={exit} onNewGame={newFromGame} />
       </ErrorBoundary>
     );
-  }
-  if (save === undefined) {
-    return (
+  } else if (save === undefined) {
+    screen = (
       <View style={{ flex: 1, backgroundColor: '#14100b', alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color="#d8b25a" />
       </View>
     );
+  } else {
+    screen = <MainMenu key={setupOnMenu ? 'setup' : 'menu'} save={save} onContinue={cont} onNew={startNew} startInSetup={setupOnMenu} />;
   }
-  return <MainMenu key={setupOnMenu ? 'setup' : 'menu'} save={save} onContinue={cont} onNew={startNew} startInSetup={setupOnMenu} />;
+  if (Platform.OS !== 'web') return screen;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0c0a08' }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>{screen}</View>
+    </View>
+  );
 }
