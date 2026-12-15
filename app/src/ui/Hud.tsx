@@ -81,9 +81,9 @@ export function BottomBar({ layer, onToggleLayer, onEndTurn, resolving, info, en
   );
 }
 
-export function Fab({ label, onPress, badge, style }: { label: string; onPress: () => void; badge?: string; style?: object }) {
+export function Fab({ label, onPress, badge, style, accessibilityLabel }: { label: string; onPress: () => void; badge?: string; style?: object; accessibilityLabel?: string }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.fab, style, pressed && ui.pressed]} accessibilityLabel={label}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.fab, style, pressed && ui.pressed]} accessibilityLabel={accessibilityLabel ?? label}>
       <Text style={styles.fabTxt}>{label}</Text>
       {badge ? <View style={styles.badge}><Text style={styles.badgeTxt}>{badge}</Text></View> : null}
     </Pressable>

@@ -48,6 +48,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   const [panel, setPanel] = useState<Panel>({ kind: 'none' });
   const [endHidden, setEndHidden] = useState(false);
   const [tipClosed, setTipClosed] = useState(0);
+  const [focusNonce, setFocusNonce] = useState(0);
   const [toast, setToast] = useState({ text: '', stamp: 0 });
   const say = useCallback((text: string) => setToast({ text, stamp: Date.now() }), []);
   const world = game.world;
@@ -179,7 +180,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
+      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} focusNonce={focusNonce} onSelect={onTapHex} />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={() => setPanel({ kind: 'menu' })} onTech={() => setPanel({ kind: 'tech' })} />
       {panel.kind === 'none' && !game.over && mode.kind === 'normal' && !group && (
         <Hints turn={world.turn} off={!!world.flags.hints_off} closed={tipClosed} onClose={setTipClosed} onHide={() => game.setUiFlag('hints_off', 1)} />
@@ -187,6 +188,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       <Toast text={toast.text} stamp={toast.stamp} bottom={insets.bottom + 200} />
       <View style={styles.bottomCol} pointerEvents="box-none">
         <View style={styles.fabs} pointerEvents="box-none">
+          <Fab label="Center" accessibilityLabel="Center on nest" onPress={() => setFocusNonce((n) => n + 1)} style={{ marginRight: 10 }} />
           <Fab label={'🐜\nNest'} badge={larvae > 0 && !me.flags.auto_brood ? String(larvae) : undefined} onPress={() => setPanel({ kind: 'nest' })} />
           <Fab label={'💡\nTech'} badge={techPick ? '!' : undefined} onPress={() => setPanel({ kind: 'tech' })} style={{ marginLeft: 10 }} />
         </View>

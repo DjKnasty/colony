@@ -103,16 +103,16 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** Tips sit above the bottom bar so the nest and End Turn stay visible.
 
-## [ ] COL-08 · P1 · S · Add a center-on-nest control
-**Status:** todo
+## [x] COL-08 · P1 · S · Add a center-on-nest control
+**Status:** done
 **Prompt:** After a long pan there is no way back to the nest except guessing. The hosted playtest recovers by tapping the minimap (`38_ug_minimap.png`). This build has no minimap. Add a small "Center" control on the map chrome in `app/src/GameScreen.tsx`, next to the Nest/Tech buttons, `accessibilityLabel="Center on nest"`. Pressing it recenters on the local colony entrance at the current layer without ending the turn, without clearing a build/dig mode, and without submitting an order. Implement the recenter by bumping the `focusToken` that COL-01 added, or, if that token does not exist yet, thread a numeric `focusNonce` into `MapView` and include it in the center effect's dependencies so the effect runs again. Do not draw a full minimap in this pass. Do not change terrain baking.
 **Acceptance criteria:**
-- [ ] Center on nest moves the camera to the local entrance on the current layer
-- [ ] An in-progress dig or build mode stays active
-- [ ] No order is submitted and the turn does not advance
+- [x] Center on nest moves the camera to the local entrance on the current layer
+- [x] An in-progress dig or build mode stays active
+- [x] No order is submitted and the turn does not advance
 **Tests:** cd app && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Center on nest recenters the camera without ending the turn or clearing build mode.
 
 ## [ ] COL-09 · P2 · S · Ease camera moves and shake the map when an attack resolves
 **Status:** todo
