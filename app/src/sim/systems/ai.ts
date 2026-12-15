@@ -199,9 +199,20 @@ function brood(world: World, c: Colony) {
     else if (ai?.infiltrator && n(ai.infiltrator) < (world.turn > 6 ? ai.infiltrators ?? 1 : 1)) pick = ai.infiltrator;
     else if (scout && n(scout) < (world.turn > 12 ? 2 : 1)) pick = scout;
     else pick = fed ? soldierCaste(c, soldiers) : gatherer;
+    let queuedId = '';
     let r = run(world, c, 'queue_brood', { caste: pick });
-    if (!r.ok && pick !== gatherer && pick !== nurse) r = run(world, c, 'queue_brood', { caste: gatherer });
+    if (r.ok) queuedId = pick;
+    else if (pick !== gatherer && pick !== nurse) {
+      r = run(world, c, 'queue_brood', { caste: gatherer });
+      if (r.ok) queuedId = gatherer;
+    }
     if (!r.ok) break;
+    if (!c.isAI && queuedId) {
+      const born = c.brood[c.brood.length - 1];
+      const def = caste(queuedId);
+      const turns = born && born.caste === queuedId ? born.turns_left : def.mature_turns;
+      world.logEvent({ kind: 'info', colonies: [c.id], text: `Advisor queued ${def.name} (hatches in ${turns}).` });
+    }
   }
 }
 

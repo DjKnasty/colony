@@ -6,6 +6,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Hex, KNOWLEDGE, Layer, PROTEIN, SUGAR, World, biomes, chambers, foodCap, knowledgePerTurn, techs } from '../sim';
+import { upkeepLabel, upkeepMultiplier } from '../sim/systems/upkeep';
 import { CASTE_LABEL, RESOURCE_ICONS } from '../render/art';
 import { CHAMBER_ICON } from './labels';
 import { GOLD, INK, MUTED, PANEL, ui } from './theme';
@@ -25,6 +26,9 @@ export function TopBar({ world, colonyId, resolving, onMenu, onTech }: { world: 
     ['material', c.ledger.get('material'), null], ['larvae', c.ledger.get('larvae'), c.larvaeCap],
   ];
   const cur = techs[c.research.current];
+  const mult = upkeepMultiplier(c, false);
+  const need = c.upkeepPerTurn();
+  const dawn = upkeepLabel((need[SUGAR] ?? 0) * mult, (need[PROTEIN] ?? 0) * mult);
   return (
     <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
       <View style={ui.row}>
@@ -52,6 +56,7 @@ export function TopBar({ world, colonyId, resolving, onMenu, onTech }: { world: 
             : <Text style={styles.pick}>pick tech</Text>}
         </Pressable>
       </View>
+      <Text style={styles.dawn} accessibilityLabel={dawn}>{dawn}</Text>
     </View>
   );
 }
@@ -76,9 +81,9 @@ export function BottomBar({ layer, onToggleLayer, onEndTurn, resolving, info, en
   );
 }
 
-export function Fab({ label, onPress, badge, style }: { label: string; onPress: () => void; badge?: string; style?: object }) {
+export function Fab({ label, onPress, badge, style, accessibilityLabel }: { label: string; onPress: () => void; badge?: string; style?: object; accessibilityLabel?: string }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.fab, style, pressed && ui.pressed]} accessibilityLabel={label}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.fab, style, pressed && ui.pressed]} accessibilityLabel={accessibilityLabel ?? label}>
       <Text style={styles.fabTxt}>{label}</Text>
       {badge ? <View style={styles.badge}><Text style={styles.badgeTxt}>{badge}</Text></View> : null}
     </Pressable>
@@ -124,6 +129,7 @@ const styles = StyleSheet.create({
   tech: { flex: 1, marginLeft: 2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(216,178,90,0.6)', backgroundColor: '#2a1f15' },
   techTxt: { color: INK, fontSize: 13, fontWeight: '700' },
   techSub: { color: MUTED, fontSize: 11, fontWeight: '500' },
+  dawn: { color: MUTED, fontSize: 11, marginTop: 2 },
   pick: { color: '#e8c75a', fontSize: 10, fontWeight: '700' },
   bar: { height: 4, borderRadius: 2, backgroundColor: '#000', marginTop: 2, overflow: 'hidden' },
   barFill: { height: 4, backgroundColor: '#7fb8e8' },

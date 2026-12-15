@@ -4,15 +4,17 @@
  * only change a Reanimated transform on the UI thread (smooth on phones).
  * Gestures: one-finger drag pans, pinch zooms around the fingers, tap selects a hex / moves a group.
  */
-import { Canvas, Fill, Group, Image, Picture, SkImage } from '@shopify/react-native-skia';
+import { Canvas, ColorMatrix, Fill, Group, Image, Paint, Picture, SkImage, Skia } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import {
   GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
 } from 'react-native-gesture-handler';
-import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
+import { MAX_ZOOM, MIN_ZOOM, prefersReducedMotion, shakeOffsets, zoomAtPoint } from './camera';
+import { MAP_GRADE } from './grade';
 import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
 
@@ -27,8 +29,7 @@ interface LayerBake {
 const tileKey = (r: Rect) => `${Math.round(r.x)},${Math.round(r.y)}`;
 import type { Art } from './useArt';
 
-export const MIN_ZOOM = 0.35;
-export const MAX_ZOOM = 2.6;
+export { MIN_ZOOM, MAX_ZOOM } from './camera';
 
 interface Props {
   world: World;
@@ -40,12 +41,16 @@ interface Props {
   highlights: Highlight[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
+  /** Bump to recenter on `focus` without waiting for a new match. */
+  focusNonce?: number;
+  /** Bump after a resolved player attack to shake the map only. */
+  shakeNonce?: number;
   onSelect: (h: Hex | null) => void;
 }
 
 const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 
-export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights = [], focus, focusNonce = 0, shakeNonce = 0, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -131,16 +136,49 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const vw = useSharedValue(0);
   const vh = useSharedValue(0);
 
-  const centered = useRef<World | null>(null);
+  const framed = useRef<string | null>(null);
+  const worldGen = useRef(0);
+  const seenWorld = useRef<World | null>(null);
+  if (seenWorld.current !== world) {
+    seenWorld.current = world;
+    worldGen.current += 1;
+  }
   useEffect(() => {
-    if (!size.w || centered.current === world) return;
-    centered.current = world;
+    if (!size.w) return;
+    const key = `${worldGen.current}:${focusNonce}:${focus.q},${focus.r}`;
+    if (framed.current === key) return;
+    framed.current = key;
     const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, size.w / (layout.size * 1.732 * 4.6)));
     const p = layout.toPixel(focus);
-    zoom.value = z;
-    tx.value = size.w / 2 - p.x * z;
-    ty.value = size.h * 0.45 - p.y * z;
-  }, [size, world, focus, layout, tx, ty, zoom]);
+    const txN = size.w / 2 - p.x * z;
+    const tyN = size.h * 0.45 - p.y * z;
+    if (prefersReducedMotion()) {
+      zoom.value = z;
+      tx.value = txN;
+      ty.value = tyN;
+    } else {
+      const ease = { duration: 280, easing: Easing.out(Easing.cubic) };
+      zoom.value = withTiming(z, ease);
+      tx.value = withTiming(txN, ease);
+      ty.value = withTiming(tyN, ease);
+    }
+  }, [size, world, focusNonce, focus.q, focus.r, layout, tx, ty, zoom]);
+
+  const shaken = useRef(0);
+  useEffect(() => {
+    if (!shakeNonce || shaken.current === shakeNonce || prefersReducedMotion()) {
+      shaken.current = shakeNonce;
+      return;
+    }
+    shaken.current = shakeNonce;
+    const baseX = tx.value;
+    const baseY = ty.value;
+    const timers = shakeOffsets(6).map((o, i) => setTimeout(() => {
+      tx.value = baseX + o.x;
+      ty.value = baseY + o.y;
+    }, i * 40));
+    return () => { for (const t of timers) clearTimeout(t); };
+  }, [shakeNonce, tx, ty]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -218,13 +256,36 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const gesture = useCompetingGestures(panZoom, tap);
 
   const transform = useDerivedValue(() => [{ translateX: tx.value }, { translateY: ty.value }, { scale: zoom.value }]);
+  const grade = useMemo(() => {
+    try {
+      if (!Skia.ColorFilter?.MakeMatrix(MAP_GRADE)) return undefined;
+      return <Paint><ColorMatrix matrix={MAP_GRADE} /></Paint>;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const onWheel = (e: { preventDefault?: () => void; nativeEvent: { deltaY: number; offsetX?: number; offsetY?: number; locationX?: number; locationY?: number } }) => {
+    e.preventDefault?.();
+    const ne = e.nativeEvent;
+    const cursorX = ne.offsetX ?? ne.locationX ?? 0;
+    const cursorY = ne.offsetY ?? ne.locationY ?? 0;
+    const frame = zoomAtPoint({
+      tx: tx.value, ty: ty.value, zoom: zoom.value || 1, cursorX, cursorY,
+      factor: Math.exp(-ne.deltaY * 0.001), min: MIN_ZOOM, max: MAX_ZOOM,
+    });
+    zoom.value = frame.zoom;
+    tx.value = frame.tx;
+    ty.value = frame.ty;
+    clamp();
+  };
 
   return (
     <GestureDetector gesture={gesture}>
-      <View style={styles.fill} onLayout={onLayout} collapsable={false}>
+      <View style={styles.fill} onLayout={onLayout} collapsable={false} {...(Platform.OS === 'web' ? { onWheel } : {})}>
         <Canvas style={styles.fill} pointerEvents="none">
           <Fill color={layer === Layer.SURFACE ? '#14100b' : '#0b0806'} />
-          <Group transform={transform}>
+          <Group transform={transform} layer={grade}>
             {terrain && (
               <Image image={terrain.image} x={terrain.rect.x} y={terrain.rect.y} width={terrain.rect.w} height={terrain.rect.h} fit="fill" />
             )}

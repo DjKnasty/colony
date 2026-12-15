@@ -1,8 +1,9 @@
 /** Rules tests: combat, research, victory, nest, faction rule-bends, multi-colony setup. */
 import {
   ColonyMember, Layer, World, applyTraitsDawn, broodOptions, buildableChambers, checkVictory, distance, eggsPerTurn,
-  executeInstantOrder, knowledgePerTurn, makeSeats, marchPhase, maxMP, newMatch, resolveAttack, techList,
+  Simulation, executeInstantOrder, knowledgePerTurn, makeSeats, marchPhase, maxMP, newMatch, resolveAttack, techList,
 } from '../src/sim';
+import { upkeepLabel } from '../src/sim/systems/upkeep';
 
 const order = (w: World, colony: string, type: string, payload: Record<string, unknown>) => executeInstantOrder(w, { colony, type, payload });
 
@@ -20,6 +21,13 @@ function place(w: World, id: string, castes: string[], at: { q: number; r: numbe
   }
   return out;
 }
+
+describe('upkeep label', () => {
+  test('rounds to one decimal and omits a side that rounds to zero', () => {
+    expect(upkeepLabel(4.25, 6.2)).toBe('Dawn eats ~4.3 sugar, ~6.2 protein');
+    expect(upkeepLabel(0, 6.2)).toBe('Dawn eats ~6.2 protein');
+  });
+});
 
 describe('combat', () => {
   test('preview is exact (deterministic) and matches the applied result', () => {
@@ -82,6 +90,24 @@ describe('research', () => {
     expect(order(w, 'col1', 'set_research', { tech: 'brood_care' }).ok).toBe(true);
     expect(c.knows('brood_care')).toBe(true);
     expect(techList(c).find((t) => t.tech.id === 'caste_polyethism')!.status).not.toBe('locked');
+  });
+});
+
+describe('advisor', () => {
+  test('a human auto-brood queue is logged and AI colonies are not', () => {
+    const world = newMatch(7, undefined, makeSeats('red_ants', 2));
+    const human = world.colonies.col1;
+    expect(human.flags.auto_brood).toBe(1);
+    const sim = new Simulation(world);
+    sim.runTurn();
+    const notes = sim.report.log.filter((e) => e.text.startsWith('Advisor queued'));
+    expect(human.flags.auto_brood).toBe(1);
+    if (human.brood.length === 0) {
+      expect(notes).toHaveLength(0);
+      return;
+    }
+    expect(notes.length).toBeGreaterThan(0);
+    expect(notes.every((e) => e.colonies.length === 1 && e.colonies[0] === human.id)).toBe(true);
   });
 });
 
