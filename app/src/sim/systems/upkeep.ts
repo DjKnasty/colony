@@ -10,6 +10,16 @@ import { Colony, MemberState, memberRole } from '../entities';
 
 export const STARVE_AFTER_TURNS = 2;
 
+/** Display string only. Does not drain a ledger. Omits a side that rounds to 0.0. */
+export function upkeepLabel(sugar: number, protein: number): string {
+  const parts: string[] = [];
+  const s = Math.round(sugar * 10) / 10;
+  const p = Math.round(protein * 10) / 10;
+  if (s !== 0) parts.push(`~${s.toFixed(1)} sugar`);
+  if (p !== 0) parts.push(`~${p.toFixed(1)} protein`);
+  return parts.length ? `Dawn eats ${parts.join(', ')}` : 'Dawn eats nothing';
+}
+
 export function upkeepMultiplier(c: Colony, besieged: boolean): number {
   let mult = 1 - Math.max(0, 1 - (techSum(c, 'upkeep_mult') || 1));
   if (besieged && c.chamberCount('granary') > 0) mult *= Math.min(1, chamberSum(c, 'siege_upkeep') / c.chamberCount('granary'));
