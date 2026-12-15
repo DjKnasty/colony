@@ -25,8 +25,8 @@ These are not tasks. Do not implement them tonight.
 - Play a friend on the hosted site has a live "Create invite" action. Do not create invites, deploy, or expose a match. Wiring `app/src/net/lobby.ts` into the menu is a separate decision.
 - Hosted UI says "Fire Ants"; this repo's faction id is `red_ants` and the label is "Red Ants" (leader string is already Queen Ember). Renaming is a copy call.
 
-## [ ] COL-01 · P0 · S · Recenter the camera when the layer or a dig/build starts
-**Status:** todo
+## [x] COL-01 · P0 · S · Recenter the camera when the layer or a dig/build starts
+**Status:** done
 **Prompt:** The Expo map keeps the surface pan when you open the nest. In `app/src/render/MapView.tsx` the center effect bails out with `centered.current === world`, and `focus` is only the entrance hex, so a layer change or build mode does not move the camera. Reproduced on the local web export: pan the surface, tap Toggle layer, and the queen is clipped on the left with a black void filling the rest (`local_10_underground_after_pan.png`). Entering Granary build mode without another layer change leaves the same framing while the prompt says "Tap a gold tunnel" (`local_13_build_mode.png`). The hosted playtest does the same (`37_raft_choose.png`). Fix it in `MapView` and `app/src/GameScreen.tsx`. Extract a pure function `frameCamera(viewport, layoutSize, focusHex)` that returns `{ zoom, tx, ty }` using the current zoom clamp and the existing "center slightly above mid" placement. Recenter when the world identity changes, when `layer` changes, and when a `focusToken` string changes. `GameScreen` must change `focusToken` when entering or leaving dig/build mode even if the layer stays underground. Panning after that recenter must stick until the next token or layer change. Do not recenter on every pan frame. Add `app/__tests__/camera.test.ts` for `frameCamera`: a known viewport and hex produce a finite zoom inside the existing min/max and a translation that puts that hex's pixel near `(width/2, height*0.45)`. No simulation rule changes. No new assets.
 **Acceptance criteria:**
 - [ ] Switching Surface/Nest recenters on the local colony entrance
@@ -35,84 +35,84 @@ These are not tasks. Do not implement them tonight.
 - [ ] `frameCamera` is covered by a jest test and does not import React
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Draft PR #22: camera recenters on a new match, layer change, or dig/build token.
 
-## [ ] COL-02 · P0 · S · Say "1 rival" instead of "1 rivals"
-**Status:** todo
+## [x] COL-02 · P0 · S · Say "1 rival" instead of "1 rivals"
+**Status:** done
 **Prompt:** The top bar in `app/src/ui/Hud.tsx` always appends the word `rivals`. A 2-colony game shows `Red Ants · pop 12 · 1 rivals` (local web screenshot `local_03_turn1.png` and the turn-1 text dump). Add a pure helper `countNoun(n, singular, plural)` in `app/src/ui/labels.ts` (plural defaults to singular + `s`). Use it for the rival count in `TopBar`. 0 → `0 rivals`, 1 → `1 rival`, 2 → `2 rivals`. Do not change population or chamber text that is already correct in `TurnReport.tsx`. Add `app/__tests__/labels.test.ts` with those three cases. No balance and no map changes.
 **Acceptance criteria:**
-- [ ] A duel HUD reads `1 rival`
-- [ ] Two or more rivals still read `rivals`
-- [ ] The helper is unit-tested without rendering React
+- [x] A duel HUD reads `1 rival`
+- [x] Two or more rivals still read `rivals`
+- [x] The helper is unit-tested without rendering React
 **Tests:** cd app && npx jest __tests__/labels.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Duel HUD says 1 rival; 0 and 2 still say rivals.
 
-## [ ] COL-03 · P1 · S · Say when research is banking with nothing queued
-**Status:** todo
+## [x] COL-03 · P1 · S · Say when research is banking with nothing queued
+**Status:** done
 **Prompt:** The local web game was ended five times with no tech picked. Knowledge went 0, 5, 10, 15, 20, 26 while the chip kept saying `pick tech` and the Tech button only showed a `!`. Nothing in the turn report mentions it (`TurnReport.tsx` only lists a tech after it is learned). Players can bank a dozen knowledge and never notice. Add a pure function `researchIdleLine(currentTechId: string, knowledge: number): string | null` next to the research helpers in `app/src/sim/research.ts`. Return null when a tech is queued or knowledge is 0. Otherwise return `Research idle: N banked. Open Tech.` with N floored. `TurnReport.tsx` should show that line for the local colony. Do not auto-pick a tech and do not spend knowledge. Add the test in `app/__tests__/gameplay.test.ts` for the null and the idle string. Keep `app/src/sim` free of React imports.
 **Acceptance criteria:**
-- [ ] A colony with knowledge and no current tech gets the idle line on the turn report
-- [ ] A colony that has a tech queued does not get the line
-- [ ] Knowledge is not spent and no tech is selected automatically
+- [x] A colony with knowledge and no current tech gets the idle line on the turn report
+- [x] A colony that has a tech queued does not get the line
+- [x] Knowledge is not spent and no tech is selected automatically
 **Tests:** cd app && npx jest __tests__/gameplay.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Turn report says Research idle when knowledge is banked and nothing is queued.
 
-## [ ] COL-04 · P1 · M · Keep one material party working through the opening protein dip
-**Status:** todo
+## [x] COL-04 · P1 · M · Keep one material party working through the opening protein dip
+**Status:** done
 **Prompt:** Idle Red Ants (auto-brood on, no player orders) gain no material for six turns on seeds 1, 7, 99, and 88: the ledger stays at 8, which is exactly one Granary. Other seeds (2, 3, 76739) climb immediately. In `app/src/sim/autopilot.ts`, `pickNode` only requests material when `material < 12` and the scarcer of sugar/protein is `> 4`. Opening upkeep pushes protein to about 4, so the material party never leaves and construction stalls after the starting stock. Change only that gate: still send at most the faction's `material_parties` (default 1), still skip material when `material >= 12`, and send that party when sugar is at least 8 even if protein is at or below 4. Do not change upkeep, egg cost, combat, or AI attack timing (`AI_EARLIEST_ATTACK` and the aggression table stay). Add a regression in `app/__tests__/gameplay.test.ts`: `newMatch(1, undefined, makeSeats('red_ants', 2))`, four `runTurn()` calls, no player orders, and the human colony's material is greater than 8. Run the full suite. If `app/__tests__/balance.test.ts` or `aivsai.test.ts` fail, fix the foraging gate rather than loosening those tests. If two attempts still break them, mark this item blocked.
 **Acceptance criteria:**
-- [ ] Seed 1 Red Ants (human, no orders) have material greater than 8 after 4 turns
-- [ ] At most one material party is added by this change
-- [ ] Existing balance and AI-vs-AI tests still pass without edited expectations
+- [x] Seed 1 Red Ants (human, no orders) have material greater than 8 after 4 turns
+- [x] At most one material party is added by this change
+- [x] Existing balance and AI-vs-AI tests still pass without edited expectations
 **Tests:** cd app && npm test -- --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Seed 1 Red Ants gain material within 4 idle turns; material parties stay capped.
 
-## [ ] COL-05 · P1 · S · Show next-dawn food upkeep on the HUD
-**Status:** todo
+## [x] COL-05 · P1 · S · Show next-dawn food upkeep on the HUD
+**Status:** done
 **Prompt:** On the local web build, End Turn from a fresh Red Ant duel reported `gathered 8 · sugar +2.1, protein -6.2` and the protein chip fell from 12 to 5. The cause is real (upkeep plus eggs) but the HUD never says what dawn will eat, so it looks like foraging is broken. `Colony.upkeepPerTurn()` and `applyUpkeep` in `app/src/sim/systems/upkeep.ts` already know the cost. Add a pure function `upkeepLabel(sugar: number, protein: number): string` in `upkeep.ts` that returns `Dawn eats ~S sugar, ~P protein` with each number rounded to one decimal, omitting a resource that rounds to 0.0. Show that string in `TopBar` (`app/src/ui/Hud.tsx`) under the resource chips for the local colony, using `upkeepPerTurn()` and the current upkeep multiplier for a non-besieged nest. Do not change how much is actually drained. Add those two cases to `app/__tests__/gameplay.test.ts`: `(4.25, 6.2)` and a zero sugar side. This item does not raise starting protein.
 **Acceptance criteria:**
-- [ ] The HUD shows the projected sugar and protein dawn cost before End Turn
-- [ ] Ledger numbers after a turn are unchanged versus current `applyUpkeep`
-- [ ] The label helper is unit-tested
+- [x] The HUD shows the projected sugar and protein dawn cost before End Turn
+- [x] Ledger numbers after a turn are unchanged versus current `applyUpkeep`
+- [x] The label helper is unit-tested
 **Tests:** cd app && npx jest __tests__/gameplay.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** HUD shows next-dawn sugar and protein upkeep; the label does not drain the ledger.
 
-## [ ] COL-06 · P1 · S · Zoom the web map with the mouse wheel
-**Status:** todo
+## [x] COL-06 · P1 · S · Zoom the web map with the mouse wheel
+**Status:** done
 **Prompt:** `app/src/render/MapView.tsx` zooms with pinch only. On the hosted playtest, the mouse wheel did nothing; the local web build has the same gap (no `onWheel`). Desktop play needs wheel zoom. Add a pure function `zoomAtPoint({ tx, ty, zoom, cursorX, cursorY, factor, min, max })` in a new `app/src/render/camera.ts` (move `frameCamera` here too if COL-01 already added it elsewhere; do not duplicate). It multiplies zoom by `factor`, clamps to the existing `MIN_ZOOM`/`MAX_ZOOM`, and keeps the world point under the cursor fixed. On web, the map `View` listens to `wheel`, calls `preventDefault`, and applies `zoomAtPoint` with factor `exp(-deltaY * 0.001)` then the existing `clamp` worklet. Trackpads must not pan the page. Do not change pinch. Put the three cases in `app/__tests__/camera.test.ts` (create the file if it is not there yet): zoom in, zoom out, and a factor that would pass the max stays at max with the focal point stable.
 **Acceptance criteria:**
-- [ ] Wheel over the map zooms toward the cursor on web and does not scroll the page
-- [ ] Pinch behavior is unchanged
-- [ ] Zoom cannot leave the existing min/max
+- [x] Wheel over the map zooms toward the cursor on web and does not scroll the page
+- [x] Pinch behavior is unchanged
+- [x] Zoom cannot leave the existing min/max
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Mouse wheel zooms the web map toward the cursor and stays inside the zoom clamp.
 
-## [ ] COL-07 · P1 · S · Park the tips card above the bottom bar
-**Status:** todo
+## [x] COL-07 · P1 · S · Park the tips card above the bottom bar
+**Status:** done
 **Prompt:** `app/src/ui/Hints.tsx` pins the tip at `top: insets.top + 78`, which covers the upper map. On the hosted phone screenshot the card sits on top of unit stacks (`04_turn1_map.png`). On the local web build it covers the ground directly above the nest (`local_03_turn1.png`). Anchor the card to the bottom of the screen, above the bottom bar and the Nest/Tech buttons: use `bottom: insets.bottom + 132` (tune so End Turn, the layer toggle, and both round buttons stay fully visible and tappable). Remove the `top` offset. The card still dismisses with Got it and Hide tips. Do not change hint copy except wrapping. `pointerEvents` on the card stay active so its buttons work, and it must not stretch across the whole map. Typecheck is the test; do not snapshot the whole HUD.
 **Acceptance criteria:**
-- [ ] Turn-1 tip no longer uses a top offset over the nest
-- [ ] End Turn, layer toggle, Nest, and Tech remain visible beside or above the card
-- [ ] Got it and Hide tips still call the existing callbacks
+- [x] Turn-1 tip no longer uses a top offset over the nest
+- [x] End Turn, layer toggle, Nest, and Tech remain visible beside or above the card
+- [x] Got it and Hide tips still call the existing callbacks
 **Tests:** cd app && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Tips sit above the bottom bar so the nest and End Turn stay visible.
 
-## [ ] COL-08 · P1 · S · Add a center-on-nest control
-**Status:** todo
+## [x] COL-08 · P1 · S · Add a center-on-nest control
+**Status:** done
 **Prompt:** After a long pan there is no way back to the nest except guessing. The hosted playtest recovers by tapping the minimap (`38_ug_minimap.png`). This build has no minimap. Add a small "Center" control on the map chrome in `app/src/GameScreen.tsx`, next to the Nest/Tech buttons, `accessibilityLabel="Center on nest"`. Pressing it recenters on the local colony entrance at the current layer without ending the turn, without clearing a build/dig mode, and without submitting an order. Implement the recenter by bumping the `focusToken` that COL-01 added, or, if that token does not exist yet, thread a numeric `focusNonce` into `MapView` and include it in the center effect's dependencies so the effect runs again. Do not draw a full minimap in this pass. Do not change terrain baking.
 **Acceptance criteria:**
-- [ ] Center on nest moves the camera to the local entrance on the current layer
-- [ ] An in-progress dig or build mode stays active
-- [ ] No order is submitted and the turn does not advance
+- [x] Center on nest moves the camera to the local entrance on the current layer
+- [x] An in-progress dig or build mode stays active
+- [x] No order is submitted and the turn does not advance
 **Tests:** cd app && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Center on nest recenters the camera without ending the turn or clearing build mode.
 
 ## [ ] COL-09 · P2 · S · Ease camera moves and shake the map when an attack resolves
 **Status:** todo

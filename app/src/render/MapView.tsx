@@ -40,12 +40,14 @@ interface Props {
   highlights: Highlight[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
+  /** Bump to recenter on `focus` without waiting for a new match. */
+  focusNonce?: number;
   onSelect: (h: Hex | null) => void;
 }
 
 const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 
-export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights = [], focus, focusNonce = 0, onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -131,16 +133,24 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const vw = useSharedValue(0);
   const vh = useSharedValue(0);
 
-  const centered = useRef<World | null>(null);
+  const framed = useRef<string | null>(null);
+  const worldGen = useRef(0);
+  const seenWorld = useRef<World | null>(null);
+  if (seenWorld.current !== world) {
+    seenWorld.current = world;
+    worldGen.current += 1;
+  }
   useEffect(() => {
-    if (!size.w || centered.current === world) return;
-    centered.current = world;
+    if (!size.w) return;
+    const key = `${worldGen.current}:${focusNonce}:${focus.q},${focus.r}`;
+    if (framed.current === key) return;
+    framed.current = key;
     const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, size.w / (layout.size * 1.732 * 4.6)));
     const p = layout.toPixel(focus);
     zoom.value = z;
     tx.value = size.w / 2 - p.x * z;
     ty.value = size.h * 0.45 - p.y * z;
-  }, [size, world, focus, layout, tx, ty, zoom]);
+  }, [size, world, focusNonce, focus.q, focus.r, layout, tx, ty, zoom]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
