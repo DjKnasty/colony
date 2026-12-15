@@ -3,6 +3,7 @@ import {
   ColonyMember, Layer, World, applyTraitsDawn, broodOptions, buildableChambers, checkVictory, distance, eggsPerTurn,
   executeInstantOrder, knowledgePerTurn, makeSeats, marchPhase, maxMP, newMatch, resolveAttack, techList,
 } from '../src/sim';
+import { upkeepLabel } from '../src/sim/systems/upkeep';
 
 const order = (w: World, colony: string, type: string, payload: Record<string, unknown>) => executeInstantOrder(w, { colony, type, payload });
 
@@ -20,6 +21,13 @@ function place(w: World, id: string, castes: string[], at: { q: number; r: numbe
   }
   return out;
 }
+
+describe('upkeep label', () => {
+  test('rounds to one decimal and omits a side that rounds to zero', () => {
+    expect(upkeepLabel(4.25, 6.2)).toBe('Dawn eats ~4.3 sugar, ~6.2 protein');
+    expect(upkeepLabel(0, 6.2)).toBe('Dawn eats ~6.2 protein');
+  });
+});
 
 describe('combat', () => {
   test('preview is exact (deterministic) and matches the applied result', () => {
