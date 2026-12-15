@@ -6,13 +6,14 @@
  */
 import { Canvas, Fill, Group, Image, Picture, SkImage } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import {
   GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
 } from 'react-native-gesture-handler';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
+import { MAX_ZOOM, MIN_ZOOM, zoomAtPoint } from './camera';
 import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
 
@@ -27,8 +28,7 @@ interface LayerBake {
 const tileKey = (r: Rect) => `${Math.round(r.x)},${Math.round(r.y)}`;
 import type { Art } from './useArt';
 
-export const MIN_ZOOM = 0.35;
-export const MAX_ZOOM = 2.6;
+export { MIN_ZOOM, MAX_ZOOM } from './camera';
 
 interface Props {
   world: World;
@@ -219,9 +219,24 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
 
   const transform = useDerivedValue(() => [{ translateX: tx.value }, { translateY: ty.value }, { scale: zoom.value }]);
 
+  const onWheel = (e: { preventDefault?: () => void; nativeEvent: { deltaY: number; offsetX?: number; offsetY?: number; locationX?: number; locationY?: number } }) => {
+    e.preventDefault?.();
+    const ne = e.nativeEvent;
+    const cursorX = ne.offsetX ?? ne.locationX ?? 0;
+    const cursorY = ne.offsetY ?? ne.locationY ?? 0;
+    const frame = zoomAtPoint({
+      tx: tx.value, ty: ty.value, zoom: zoom.value || 1, cursorX, cursorY,
+      factor: Math.exp(-ne.deltaY * 0.001), min: MIN_ZOOM, max: MAX_ZOOM,
+    });
+    zoom.value = frame.zoom;
+    tx.value = frame.tx;
+    ty.value = frame.ty;
+    clamp();
+  };
+
   return (
     <GestureDetector gesture={gesture}>
-      <View style={styles.fill} onLayout={onLayout} collapsable={false}>
+      <View style={styles.fill} onLayout={onLayout} collapsable={false} {...(Platform.OS === 'web' ? { onWheel } : {})}>
         <Canvas style={styles.fill} pointerEvents="none">
           <Fill color={layer === Layer.SURFACE ? '#14100b' : '#0b0806'} />
           <Group transform={transform}>
