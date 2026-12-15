@@ -10,9 +10,10 @@
  *  - lit hexes (move / attack / build / dig), scent trails, chamber plates
  * EXTENSION POINT: paths, fog of war.
  */
-import { PaintStyle, SkCanvas, SkFont, SkImage, SkPicture, Skia, createPicture } from '@shopify/react-native-skia';
+import { PaintStyle, SkCanvas, SkFont, SkImage, SkPicture, Skia, TileMode, createPicture } from '@shopify/react-native-skia';
 import { Colony, ColonyMember, Hex, HexLayout, HexOnLayer, Layer, ResourceNode, World, caste, chambers, hashString, key } from '../sim';
 import { CASTE_LABEL, CASTE_PRIORITY, unitScale, unitSpriteKey } from './art';
+import { lightHexes } from './camera';
 import { RGB, darken, hexToRgb, lighten, rgba } from './color';
 import { Rect, mapBounds } from './terrain';
 import type { Art } from './useArt';
@@ -95,6 +96,24 @@ function drawOverlay(canvas: SkCanvas, world: World, layer: Layer, art: Art, lay
 
   // scent trails, then lit hexes + selection underlay so units stay readable on top
   if (layer === Layer.SURFACE) d.scent(world, layout);
+  if (layer === Layer.UNDERGROUND) {
+    const local = world.colonyList().find((c) => !c.isAI);
+    if (local) {
+      for (const h of lightHexes(world, layer, local.id)) {
+        const c = layout.toPixel(h);
+        const g = Skia.Paint();
+        g.setAntiAlias(true);
+        const shader = Skia.Shader.MakeRadialGradient(
+          c, s * 1.4,
+          [Skia.Color('rgba(255, 196, 120, 0.22)'), Skia.Color('rgba(255, 196, 120, 0)')],
+          [0, 1],
+          TileMode.Clamp,
+        );
+        if (shader) g.setShader(shader);
+        canvas.drawCircle(c.x, c.y, s * 1.4, g);
+      }
+    }
+  }
   for (const h of highlights) d.highlight(layout, h);
   if (selected) d.selectionFill(layout, selected);
 
