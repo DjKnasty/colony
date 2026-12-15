@@ -1,0 +1,341 @@
+{
+ "_comment": "Factions are data (GDD 4). rule_bends are trait flags read by systems (persistent_trail, pantry_raid, plunder, no_chambers, march_cycle, venom).",
+ "factions": [
+  {
+   "id": "red_ants",
+   "name": "Red Ants",
+   "leader": "Queen Ember",
+   "color": "#c0392b",
+   "secondary_color": "#1a1a1a",
+   "difficulty": "easy",
+   "castes": [
+    "queen",
+    "worker",
+    "minim",
+    "soldier",
+    "ember_swarm",
+    "scout"
+   ],
+   "unique_unit": "ember_swarm",
+   "unique_chamber": "raft_chamber",
+   "default_government": "queens_court",
+   "start_resources": {
+    "sugar": 15,
+    "protein": 12,
+    "material": 8,
+    "larvae": 3,
+    "knowledge": 0
+   },
+   "start_members": {
+    "queen": 1,
+    "worker": 5,
+    "minim": 2,
+    "ember_swarm": 2,
+    "soldier": 1,
+    "scout": 1
+   },
+   "rule_bends": {},
+   "start_chambers": [],
+   "eggs_bonus": 1,
+   "tagline": "Balanced starter: Ember Swarms sting harder together; Raft Chambers beat floods.",
+   "ai": {
+    "tech_priority": [
+     "brood_care",
+     "pheromone_trails",
+     "excavation",
+     "nestmate_recognition",
+     "caste_polyethism",
+     "alarm_pheromones",
+     "trophallaxis",
+     "tandem_running",
+     "living_structures",
+     "aphid_herding",
+     "nuptial_flight"
+    ],
+    "chamber_priority": [
+     "nursery",
+     "granary",
+     "raft_chamber",
+     "guard_post",
+     "granary",
+     "guard_post"
+    ],
+    "gatherer": "worker",
+    "army": [
+     "ember_swarm",
+     "soldier"
+    ]
+   }
+  },
+  {
+   "id": "leafcutters",
+   "name": "Leafcutter Ants",
+   "leader": "Matriarch Verdana",
+   "color": "#4caf50",
+   "secondary_color": "#f2efe6",
+   "difficulty": "medium",
+   "castes": [
+    "queen",
+    "media_cutter",
+    "minim",
+    "atta_major",
+    "scout"
+   ],
+   "unique_unit": "media_cutter",
+   "unique_chamber": "fungus_garden",
+   "default_government": "queens_court",
+   "start_resources": {
+    "sugar": 16,
+    "protein": 10,
+    "material": 10,
+    "larvae": 3,
+    "knowledge": 0
+   },
+   "start_members": {
+    "queen": 1,
+    "media_cutter": 5,
+    "minim": 3,
+    "atta_major": 1,
+    "scout": 1
+   },
+   "rule_bends": {
+    "food_from_gardens": true,
+    "blight_events": true
+   },
+   "start_chambers": [
+    "fungus_garden"
+   ],
+   "eggs_bonus": 0,
+   "tagline": "Farmers: fungus gardens feed a big colony; Atta majors hold the line.",
+   "ai": {
+    "tech_priority": [
+     "symbiont_bacteria",
+     "brood_care",
+     "excavation",
+     "nestmate_recognition",
+     "pheromone_trails",
+     "trophallaxis",
+     "alarm_pheromones",
+     "nuptial_flight",
+     "aphid_herding",
+     "caste_polyethism",
+     "tandem_running"
+    ],
+    "chamber_priority": [
+     "nursery",
+     "fungus_garden",
+     "granary",
+     "guard_post",
+     "granary",
+     "guard_post"
+    ],
+    "gatherer": "media_cutter",
+    "army": [
+     "atta_major"
+    ],
+    "army_fallback": "media_cutter",
+    "material_parties": 2
+   }
+  },
+  {
+   "default_government": "queens_court",
+   "rule_bends": {
+    "persistent_trail": true,
+    "pantry_raid": true
+   },
+   "id": "sugar_ants",
+   "name": "Sugar Ants",
+   "leader": "Queen Pip",
+   "color": "#d9a02a",
+   "secondary_color": "#3a2a14",
+   "difficulty": "hard",
+   "castes": [
+    "queen",
+    "worker",
+    "minim",
+    "soldier",
+    "crumb_scout",
+    "scout"
+   ],
+   "unique_unit": "crumb_scout",
+   "unique_chamber": "pantry_satellite",
+   "start_resources": {
+    "sugar": 15,
+    "protein": 9,
+    "material": 8,
+    "larvae": 3,
+    "knowledge": 0
+   },
+   "start_members": {
+    "queen": 1,
+    "worker": 5,
+    "minim": 2,
+    "soldier": 1,
+    "crumb_scout": 1,
+    "scout": 1
+   },
+   "start_chambers": [],
+   "start_techs": [
+    "pheromone_trails"
+   ],
+   "eggs_bonus": 0,
+   "tagline": "Stealth & sugar: long-lasting trails, Crumb Scouts raid rival pantries.",
+   "ai": {
+    "tech_priority": [
+     "brood_care",
+     "aphid_herding",
+     "excavation",
+     "nestmate_recognition",
+     "tandem_running",
+     "trophallaxis",
+     "caste_polyethism",
+     "alarm_pheromones",
+     "nuptial_flight"
+    ],
+    "chamber_priority": [
+     "nursery",
+     "pantry_satellite",
+     "granary",
+     "guard_post",
+     "pantry_satellite",
+     "granary"
+    ],
+    "gatherer": "worker",
+    "army": [
+     "soldier"
+    ],
+    "infiltrator": "crumb_scout",
+    "infiltrators": 2
+   }
+  },
+  {
+   "default_government": "queens_court",
+   "rule_bends": {
+    "plunder": true,
+    "no_chambers": true,
+    "march_cycle": true
+   },
+   "id": "army_ants",
+   "name": "Army Ants",
+   "leader": "Marshal Vex",
+   "color": "#8e5cc4",
+   "secondary_color": "#1d1426",
+   "difficulty": "hard",
+   "castes": [
+    "queen",
+    "worker",
+    "minim",
+    "fanged_soldier",
+    "scout"
+   ],
+   "unique_unit": "fanged_soldier",
+   "unique_chamber": "",
+   "start_resources": {
+    "sugar": 12,
+    "protein": 16,
+    "material": 4,
+    "larvae": 4,
+    "knowledge": 0
+   },
+   "start_members": {
+    "queen": 1,
+    "worker": 5,
+    "minim": 2,
+    "fanged_soldier": 3,
+    "scout": 1
+   },
+   "start_chambers": [],
+   "eggs_bonus": 1,
+   "tagline": "Nomadic raiders: no chambers, kills feed the colony, 5-turn breed/march cycle.",
+   "ai": {
+    "tech_priority": [
+     "nestmate_recognition",
+     "brood_care",
+     "alarm_pheromones",
+     "trophallaxis",
+     "pheromone_trails",
+     "tandem_running",
+     "caste_polyethism",
+     "excavation",
+     "nuptial_flight",
+     "aphid_herding"
+    ],
+    "chamber_priority": [],
+    "gatherer": "worker",
+    "army": [
+     "fanged_soldier"
+    ]
+   }
+  },
+  {
+   "default_government": "queens_court",
+   "rule_bends": {
+    "venom": true
+   },
+   "id": "bullet_ants",
+   "name": "Bullet Ants",
+   "leader": "Huntress Kesh",
+   "color": "#3fa7b5",
+   "secondary_color": "#0f1416",
+   "difficulty": "medium",
+   "castes": [
+    "queen",
+    "worker",
+    "minim",
+    "soldier",
+    "bullet_striker",
+    "scout"
+   ],
+   "unique_unit": "bullet_striker",
+   "unique_chamber": "venom_gallery",
+   "start_resources": {
+    "sugar": 14,
+    "protein": 14,
+    "material": 8,
+    "larvae": 3,
+    "knowledge": 0
+   },
+   "start_members": {
+    "queen": 1,
+    "worker": 5,
+    "minim": 2,
+    "soldier": 1,
+    "bullet_striker": 1,
+    "scout": 1
+   },
+   "start_chambers": [
+    "venom_gallery"
+   ],
+   "eggs_bonus": 0,
+   "tagline": "Glass cannons: few, brutal Strikers that hit hard and tire fast.",
+   "ai": {
+    "tech_priority": [
+     "brood_care",
+     "nestmate_recognition",
+     "excavation",
+     "trophallaxis",
+     "alarm_pheromones",
+     "pheromone_trails",
+     "caste_polyethism",
+     "nuptial_flight",
+     "aphid_herding",
+     "tandem_running"
+    ],
+    "chamber_priority": [
+     "nursery",
+     "granary",
+     "guard_post",
+     "granary",
+     "guard_post"
+    ],
+    "gatherer": "worker",
+    "army": [
+     "bullet_striker",
+     "bullet_striker",
+     "soldier"
+    ],
+    "army_fallback": "soldier"
+   }
+  }
+ ]
+}

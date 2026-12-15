@@ -1,0 +1,29 @@
+{
+  "_comment": "Founding + Expansion eras (GDD 8), ~10 techs for the M1 slice plus one faction tech each. Effects are flags/numbers read by sim/research.ts.",
+  "techs": [
+    {"id": "pheromone_trails", "name": "Pheromone Trails", "era": 1, "cost": 8, "requires": [],
+     "effects": {"trails": true}, "blurb": "Groups can lay scent trails; moving on your own trail costs half."},
+    {"id": "brood_care", "name": "Brood Care", "era": 1, "cost": 10, "requires": [],
+     "effects": {"brood_speed": 1, "eggs": 1}, "blurb": "Brood hatch 1 turn faster, queen lays +1 egg."},
+    {"id": "excavation", "name": "Excavation", "era": 1, "cost": 10, "requires": [],
+     "effects": {"dig_hard": true, "chamber_discount": 2}, "blurb": "Dig through clay and roots; chambers cost 2 less material."},
+    {"id": "nestmate_recognition", "name": "Nestmate Recognition", "era": 1, "cost": 10, "requires": [],
+     "effects": {"guard_defense": 1, "nest_defense": 1}, "blurb": "Guards +1 armor; +1 armor for defenders inside the nest."},
+    {"id": "trophallaxis", "name": "Trophallaxis", "era": 1, "cost": 12, "requires": [],
+     "effects": {"heal": 2, "upkeep_mult": 0.85}, "blurb": "Units heal 2 hp a turn; upkeep -15%."},
+    {"id": "caste_polyethism", "name": "Caste Polyethism", "era": 2, "cost": 18, "requires": ["brood_care"],
+     "effects": {"worker_attack": 1}, "blurb": "Older workers take up arms: workers +1 attack."},
+    {"id": "alarm_pheromones", "name": "Alarm Pheromones", "era": 2, "cost": 18, "requires": ["nestmate_recognition"],
+     "effects": {"soldier_mp": 1, "home_attack": 0.25}, "blurb": "Soldiers +1 move; +25% attack within 2 hexes of your nest."},
+    {"id": "tandem_running", "name": "Tandem Running", "era": 2, "cost": 16, "requires": ["pheromone_trails"],
+     "effects": {"worker_mp": 1}, "blurb": "Workers and scouts +1 move."},
+    {"id": "aphid_herding", "name": "Aphid Herding", "era": 2, "cost": 18, "requires": ["pheromone_trails"],
+     "effects": {"sugar_gather": 1, "node_regen": 1}, "blurb": "+1 sugar per worker on sugar; sugar sources regrow faster."},
+    {"id": "nuptial_flight", "name": "Nuptial Flight", "era": 2, "cost": 22, "requires": ["brood_care", "excavation"],
+     "effects": {"eggs": 1, "larvae_cap": 4}, "blurb": "More queens' daughters: +1 egg a turn, +4 larvae cap."},
+    {"id": "living_structures", "name": "Living Structures", "era": 2, "cost": 18, "requires": ["excavation"], "faction": "red_ants",
+     "effects": {"cross_water": true, "flood_immune": true}, "blurb": "Fire-ant rafts: cross puddles and shrug off floods."},
+    {"id": "symbiont_bacteria", "name": "Symbiont Bacteria", "era": 2, "cost": 14, "requires": [], "faction": "leafcutters",
+     "effects": {"blight_immune": true, "garden_bonus": 1}, "blurb": "Antibiotic bacteria: no blight, gardens +1 protein."}
+  ]
+}

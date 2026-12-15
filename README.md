@@ -1,6 +1,8 @@
 # Colony
 
-> **Working on the current Safari/iPhone playtest?** Start with [HANDOFF.md](HANDOFF.md) and the v31 web export. The Godot prototype is documented below.
+> **Active build: [`app/`](app/README.md), the Expo (React Native + TypeScript) port, which opens in Expo Go on iPhone.**
+> The Godot 4.3 project below is the original prototype. It stays in the repo as a reference and is no longer the main target.
+> The Safari/iPhone Godot export is still documented in [HANDOFF.md](HANDOFF.md).
 
 Turn-based insect 4X ("Civilization, told from under a leaf"). This repo is the
 **bare-bones backbone**: project structure, game loop, data model, resource

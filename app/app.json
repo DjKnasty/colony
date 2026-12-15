@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Colony",
+    "slug": "colony",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#14100b",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.djknasty.colony"
+    },
+    "android": {
+      "package": "com.djknasty.colony",
+      "adaptiveIcon": {
+        "backgroundColor": "#14100b",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Colony",
+      "themeColor": "#14100b"
+    },
+    "plugins": [
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b8a88229-4073-4375-9cdc-a45a5e8bee2e"
+      }
+    },
+    "owner": "djknasty",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b8a88229-4073-4375-9cdc-a45a5e8bee2e"
+    }
+  }
+}
