@@ -160,14 +160,14 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** Web layout is a centered 480px column; native stays full-bleed.
 
-## [ ] COL-13 · P1 · S · Log what the brood advisor queued
-**Status:** todo
+## [x] COL-13 · P1 · S · Log what the brood advisor queued
+**Status:** done
 **Prompt:** New games set `flags.auto_brood = 1` on the human colony in `app/src/sim/worldFactory.ts`. The Nest sheet has the switch, but a player who only presses End Turn never opens it. On the local web build, population still grew from 12 to 18 by turn 6 and the report only said `Hatched`, with no line that the advisor spent larvae. In `brood()` in `app/src/sim/systems/ai.ts`, when `auto_brood` queues a caste for a non-AI colony, `world.logEvent` an `info` event whose text is `Advisor queued <caste name> (hatches in N).` using the caste's display name and the brood turns. Do not log for AI colonies (their brood is not the player's advisor). Do not turn auto-brood off. Add a jest test: a `newMatch` with `makeSeats('red_ants', 2)`, one `runTurn()`, and the human colony either has a brood entry or the turn log contains `Advisor queued`. If the opening larvae cannot afford a unit, say so in the test name and assert the log is absent rather than forcing a purchase. Run `app/__tests__/aivsai.test.ts` as well so AI matches did not pick up the new log in a way that breaks winner checks (they should not, the log is text only).
 **Acceptance criteria:**
-- [ ] A human colony with auto-brood on records an advisor line when it queues a caste
-- [ ] AI colonies do not get that line
-- [ ] Auto-brood stays on by default
-- [ ] AI-vs-AI winner tests still pass
+- [x] A human colony with auto-brood on records an advisor line when it queues a caste
+- [x] AI colonies do not get that line
+- [x] Auto-brood stays on by default
+- [x] AI-vs-AI winner tests still pass
 **Tests:** cd app && npx jest __tests__/aivsai.test.ts __tests__/gameplay.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** The human advisor logs each queued caste; AI colonies do not.
