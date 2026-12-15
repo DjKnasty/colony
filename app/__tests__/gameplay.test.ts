@@ -1,6 +1,6 @@
 /** Rules tests: combat, research, victory, nest, faction rule-bends, multi-colony setup. */
 import {
-  ColonyMember, Layer, World, applyTraitsDawn, broodOptions, buildableChambers, checkVictory, distance, eggsPerTurn,
+  ColonyMember, Layer, Simulation, World, applyTraitsDawn, broodOptions, buildableChambers, checkVictory, distance, eggsPerTurn,
   executeInstantOrder, knowledgePerTurn, makeSeats, marchPhase, maxMP, newMatch, resolveAttack, techList,
 } from '../src/sim';
 
@@ -82,6 +82,15 @@ describe('research', () => {
     expect(order(w, 'col1', 'set_research', { tech: 'brood_care' }).ok).toBe(true);
     expect(c.knows('brood_care')).toBe(true);
     expect(techList(c).find((t) => t.tech.id === 'caste_polyethism')!.status).not.toBe('locked');
+  });
+});
+
+describe('forage', () => {
+  test('seed 1 red ants haul material through the opening protein dip', () => {
+    const world = newMatch(1, undefined, makeSeats('red_ants', 2));
+    const sim = new Simulation(world);
+    for (let i = 0; i < 4; i++) sim.runTurn();
+    expect(world.colonies.col1.ledger.get('material')).toBeGreaterThan(8);
   });
 });
 

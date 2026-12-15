@@ -62,10 +62,13 @@ export function nodesInReach(world: World, m: ColonyMember, at: Hex): ResourceNo
 /** Pick the node a forage group should head for. */
 function pickNode(world: World, colony: Colony, from: HexOnLayer, claimed: Map<string, number>): ResourceNode | null {
   const food = colony.ledger.get(PROTEIN) < colony.ledger.get(SUGAR) ? PROTEIN : SUGAR;
-  // material when the nest is short of it and food is comfortable
+  // material when the nest is short of it. The scarcer food being above 4 is the
+  // usual gate; sugar at 8 or more still sends one party while protein is in the
+  // opening dip, or construction stalls at the starting stock.
   const matGroups = colony.faction.ai?.material_parties ?? 1;
   const needsMat = !factionHasRule(colony.faction, 'no_chambers');
-  const want = needsMat && colony.ledger.get(MATERIAL) < 12 && colony.ledger.get(food) > 4 && (claimed.get('_mat') ?? 0) < matGroups ? MATERIAL : food;
+  const foodComfortable = colony.ledger.get(food) > 4 || colony.ledger.get(SUGAR) >= 8;
+  const want = needsMat && colony.ledger.get(MATERIAL) < 12 && foodComfortable && (claimed.get('_mat') ?? 0) < matGroups ? MATERIAL : food;
   let best: ResourceNode | null = null;
   let bestScore = Infinity;
   for (const n of Object.values(world.nodes)) {
