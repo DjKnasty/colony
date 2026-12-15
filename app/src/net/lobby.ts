@@ -11,6 +11,7 @@ import { Emitter } from '../sim/events';
 import { NetResult, ensureSignedIn, fail, rpc, subscribeGame } from './supabase';
 
 export interface LobbyPlayer {
+  player_id?: string;
   seat: number;
   faction_id: string;
   is_ready: boolean;

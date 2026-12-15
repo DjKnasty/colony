@@ -11,6 +11,18 @@ export function useGameVersion(game: GameController | null): number {
     return game.events.on('changed', setVersion);
   }, [game]);
   useEffect(() => {
+    if (!game?.friend) return;
+    const pull = () => game.pullFriend();
+    pull();
+    const id = setInterval(pull, 700);
+    const onStorage = () => pull();
+    if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(id);
+      if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+    };
+  }, [game]);
+  useEffect(() => {
     if (!game) return;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background' || s === 'inactive') game.saveNow();

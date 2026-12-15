@@ -214,5 +214,10 @@ export function healMembers(world: World, c: Colony): void {
 export const isPassableSurface = (biome: string) => (biomes[biome]?.move_cost ?? 1) < 99;
 
 registerOrder('queue_brood', (_w, c, p) => raiseBrood(c, String(p.caste ?? '')));
+registerOrder('set_auto_brood', (_w, c, p) => {
+  if (p.on) c.flags.auto_brood = 1;
+  else delete c.flags.auto_brood;
+  return { ok: true };
+});
 registerOrder('dig', (w, c, p) => dig(w, c, p.at as Hex));
 registerOrder('build_chamber', (w, c, p) => buildChamber(w, c, String(p.chamber ?? ''), p.at as Hex));

@@ -56,21 +56,24 @@ export function TopBar({ world, colonyId, resolving, onMenu, onTech }: { world: 
   );
 }
 
-export function BottomBar({ layer, onToggleLayer, onEndTurn, resolving, info, endLabel }: {
-  layer: Layer; onToggleLayer: () => void; onEndTurn: () => void; resolving: boolean; info: string; endLabel?: string;
+export function BottomBar({ layer, onToggleLayer, onEndTurn, resolving, info, endLabel, wait = false }: {
+  layer: Layer; onToggleLayer: () => void; onEndTurn: () => void; resolving: boolean; info: string; endLabel?: string; wait?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <Pressable onPress={onToggleLayer} style={({ pressed }) => [styles.btn, styles.layerBtn, pressed && ui.pressed]} accessibilityLabel="Toggle layer">
+      <Pressable onPress={onToggleLayer} accessibilityRole="button" style={({ pressed }) => [styles.btn, styles.layerBtn, pressed && ui.pressed]} accessibilityLabel="Toggle layer">
         <Text style={styles.btnTxt}>{layer === Layer.SURFACE ? '⬇ Nest' : '⬆ Surface'}</Text>
       </Pressable>
       <Text style={styles.info} numberOfLines={3}>{info}</Text>
       <Pressable
         onPress={onEndTurn}
-        disabled={resolving}
-        style={({ pressed }) => [styles.btn, styles.endBtn, (pressed || resolving) && ui.pressed]}>
-        <Text style={styles.btnTxt}>{resolving ? '…' : endLabel ?? 'End Turn'}</Text>
+        disabled={resolving || wait}
+        accessibilityRole="button"
+        accessibilityLabel={wait ? 'Waiting for friend' : endLabel ?? 'End Turn'}
+        accessibilityState={{ disabled: resolving || wait }}
+        style={({ pressed }) => [styles.btn, styles.endBtn, (pressed || resolving || wait) && ui.pressed]}>
+        <Text style={styles.btnTxt}>{resolving ? '…' : wait ? 'Waiting' : endLabel ?? 'End Turn'}</Text>
       </Pressable>
     </View>
   );
