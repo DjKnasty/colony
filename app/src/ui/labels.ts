@@ -3,6 +3,11 @@ import { CASTE_LABEL } from '../render/art';
 
 export const casteName = (id: string) => CASTE_LABEL[id] ?? id;
 
+/** "1 rival", "0 rivals", "2 rivals". Plural defaults to singular + s. */
+export function countNoun(n: number, singular: string, plural = `${singular}s`): string {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
 export const CHAMBER_ICON: Record<string, string> = {
   royal_chamber: '👑', granary: '🌾', nursery: '🥚', fungus_garden: '🍄', raft_chamber: '🛶', guard_post: '🛡️',
   pantry_satellite: '🍯', venom_gallery: '🧪',

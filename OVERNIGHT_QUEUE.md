@@ -25,8 +25,8 @@ These are not tasks. Do not implement them tonight.
 - Play a friend on the hosted site has a live "Create invite" action. Do not create invites, deploy, or expose a match. Wiring `app/src/net/lobby.ts` into the menu is a separate decision.
 - Hosted UI says "Fire Ants"; this repo's faction id is `red_ants` and the label is "Red Ants" (leader string is already Queen Ember). Renaming is a copy call.
 
-## [ ] COL-01 · P0 · S · Recenter the camera when the layer or a dig/build starts
-**Status:** todo
+## [x] COL-01 · P0 · S · Recenter the camera when the layer or a dig/build starts
+**Status:** done
 **Prompt:** The Expo map keeps the surface pan when you open the nest. In `app/src/render/MapView.tsx` the center effect bails out with `centered.current === world`, and `focus` is only the entrance hex, so a layer change or build mode does not move the camera. Reproduced on the local web export: pan the surface, tap Toggle layer, and the queen is clipped on the left with a black void filling the rest (`local_10_underground_after_pan.png`). Entering Granary build mode without another layer change leaves the same framing while the prompt says "Tap a gold tunnel" (`local_13_build_mode.png`). The hosted playtest does the same (`37_raft_choose.png`). Fix it in `MapView` and `app/src/GameScreen.tsx`. Extract a pure function `frameCamera(viewport, layoutSize, focusHex)` that returns `{ zoom, tx, ty }` using the current zoom clamp and the existing "center slightly above mid" placement. Recenter when the world identity changes, when `layer` changes, and when a `focusToken` string changes. `GameScreen` must change `focusToken` when entering or leaving dig/build mode even if the layer stays underground. Panning after that recenter must stick until the next token or layer change. Do not recenter on every pan frame. Add `app/__tests__/camera.test.ts` for `frameCamera`: a known viewport and hex produce a finite zoom inside the existing min/max and a translation that puts that hex's pixel near `(width/2, height*0.45)`. No simulation rule changes. No new assets.
 **Acceptance criteria:**
 - [ ] Switching Surface/Nest recenters on the local colony entrance
@@ -35,18 +35,18 @@ These are not tasks. Do not implement them tonight.
 - [ ] `frameCamera` is covered by a jest test and does not import React
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Draft PR #22: camera recenters on a new match, layer change, or dig/build token.
 
-## [ ] COL-02 · P0 · S · Say "1 rival" instead of "1 rivals"
-**Status:** todo
+## [x] COL-02 · P0 · S · Say "1 rival" instead of "1 rivals"
+**Status:** done
 **Prompt:** The top bar in `app/src/ui/Hud.tsx` always appends the word `rivals`. A 2-colony game shows `Red Ants · pop 12 · 1 rivals` (local web screenshot `local_03_turn1.png` and the turn-1 text dump). Add a pure helper `countNoun(n, singular, plural)` in `app/src/ui/labels.ts` (plural defaults to singular + `s`). Use it for the rival count in `TopBar`. 0 → `0 rivals`, 1 → `1 rival`, 2 → `2 rivals`. Do not change population or chamber text that is already correct in `TurnReport.tsx`. Add `app/__tests__/labels.test.ts` with those three cases. No balance and no map changes.
 **Acceptance criteria:**
-- [ ] A duel HUD reads `1 rival`
-- [ ] Two or more rivals still read `rivals`
-- [ ] The helper is unit-tested without rendering React
+- [x] A duel HUD reads `1 rival`
+- [x] Two or more rivals still read `rivals`
+- [x] The helper is unit-tested without rendering React
 **Tests:** cd app && npx jest __tests__/labels.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Duel HUD says 1 rival; 0 and 2 still say rivals.
 
 ## [ ] COL-03 · P1 · S · Say when research is banking with nothing queued
 **Status:** todo
