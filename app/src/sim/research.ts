@@ -10,6 +10,12 @@ import { KNOWLEDGE } from './ledger';
 import { OrderResult, registerOrder } from './orders';
 import type { World } from './world';
 
+/** Null when a tech is queued or nothing is banked. Does not spend knowledge or pick a tech. */
+export function researchIdleLine(currentTechId: string, knowledge: number): string | null {
+  if (currentTechId || knowledge <= 0) return null;
+  return `Research idle: ${Math.floor(knowledge)} banked. Open Tech.`;
+}
+
 export function knowledgePerTurn(c: Colony): number {
   const living = c.living();
   let k = 2 + Math.floor(living.length / 6);

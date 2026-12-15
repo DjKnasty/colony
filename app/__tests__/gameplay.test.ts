@@ -1,7 +1,7 @@
 /** Rules tests: combat, research, victory, nest, faction rule-bends, multi-colony setup. */
 import {
   ColonyMember, Layer, World, applyTraitsDawn, broodOptions, buildableChambers, checkVictory, distance, eggsPerTurn,
-  executeInstantOrder, knowledgePerTurn, makeSeats, marchPhase, maxMP, newMatch, resolveAttack, techList,
+  executeInstantOrder, knowledgePerTurn, makeSeats, marchPhase, maxMP, newMatch, researchIdleLine, resolveAttack, techList,
 } from '../src/sim';
 
 const order = (w: World, colony: string, type: string, payload: Record<string, unknown>) => executeInstantOrder(w, { colony, type, payload });
@@ -82,6 +82,19 @@ describe('research', () => {
     expect(order(w, 'col1', 'set_research', { tech: 'brood_care' }).ok).toBe(true);
     expect(c.knows('brood_care')).toBe(true);
     expect(techList(c).find((t) => t.tech.id === 'caste_polyethism')!.status).not.toBe('locked');
+  });
+  test('idle research is a label only: banked knowledge is not spent and nothing is queued', () => {
+    expect(researchIdleLine('', 0)).toBeNull();
+    expect(researchIdleLine('brood_care', 26)).toBeNull();
+    expect(researchIdleLine('', 26.9)).toBe('Research idle: 26 banked. Open Tech.');
+    const w = newMatch(7);
+    const c = w.colonies.col1;
+    c.ledger.add('knowledge', 12);
+    const before = c.ledger.get('knowledge');
+    expect(c.research.current).toBe('');
+    expect(researchIdleLine(c.research.current, c.ledger.get('knowledge'))).toBe('Research idle: 12 banked. Open Tech.');
+    expect(c.ledger.get('knowledge')).toBe(before);
+    expect(c.research.current).toBe('');
   });
 });
 

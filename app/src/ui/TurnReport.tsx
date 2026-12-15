@@ -1,7 +1,7 @@
 /** End-of-turn report: what was gathered, hatched, lost, learned, and what happened on the map. */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { TurnReport, World, techs } from '../sim';
+import { KNOWLEDGE, TurnReport, World, researchIdleLine, techs } from '../sim';
 import { Sheet } from './Sheet';
 import { casteName } from './labels';
 import { INK, MUTED, ui } from './theme';
@@ -23,6 +23,8 @@ export function TurnReportSheet({ world, report, colonyId, onClose }: { world: W
     if (r.hatched.length) lines.push(['🐜 Hatched', group(r.hatched)]);
     if (r.died.length) lines.push(['💀 Starved', group(r.died)]);
     for (const t of r.research) lines.push(['💡 Learned', techs[t]?.name ?? t]);
+    const idle = researchIdleLine(world.colonies[colonyId]?.research.current ?? '', world.colonies[colonyId]?.ledger.get(KNOWLEDGE) ?? 0);
+    if (idle) lines.push(['💡 Research', idle]);
     if (r.besieged) lines.push(['⚠️ Siege', 'Enemies hold your entrance: no food gets in!']);
   }
   const log = report.log.filter((e) => !e.colonies.length || e.colonies.includes(colonyId));
