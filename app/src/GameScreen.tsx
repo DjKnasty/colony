@@ -210,7 +210,8 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         <BottomBar
           layer={layer}
           resolving={game.resolving}
-          info={group && members.length && mode.kind === 'normal' ? describeHex(world, group, group.layer).split('\n')[0] : info}
+          wait={game.friendWaiting}
+          info={game.friendWaiting ? 'Waiting for your friend to end the turn' : group && members.length && mode.kind === 'normal' ? describeHex(world, group, group.layer).split('\n')[0] : info}
           endLabel={game.over ? 'Results' : undefined}
           onToggleLayer={() => setLayer((l) => (l === Layer.SURFACE ? Layer.UNDERGROUND : Layer.SURFACE))}
           onEndTurn={() => {
@@ -232,11 +233,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
             const r = game.order('queue_brood', { caste: c });
             if (!r.ok) say(String(r.error));
           }}
-          onAutoBrood={(on) => {
-            if (on) me.flags.auto_brood = 1;
-            else delete me.flags.auto_brood;
-            game.bump();
-          }}
+          onAutoBrood={(on) => game.order('set_auto_brood', { on })}
           onBuild={(c) => {
             setPanel({ kind: 'none' });
             clearSel();
@@ -274,7 +271,11 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       {panel.kind === 'report' && <TurnReportSheet world={world} report={panel.report} colonyId={game.localColonyId} onClose={() => setPanel({ kind: 'none' })} />}
       {panel.kind === 'menu' && (
         <Sheet title="Menu" onClose={() => setPanel({ kind: 'none' })}>
-          <Text style={[ui.small, { marginBottom: 8 }]}>Your game autosaves every turn and when you leave the app.</Text>
+          <Text style={[ui.small, { marginBottom: 8 }]}>
+            {game.friend
+              ? `Playing with a friend. Invite ${game.friend.code}. The turn advances when you have both ended it. This match does not replace your solo save.`
+              : 'Your game autosaves every turn and when you leave the app.'}
+          </Text>
           <Pressable onPress={() => setPanel({ kind: 'none' })} style={({ pressed }) => [ui.btn, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Resume</Text></Pressable>
           <Pressable onPress={onExit} style={({ pressed }) => [ui.btn, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Save & main menu</Text></Pressable>
           <Pressable onPress={onNewGame} style={({ pressed }) => [ui.btn, ui.btnPrimary, styles.menuBtn, pressed && ui.pressed]}><Text style={ui.btnTxt}>Abandon & new game</Text></Pressable>

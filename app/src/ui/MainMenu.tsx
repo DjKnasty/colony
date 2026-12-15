@@ -9,7 +9,7 @@ import { GOLD, INK, MUTED, PANEL, ui } from './theme';
 
 export interface SaveInfo { turn: number; faction: string; colonies: number; over: boolean }
 
-export function MainMenu({ save, onContinue, onNew, startInSetup = false }: { save: SaveInfo | null; onContinue: () => void; onNew: (o: NewGameOptions) => void; startInSetup?: boolean }) {
+export function MainMenu({ save, onContinue, onNew, onFriend, startInSetup = false }: { save: SaveInfo | null; onContinue: () => void; onNew: (o: NewGameOptions) => void; onFriend: () => void; startInSetup?: boolean }) {
   const insets = useSafeAreaInsets();
   const [help, setHelp] = useState(false);
   const [setup, setSetup] = useState(startInSetup);
@@ -32,6 +32,10 @@ export function MainMenu({ save, onContinue, onNew, startInSetup = false }: { sa
       <Pressable onPress={() => setSetup(true)} style={({ pressed }) => [ui.btn, (!save || save.over) && ui.btnPrimary, styles.btn, pressed && ui.pressed]}>
         <Text style={ui.btnTxt}>New game</Text>
         <Text style={styles.btnSub}>Pick your colony and how many rivals{save && !save.over ? ' (replaces your save)' : ''}</Text>
+      </Pressable>
+      <Pressable onPress={onFriend} accessibilityRole="button" style={({ pressed }) => [ui.btn, styles.btn, pressed && ui.pressed]}>
+        <Text style={ui.btnTxt}>Play a friend</Text>
+        <Text style={styles.btnSub}>Two players · one shared invite code</Text>
       </Pressable>
       <Pressable onPress={() => setHelp(true)} style={({ pressed }) => [ui.btn, styles.btn, pressed && ui.pressed]}>
         <Text style={ui.btnTxt}>How to play</Text>

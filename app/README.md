@@ -25,6 +25,26 @@ Supabase is optional. Copy `.env.example` to `.env` and set
 anon key only, and enable anonymous sign-ins in the dashboard. The schema lives
 in `../supabase/migrations` (0001 init, 0002 lobby).
 
+## Play a friend
+
+Main menu → **Play a friend**. One player taps **Create invite** and reads the
+6-character code. The other types it and taps **Join match**. Both give orders.
+The turn advances only after both have ended it.
+
+Sync stays on this browser. Two tabs share the code through `localStorage`.
+There is no server and no key in the repo. A match between two phones would use
+the Supabase lobby in `../supabase/migrations/0002_lobby.sql` (free tier,
+anonymous sign-in). That project is not provisioned. `LobbyService` can open
+the lobby when the env vars are set, and it stops at ready/start. It does not
+sync turns, so the screen uses the local log instead.
+
+```bash
+cd app
+npx expo start --web
+```
+
+Open two tabs on that site. Create an invite in one and join it in the other.
+
 ## Layout
 
 ```
@@ -61,6 +81,7 @@ app/
       supabase.ts         client, anonymous auth, rpc(), save_snapshots, turn_actions, realtime
       saveService.ts      local AsyncStorage first, then cloud
       lobby.ts            LobbyService over the 0002 RPCs (create/join/ready/seat/start/list/state)
+      friend.ts           local Play a friend: invite code, order log, turn barrier
   __tests__/sim.test.ts   the same 22 checks as tests/test_sim.gd, plus AsyncStorage save/load
   assets/art, assets/fonts   copied from ../art (the Godot import files are not needed)
 ```

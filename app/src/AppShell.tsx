@@ -2,7 +2,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import GameScreen from './GameScreen';
+import { FriendMatch } from './net/friend';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+import { FriendLobby } from './ui/FriendLobby';
 import { GameController, NewGameOptions } from './state/GameController';
 import { MainMenu, SaveInfo } from './ui/MainMenu';
 
@@ -21,6 +23,13 @@ export default function AppShell() {
   }, [refresh]);
 
   const [setupOnMenu, setSetupOnMenu] = useState(false);
+  const [online, setOnline] = useState(false);
+  const startFriend = useCallback((match: FriendMatch) => {
+    const g = new GameController();
+    g.attachFriend(match);
+    setOnline(false);
+    setGame(g);
+  }, []);
   const startNew = (opts: NewGameOptions) => {
     game?.stop();
     const g = new GameController();
@@ -60,6 +69,7 @@ export default function AppShell() {
       </ErrorBoundary>
     );
   }
+  if (online) return <FriendLobby onBack={() => setOnline(false)} onStart={startFriend} />;
   if (save === undefined) {
     return (
       <View style={{ flex: 1, backgroundColor: '#14100b', alignItems: 'center', justifyContent: 'center' }}>
@@ -67,5 +77,5 @@ export default function AppShell() {
       </View>
     );
   }
-  return <MainMenu key={setupOnMenu ? 'setup' : 'menu'} save={save} onContinue={cont} onNew={startNew} startInSetup={setupOnMenu} />;
+  return <MainMenu key={setupOnMenu ? 'setup' : 'menu'} save={save} onContinue={cont} onNew={startNew} onFriend={() => setOnline(true)} startInSetup={setupOnMenu} />;
 }

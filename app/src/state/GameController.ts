@@ -4,14 +4,15 @@
  * autosaves every turn, and exposes a version counter the UI subscribes to.
  * UI never mutates the world: it runs orders (plain data) through order().
  *
- * EXTENSION POINT (multiplayer): log each order to Supabase turn_actions and
- * resolve once every seat has ended the turn.
+ * Friend matches log each order through FriendMatch and resolve once both
+ * seats have ended the turn. Solo matches still resolve locally.
  */
 import { Emitter } from '../sim/events';
 import {
   BattleResult, Hex, HexOnLayer, Layer, OrderResult, Simulation, TickMode, TickSystem, TurnReport, World,
   AILevel, AI_LEVELS, DEFAULT_COLONIES, attackTargets, checkVictory, makeSeats, executeInstantOrder, groupAt, groupMP, moversAt, newMatch, reachable, resolveAttack,
 } from '../sim';
+import { FriendMatch } from '../net/friend';
 import { deleteLocal, loadLocal, saveAll, saveLocal } from '../net/saveService';
 
 export interface NewGameOptions { faction?: string; colonies?: number; aiLevel?: AILevel }
@@ -30,9 +31,13 @@ export class GameController {
   sim!: Simulation;
   tick!: TickSystem;
   version = 0;
-  /** Which colony this device controls. TODO(MP): derive from game_players seat. */
+  /** Which colony this device controls. Friend matches set this from the seat. */
   localColonyId = 'col1';
+  /** Set for Play a friend. Null in a solo match. */
+  friend: FriendMatch | null = null;
   lastReport: TurnReport | null = null;
+  /** Solo matches autosave. A friend match must not overwrite that save. */
+  private persist = true;
   private raf: number | null = null;
   private lastT = 0;
 
@@ -59,14 +64,36 @@ export class GameController {
     this.sim.events.on('turnEnded', (_t, report) => {
       this.lastReport = report;
       this.events.emit('turnEnded', report);
-      saveAll(this.world).catch(() => {});
+      if (this.persist) saveAll(this.world).catch(() => {});
     });
     this.sim.events.on('victory', (id) => this.events.emit('victory', id));
     this.bump();
   }
 
+  /** Play a friend. The match already has a world built from the shared seed. */
+  attachFriend(match: FriendMatch): void {
+    this.friend = match;
+    this.localColonyId = match.seat;
+    this.persist = false;
+    this.start(match.world);
+    this.pullFriend();
+  }
+
+  /** Pull the friend's orders. Resolves the turn when both seats have ended it. */
+  pullFriend(): void {
+    if (!this.friend) return;
+    const { changed } = this.friend.catchUp(() => this.resolveFriendTurn());
+    if (changed) this.bump();
+  }
+
+  get friendWaiting(): boolean {
+    return this.friend?.waiting ?? false;
+  }
+
   /** New single-player match: you + (colonies-1) AI rivals from the roster. */
   newGame(opts: NewGameOptions = {}, seed = (Date.now() % 100000) + 1): void {
+    this.friend = null;
+    this.persist = true;
     const seats = makeSeats(opts.faction ?? 'red_ants', opts.colonies ?? DEFAULT_COLONIES);
     const w = newMatch(seed, undefined, seats);
     w.flags.ai_level = Math.max(0, AI_LEVELS.indexOf(opts.aiLevel ?? 'normal'));
@@ -77,7 +104,7 @@ export class GameController {
   /** UI-only preference stored with the match (no sim effect), e.g. hints_off */
   setUiFlag(key: string, value: number): void {
     this.world.flags[key] = value;
-    saveLocal(this.world).catch(() => {});
+    if (this.persist) saveLocal(this.world).catch(() => {});
     this.bump();
   }
 
@@ -105,14 +132,17 @@ export class GameController {
   /** Run one order for the local colony right now (player's turn). */
   order(type: string, payload: Record<string, unknown> = {}): OrderResult {
     if (this.resolving) return { ok: false, error: 'turn resolving' };
-    const res = executeInstantOrder(this.world, { colony: this.localColonyId, type, payload });
-    // TODO(MP): also submitAction(gameId, turn, seq, order) to Supabase turn_actions.
-    if (res.ok) {
-      if (type === 'attack') {
-        const before = this.world.winner;
-        checkVictory(this.world);
-        if (this.world.winner && !before) this.events.emit('victory', this.world.winner);
+    if (this.friend) {
+      const res = this.friend.order(type, payload, () => this.resolveFriendTurn());
+      if (res.ok) {
+        if (type === 'attack') this.noteVictory();
+        this.bump();
       }
+      return res;
+    }
+    const res = executeInstantOrder(this.world, { colony: this.localColonyId, type, payload });
+    if (res.ok) {
+      if (type === 'attack') this.noteVictory();
       this.bump();
     }
     return res;
@@ -144,7 +174,13 @@ export class GameController {
   }
 
   endTurn(): void {
-    if (this.over || !this.tick.requestEndTurn()) return;
+    if (this.over) return;
+    if (this.friend) {
+      this.friend.end(() => this.resolveFriendTurn());
+      this.bump();
+      return;
+    }
+    if (!this.tick.requestEndTurn()) return;
     this.bump();
     this.lastT = 0;
     const loop = (t: number) => {
@@ -162,6 +198,7 @@ export class GameController {
 
   /** Phones kill backgrounded apps: call on AppState 'background'. */
   saveNow(): Promise<boolean> {
+    if (!this.persist) return Promise.resolve(true);
     return saveLocal(this.world);
   }
 
@@ -179,6 +216,17 @@ export class GameController {
 
   stop() {
     this.stopLoop();
+  }
+
+  private resolveFriendTurn(): void {
+    this.sim.runTurn();
+    this.tick.tickIndex = this.world.tick;
+  }
+
+  private noteVictory(): void {
+    const before = this.world.winner;
+    checkVictory(this.world);
+    if (this.world.winner && !before) this.events.emit('victory', this.world.winner);
   }
 
   private stopLoop() {
