@@ -13,6 +13,7 @@ import {
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
+import { MAX_ZOOM, MIN_ZOOM, frameCamera } from './camera';
 import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
 
@@ -27,8 +28,7 @@ interface LayerBake {
 const tileKey = (r: Rect) => `${Math.round(r.x)},${Math.round(r.y)}`;
 import type { Art } from './useArt';
 
-export const MIN_ZOOM = 0.35;
-export const MAX_ZOOM = 2.6;
+export { MIN_ZOOM, MAX_ZOOM } from './camera';
 
 interface Props {
   world: World;
@@ -40,12 +40,18 @@ interface Props {
   highlights: Highlight[];
   /** hex the camera starts on (e.g. the local nest) */
   focus: Hex;
+  /**
+   * Changes when dig/build mode starts or ends. Layer changes recenter on their
+   * own; this token recenters even when the layer stays put (build while already
+   * underground). A pan is kept until one of those changes.
+   */
+  focusToken?: string;
   onSelect: (h: Hex | null) => void;
 }
 
 const PERF = typeof window !== 'undefined' && !!(window as unknown as { __debugTaps?: boolean }).__debugTaps;
 
-export function MapView({ world, version, layer, art, selected, highlights = [], focus, onSelect }: Props) {
+export function MapView({ world, version, layer, art, selected, highlights = [], focus, focusToken = '', onSelect }: Props) {
   const layout = useMemo(() => new HexLayout(HEX_SIZE), []);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -131,16 +137,25 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const vw = useSharedValue(0);
   const vh = useSharedValue(0);
 
-  const centered = useRef<World | null>(null);
+  // Recenter on a new match, a layer change, or a dig/build token change.
+  // Turn ticks and pans are not part of the key, so a drag sticks until one of those.
+  const framed = useRef<string | null>(null);
+  const worldGen = useRef(0);
+  const seenWorld = useRef<World | null>(null);
+  if (seenWorld.current !== world) {
+    seenWorld.current = world;
+    worldGen.current += 1;
+  }
   useEffect(() => {
-    if (!size.w || centered.current === world) return;
-    centered.current = world;
-    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, size.w / (layout.size * 1.732 * 4.6)));
-    const p = layout.toPixel(focus);
-    zoom.value = z;
-    tx.value = size.w / 2 - p.x * z;
-    ty.value = size.h * 0.45 - p.y * z;
-  }, [size, world, focus, layout, tx, ty, zoom]);
+    if (!size.w) return;
+    const key = `${worldGen.current}:${layer}:${focusToken}:${focus.q},${focus.r}`;
+    if (framed.current === key) return;
+    framed.current = key;
+    const frame = frameCamera(size, layout.size, focus);
+    zoom.value = frame.zoom;
+    tx.value = frame.tx;
+    ty.value = frame.ty;
+  }, [size, world, layer, focusToken, focus.q, focus.r, layout, tx, ty, zoom]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
