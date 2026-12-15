@@ -81,16 +81,16 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** HUD shows next-dawn sugar and protein upkeep; the label does not drain the ledger.
 
-## [ ] COL-06 · P1 · S · Zoom the web map with the mouse wheel
-**Status:** todo
+## [x] COL-06 · P1 · S · Zoom the web map with the mouse wheel
+**Status:** done
 **Prompt:** `app/src/render/MapView.tsx` zooms with pinch only. On the hosted playtest, the mouse wheel did nothing; the local web build has the same gap (no `onWheel`). Desktop play needs wheel zoom. Add a pure function `zoomAtPoint({ tx, ty, zoom, cursorX, cursorY, factor, min, max })` in a new `app/src/render/camera.ts` (move `frameCamera` here too if COL-01 already added it elsewhere; do not duplicate). It multiplies zoom by `factor`, clamps to the existing `MIN_ZOOM`/`MAX_ZOOM`, and keeps the world point under the cursor fixed. On web, the map `View` listens to `wheel`, calls `preventDefault`, and applies `zoomAtPoint` with factor `exp(-deltaY * 0.001)` then the existing `clamp` worklet. Trackpads must not pan the page. Do not change pinch. Put the three cases in `app/__tests__/camera.test.ts` (create the file if it is not there yet): zoom in, zoom out, and a factor that would pass the max stays at max with the focal point stable.
 **Acceptance criteria:**
-- [ ] Wheel over the map zooms toward the cursor on web and does not scroll the page
-- [ ] Pinch behavior is unchanged
-- [ ] Zoom cannot leave the existing min/max
+- [x] Wheel over the map zooms toward the cursor on web and does not scroll the page
+- [x] Pinch behavior is unchanged
+- [x] Zoom cannot leave the existing min/max
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Mouse wheel zooms the web map toward the cursor and stays inside the zoom clamp.
 
 ## [ ] COL-07 · P1 · S · Park the tips card above the bottom bar
 **Status:** todo
