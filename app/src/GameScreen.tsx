@@ -168,6 +168,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   else if (!selected) info = layer === Layer.SURFACE ? 'Tap your ants to command them. ⬇ Nest shows your tunnels.' : 'Your nest: Royal Chamber, tunnels and chambers.';
 
   const bugInfo = `build ${BUILD} · seed ${world.seed} · turn ${world.turn} · ${world.colonyList().length} colonies · AI ${aiLevel(world)} · ${me.faction.name} · ${Platform.OS}${world.gameId ? ` · game ${world.gameId}` : ''}`;
+  const focusToken = mode.kind === 'build' ? `build:${mode.chamber}` : mode.kind;
 
   const toggleCaste = (id: string) => {
     const all = [...new Set(members.filter((m) => m.caste !== 'queen').map((m) => m.caste))];
@@ -179,7 +180,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} onSelect={onTapHex} />
+      <MapView world={world} version={version} layer={layer} art={art} selected={group && group.layer !== layer ? null : selected} highlights={highlights} focus={me.entrance} focusToken={focusToken} onSelect={onTapHex} />
       <TopBar world={world} colonyId={game.localColonyId} resolving={game.resolving} onMenu={() => setPanel({ kind: 'menu' })} onTech={() => setPanel({ kind: 'tech' })} />
       {panel.kind === 'none' && !game.over && mode.kind === 'normal' && !group && (
         <Hints turn={world.turn} off={!!world.flags.hints_off} closed={tipClosed} onClose={setTipClosed} onHide={() => game.setUiFlag('hints_off', 1)} />
