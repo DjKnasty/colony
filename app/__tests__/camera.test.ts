@@ -1,4 +1,4 @@
-import { MAX_ZOOM, MIN_ZOOM, zoomAtPoint } from '../src/render/camera';
+import { MAX_ZOOM, MIN_ZOOM, shakeOffsets, zoomAtPoint } from '../src/render/camera';
 
 function focal(s: { tx: number; ty: number; zoom: number; cursorX: number; cursorY: number }) {
   return { x: (s.cursorX - s.tx) / s.zoom, y: (s.cursorY - s.ty) / s.zoom };
@@ -31,5 +31,16 @@ describe('[camera]', () => {
     expect(next.tx).toBeCloseTo(atMax.tx, 5);
     expect(next.ty).toBeCloseTo(atMax.ty, 5);
     expect(focal({ ...next, cursorX: atMax.cursorX, cursorY: atMax.cursorY }).x).toBeCloseTo(before.x, 5);
+  });
+
+  test('shakeOffsets(6) stays within 6px and ends at rest', () => {
+    const offsets = shakeOffsets(6);
+    expect(offsets).toHaveLength(6);
+    for (const o of offsets) {
+      expect(Math.abs(o.x)).toBeLessThanOrEqual(6);
+      expect(Math.abs(o.y)).toBeLessThanOrEqual(6);
+    }
+    expect(offsets[offsets.length - 1]).toEqual({ x: 0, y: 0 });
+    expect(shakeOffsets(6)).toEqual(offsets);
   });
 });

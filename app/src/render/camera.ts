@@ -1,5 +1,6 @@
 /**
  * Pure camera math for the hex map. No React. screen = world * zoom + (tx, ty).
+ * Motion helpers are display-only and are not a simulation input.
  */
 export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 2.6;
@@ -21,4 +22,27 @@ export function zoomAtPoint(s: ZoomAtPoint): { tx: number; ty: number; zoom: num
   const wx = (s.cursorX - s.tx) / s.zoom;
   const wy = (s.cursorY - s.ty) / s.zoom;
   return { zoom: next, tx: s.cursorX - wx * next, ty: s.cursorY - wy * next };
+}
+
+/** Deterministic shake that settles at the origin. Each axis stays within ±6px. */
+export function shakeOffsets(steps: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < steps; i++) {
+    if (i === steps - 1) {
+      out.push({ x: 0, y: 0 });
+      continue;
+    }
+    const amp = 6 * (1 - i / Math.max(1, steps - 1));
+    const sign = i % 2 === 0 ? 1 : -1;
+    out.push({
+      x: Math.round(sign * amp * 10) / 10,
+      y: Math.round(sign * -amp * 0.5 * 10) / 10,
+    });
+  }
+  return out;
+}
+
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

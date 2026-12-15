@@ -114,17 +114,17 @@ These are not tasks. Do not implement them tonight.
 **Do not:** merge, deploy, publish
 **Result:** Center on nest recenters the camera without ending the turn or clearing build mode.
 
-## [ ] COL-09 · P2 · S · Ease camera moves and shake the map when an attack resolves
-**Status:** todo
+## [x] COL-09 · P2 · S · Ease camera moves and shake the map when an attack resolves
+**Status:** done
 **Prompt:** Recenter currently snaps `tx`/`ty`/`zoom` shared values in `MapView.tsx`. Attack results are only a toast string in `GameScreen.tsx` (`Killed N, lost M`). Add two pure helpers in `app/src/render/camera.ts`: `shakeOffsets(steps: number)` returns a short list of `{ x, y }` pixel offsets that sum toward zero (6 steps, amplitude 6px, deterministic, no randomness), and use Reanimated `withTiming` (~280ms, ease out) when applying a recenter from `frameCamera` / the center effect. On a successful player attack (the `say(...)` path after `game.order('attack')` in `GameScreen.tsx`), run the shake on the map transform only, then return to the unshaken translation. Do not shake the HUD. If `window.matchMedia('(prefers-reduced-motion: reduce)')` matches, snap the camera and skip the shake. Jest `shakeOffsets(6)`: length 6, each axis within ±6, and the last sample is `{ x: 0, y: 0 }`. No new art.
 **Acceptance criteria:**
-- [ ] A recenter animates instead of popping, except under reduced motion
-- [ ] A resolved player attack shakes only the map and settles back
-- [ ] Reduced motion snaps and does not shake
-- [ ] `shakeOffsets` is deterministic and unit-tested
+- [x] A recenter animates instead of popping, except under reduced motion
+- [x] A resolved player attack shakes only the map and settles back
+- [x] Reduced motion snaps and does not shake
+- [x] `shakeOffsets` is deterministic and unit-tested
 **Tests:** cd app && npx jest __tests__/camera.test.ts --watchman=false --forceExit && npx tsc --noEmit
 **Do not:** merge, deploy, publish
-**Result:** (filled when done)
+**Result:** Recenter eases over 280ms and a resolved attack shakes only the map.
 
 ## [ ] COL-10 · P2 · S · Light underground chambers with soft 2D radial lights
 **Status:** todo
