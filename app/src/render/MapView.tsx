@@ -4,7 +4,7 @@
  * only change a Reanimated transform on the UI thread (smooth on phones).
  * Gestures: one-finger drag pans, pinch zooms around the fingers, tap selects a hex / moves a group.
  */
-import { Canvas, Fill, Group, Image, Picture, SkImage } from '@shopify/react-native-skia';
+import { Canvas, ColorMatrix, Fill, Group, Image, Paint, Picture, SkImage, Skia } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
@@ -13,6 +13,7 @@ import {
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Hex, HexLayout, HexOnLayer, Layer, World } from '../sim';
+import { MAP_GRADE } from './grade';
 import { Highlight, buildOverlay } from './overlay';
 import { BakedLayer, HEX_SIZE, Rect, bakeRegion, bakeScale, bakeTerrain, mapBounds, tileRects } from './terrain';
 
@@ -218,13 +219,21 @@ export function MapView({ world, version, layer, art, selected, highlights = [],
   const gesture = useCompetingGestures(panZoom, tap);
 
   const transform = useDerivedValue(() => [{ translateX: tx.value }, { translateY: ty.value }, { scale: zoom.value }]);
+  const grade = useMemo(() => {
+    try {
+      if (!Skia.ColorFilter?.MakeMatrix(MAP_GRADE)) return undefined;
+      return <Paint><ColorMatrix matrix={MAP_GRADE} /></Paint>;
+    } catch {
+      return undefined;
+    }
+  }, []);
 
   return (
     <GestureDetector gesture={gesture}>
       <View style={styles.fill} onLayout={onLayout} collapsable={false}>
         <Canvas style={styles.fill} pointerEvents="none">
           <Fill color={layer === Layer.SURFACE ? '#14100b' : '#0b0806'} />
-          <Group transform={transform}>
+          <Group transform={transform} layer={grade}>
             {terrain && (
               <Image image={terrain.image} x={terrain.rect.x} y={terrain.rect.y} width={terrain.rect.w} height={terrain.rect.h} fit="fill" />
             )}
