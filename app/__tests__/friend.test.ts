@@ -5,6 +5,7 @@
 import {
   FriendError, FriendMatch, INVITE_ALPHABET, kvTransport, memoryStore, normalizeInvite,
 } from '../src/net/friend';
+import { OnlineFriendSession, mockOnlineHub } from '../src/net/onlineFriend';
 import {
   Layer, Simulation, groupAt, reachable, worldToJSONString,
 } from '../src/sim';
@@ -59,20 +60,20 @@ describe('[friend invite]', () => {
 });
 
 describe('[friend turns]', () => {
-  test('an order shows up on the other client before the turn advances', () => {
+  test('an order shows up on the other client before the turn advances', async () => {
     const { host, guest, resolve } = pair();
     const fromMember = host.world.colonies.col1.living().find((m) => m.caste === 'worker')!;
     const from = { q: fromMember.q, r: fromMember.r, layer: fromMember.layer };
     const target = [...reachable(host.world, host.world.colonies.col1, from, 3).values()]
       .find((v) => v.cost === 1 && v.at.layer === Layer.SURFACE && groupAt(host.world.colonies.col1, v.at).length === 0);
     expect(target).toBeTruthy();
-    const moved = host.order('move_group', { from, to: target!.at }, resolve(host));
+    const moved = await host.order('move_group', { from, to: target!.at }, resolve(host));
     expect(moved.ok).toBe(true);
     guest.catchUp(resolve(guest));
     expect(groupAt(guest.world.colonies.col1, from).length).toBe(0);
     expect(groupAt(guest.world.colonies.col1, target!.at).length).toBeGreaterThan(0);
 
-    const research = guest.order('set_research', { tech: 'pheromone_trails' }, resolve(guest));
+    const research = await guest.order('set_research', { tech: 'pheromone_trails' }, resolve(guest));
     expect(research.ok).toBe(true);
     host.catchUp(resolve(host));
     expect(host.world.colonies.col2.research.current).toBe('pheromone_trails');
@@ -80,21 +81,21 @@ describe('[friend turns]', () => {
     expect(guest.world.turn).toBe(1);
   });
 
-  test('one End Turn waits, the second End Turn advances both worlds together', () => {
+  test('one End Turn waits, the second End Turn advances both worlds together', async () => {
     const { host, guest, resolve } = pair();
-    host.order('set_research', { tech: 'brood_care' }, resolve(host));
-    host.end(resolve(host));
+    await host.order('set_research', { tech: 'brood_care' }, resolve(host));
+    await host.end(resolve(host));
     expect(host.world.turn).toBe(1);
     expect(host.waiting).toBe(true);
-    const rejected = host.order('set_research', { tech: 'excavation' }, resolve(host));
+    const rejected = await host.order('set_research', { tech: 'excavation' }, resolve(host));
     expect(rejected.ok).toBe(false);
     expect(rejected.error).toBe('waiting for friend');
 
     guest.catchUp(resolve(guest));
     expect(guest.world.colonies.col1.research.current).toBe('brood_care');
     expect(guest.world.turn).toBe(1);
-    guest.order('set_research', { tech: 'pheromone_trails' }, resolve(guest));
-    guest.end(resolve(guest));
+    await guest.order('set_research', { tech: 'pheromone_trails' }, resolve(guest));
+    await guest.end(resolve(guest));
     expect(guest.world.turn).toBe(2);
     expect(guest.waiting).toBe(false);
 
@@ -104,7 +105,7 @@ describe('[friend turns]', () => {
     expect(worldToJSONString(host.world)).toBe(worldToJSONString(guest.world));
   });
 
-  test('two GameControllers share one store and one resolved turn', () => {
+  test('two GameControllers share one store and one resolved turn', async () => {
     const store = memoryStore();
     const hostTransport = kvTransport(store);
     const guestTransport = kvTransport(store);
@@ -116,16 +117,90 @@ describe('[friend turns]', () => {
     host.attachFriend(hostMatch);
     guest.attachFriend(guestMatch);
 
-    expect(host.order('set_research', { tech: 'excavation' }).ok).toBe(true);
-    guest.pullFriend();
+    expect((await host.order('set_research', { tech: 'excavation' })).ok).toBe(true);
+    await guest.pullFriend();
     expect(guest.world.colonies.col1.research.current).toBe('excavation');
-    host.endTurn();
+    await host.endTurn();
     expect(host.world.turn).toBe(1);
     expect(host.friendWaiting).toBe(true);
-    guest.pullFriend();
-    guest.endTurn();
+    await guest.pullFriend();
+    await guest.endTurn();
     expect(guest.world.turn).toBe(2);
-    host.pullFriend();
+    await host.pullFriend();
+    expect(host.world.turn).toBe(2);
+    expect(host.friendWaiting).toBe(false);
+    expect(worldToJSONString(host.world)).toBe(worldToJSONString(guest.world));
+    host.stop();
+    guest.stop();
+  });
+});
+
+describe('[friend online]', () => {
+  test('a bad invite and a third player are refused', async () => {
+    const hub = mockOnlineHub();
+    const host = hub.client();
+    const opened = await OnlineFriendSession.host(host, 'red_ants');
+    await expect(OnlineFriendSession.guest(hub.client(), 'ZZZZZZ')).rejects.toThrow('invalid invite code');
+    await OnlineFriendSession.guest(hub.client(), opened.code, 'leafcutters');
+    await expect(OnlineFriendSession.guest(hub.client(), opened.code, 'army_ants')).rejects.toThrow('lobby is full');
+  });
+
+  test('two mocked Supabase clients sync orders and advance only when both have ended', async () => {
+    const hub = mockOnlineHub(() => 0.25);
+    const hostSession = await OnlineFriendSession.host(hub.client(), 'red_ants');
+    const guestSession = await OnlineFriendSession.guest(hub.client(), hostSession.code, 'leafcutters');
+    const hostMatch = await hostSession.poll();
+    const guestMatch = await guestSession.poll();
+    expect(hostMatch).toBeTruthy();
+    expect(guestMatch).toBeTruthy();
+    expect(hostSession.code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
+    expect(hostMatch!.world.seed).toBe(guestMatch!.world.seed);
+    expect(hostMatch!.seat).toBe('col1');
+    expect(guestMatch!.seat).toBe('col2');
+
+    const resolve = (match: FriendMatch) => () => new Simulation(match.world).runTurn();
+    const research = await hostMatch!.order('set_research', { tech: 'excavation' }, resolve(hostMatch!));
+    expect(research.ok).toBe(true);
+    await guestMatch!.transport.refresh?.(guestMatch!.code);
+    guestMatch!.catchUp(resolve(guestMatch!));
+    expect(guestMatch!.world.colonies.col1.research.current).toBe('excavation');
+
+    await hostMatch!.end(resolve(hostMatch!));
+    expect(hostMatch!.world.turn).toBe(1);
+    expect(hostMatch!.waiting).toBe(true);
+    await guestMatch!.transport.refresh?.(guestMatch!.code);
+    guestMatch!.catchUp(resolve(guestMatch!));
+    expect(guestMatch!.world.turn).toBe(1);
+
+    await guestMatch!.order('set_research', { tech: 'pheromone_trails' }, resolve(guestMatch!));
+    await guestMatch!.end(resolve(guestMatch!));
+    expect(guestMatch!.world.turn).toBe(2);
+    await hostMatch!.transport.refresh?.(hostMatch!.code);
+    hostMatch!.catchUp(resolve(hostMatch!));
+    expect(hostMatch!.world.turn).toBe(2);
+    expect(hostMatch!.world.colonies.col2.research.current).toBe('pheromone_trails');
+    expect(worldToJSONString(hostMatch!.world)).toBe(worldToJSONString(guestMatch!.world));
+
+    const host = new GameController();
+    const guest = new GameController();
+    const again = mockOnlineHub();
+    const againHost = await OnlineFriendSession.host(again.client(), 'sugar_ants');
+    const againGuest = await OnlineFriendSession.guest(again.client(), againHost.code, 'army_ants');
+    const againHostMatch = await againHost.poll();
+    const againGuestMatch = await againGuest.poll();
+    host.attachFriend(againHostMatch!);
+    guest.attachFriend(againGuestMatch!);
+    expect((await host.order('set_research', { tech: 'brood_care' })).ok).toBe(true);
+    await guest.pullFriend();
+    expect(guest.world.colonies.col1.research.current).toBe('brood_care');
+    await host.endTurn();
+    expect(host.world.turn).toBe(1);
+    expect(host.friendWaiting).toBe(true);
+    await guest.pullFriend();
+    expect(guest.world.turn).toBe(1);
+    await guest.endTurn();
+    expect(guest.world.turn).toBe(2);
+    await host.pullFriend();
     expect(host.world.turn).toBe(2);
     expect(host.friendWaiting).toBe(false);
     expect(worldToJSONString(host.world)).toBe(worldToJSONString(guest.world));

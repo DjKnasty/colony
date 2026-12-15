@@ -1,16 +1,11 @@
 /**
  * Play a friend: async turn-by-turn over a shareable 6-character invite.
  *
- * Cross-device play is the Supabase lobby already in this repo
- * (supabase/migrations/0002_lobby.sql and LobbyService): the free tier,
- * anonymous sign-in, anon key only, nothing provisioned here and no keys in
- * source. LobbyService stops at create / join / ready / start. It does not
- * sync turns.
- *
- * This module is the local stand-in. Two clients share a string store (a Map
- * in tests, localStorage in one browser). Both rebuild the match from the
- * seed, apply the same order log, and resolve a turn only after both seats
- * have ended it. No account and no server.
+ * Two transports share this match code. `kvTransport` keeps the room in a
+ * string store (a Map in tests, localStorage in one browser) when Supabase
+ * env vars are missing. `OnlineFriendSession` (onlineFriend.ts) uses
+ * LobbyService plus turn_actions when they are set. Both rebuild the world
+ * from the shared seed and resolve a turn only after both seats have ended it.
  */
 import { executeInstantOrder, factions, newMatch, ROSTER, type OrderResult, type World } from '../sim';
 
@@ -41,7 +36,11 @@ export interface FriendTransport {
   create(faction: string, seed?: number): string;
   join(code: string, faction?: string): FriendRoom;
   read(code: string): FriendRoom;
-  submit(code: string, entry: Omit<FriendEntry, 'rev'>): { rev: number; room: FriendRoom };
+  submit(code: string, entry: Omit<FriendEntry, 'rev'>): { rev: number; room: FriendRoom } | Promise<{ rev: number; room: FriendRoom }>;
+  /** Pull a remote log into the local cache. Local stores omit this. */
+  refresh?(code: string): Promise<void>;
+  /** Fired when the remote log changes. Returns an unsubscribe. */
+  listen?(onChange: () => void): () => void;
 }
 
 export class FriendError extends Error {
@@ -195,27 +194,40 @@ export function sharedFriendTransport(): FriendTransport | null {
   return shared;
 }
 
+export interface RememberedSeat {
+  code: string;
+  seat: SeatId;
+  /** Set for a Supabase match so a phone can resume the same game id. */
+  gameId?: string;
+  online?: boolean;
+}
+
 /** Per tab, not per browser. Two tabs must be able to sit in different seats. */
 function seatBin(): Storage | null {
   if (typeof sessionStorage === 'undefined') return null;
   return sessionStorage;
 }
 
-export function rememberSeat(seat: { code: string; seat: SeatId } | null): void {
+export function rememberSeat(seat: RememberedSeat | null): void {
   const bin = seatBin();
   if (!bin) return;
   if (!seat) bin.removeItem(SEAT_KEY);
   else bin.setItem(SEAT_KEY, JSON.stringify(seat));
 }
 
-export function loadRememberedSeat(): { code: string; seat: SeatId } | null {
+export function loadRememberedSeat(): RememberedSeat | null {
   const bin = seatBin();
   if (!bin) return null;
   try {
-    const raw = JSON.parse(bin.getItem(SEAT_KEY) || 'null') as { code?: string; seat?: string } | null;
+    const raw = JSON.parse(bin.getItem(SEAT_KEY) || 'null') as Partial<RememberedSeat> | null;
     if (!raw || typeof raw.code !== 'string') return null;
     if (raw.seat !== 'col1' && raw.seat !== 'col2') return null;
-    return { code: raw.code, seat: raw.seat };
+    return {
+      code: raw.code,
+      seat: raw.seat,
+      gameId: typeof raw.gameId === 'string' ? raw.gameId : undefined,
+      online: raw.online === true,
+    };
   } catch {
     return null;
   }
@@ -226,7 +238,7 @@ export function loadRememberedSeat(): { code: string; seat: SeatId } | null {
  * `resolve` once both seats have ended the current turn.
  */
 export class FriendMatch {
-  private appliedRev = 0;
+  private applied = new Set<number>();
   private resolvedTurn = 0;
 
   private constructor(
@@ -265,30 +277,28 @@ export class FriendMatch {
     return hasEnd(this.room, this.seat, turn) && !hasEnd(this.room, otherSeat(this.seat), turn);
   }
 
-  order(type: string, payload: Record<string, unknown>, resolve: () => void): OrderResult {
+  async order(type: string, payload: Record<string, unknown>, resolve: () => void): Promise<OrderResult> {
     if (this.world.winner) return { ok: false, error: 'match over' };
     if (this.waiting) return { ok: false, error: 'waiting for friend' };
-    let rev = 0;
     try {
-      const sent = this.transport.submit(this.code, {
+      const sent = await Promise.resolve(this.transport.submit(this.code, {
         seat: this.seat, turn: this.world.turn, kind: 'order', type, payload,
-      });
-      rev = sent.rev;
+      }));
       this.room = sent.room;
+      const { results } = this.catchUp(resolve);
+      return results.get(sent.rev) ?? { ok: false, error: 'order was not applied' };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'order failed' };
     }
-    const { results } = this.catchUp(resolve);
-    return results.get(rev) ?? { ok: false, error: 'order was not applied' };
   }
 
-  end(resolve: () => void): void {
+  async end(resolve: () => void): Promise<void> {
     if (this.world.winner) return;
     if (!hasEnd(this.room, this.seat, this.world.turn)) {
       try {
-        const sent = this.transport.submit(this.code, {
+        const sent = await Promise.resolve(this.transport.submit(this.code, {
           seat: this.seat, turn: this.world.turn, kind: 'end', type: 'end', payload: {},
-        });
+        }));
         this.room = sent.room;
       } catch (err) {
         if (!(err instanceof FriendError) || err.message !== 'already ended') throw err;
@@ -297,23 +307,32 @@ export class FriendMatch {
     this.catchUp(resolve);
   }
 
-  /** Apply new log entries. Resolves the turn when both seats have ended it. */
+  /**
+   * Apply log entries we have not applied yet, in rev order. A turn resolves
+   * only after both seats have an end entry for it. Safe if a lower rev arrives
+   * after a higher one (two phones inserting at once).
+   */
   catchUp(resolve: () => void): { changed: boolean; results: Map<number, OrderResult> } {
-    const startRev = this.appliedRev;
+    const before = this.applied.size;
     const startTurn = this.world.turn;
     const results = new Map<number, OrderResult>();
-    for (let guard = 0; guard < 12; guard++) {
+    for (let guard = 0; guard < 100; guard++) {
       this.room = this.transport.read(this.code);
+      const log = [...this.room.log].sort((a, b) => a.rev - b.rev);
       let progressed = false;
-      for (const entry of this.room.log) {
-        if (entry.rev <= this.appliedRev) continue;
-        if (entry.turn !== this.world.turn) break;
+      for (const entry of log) {
+        if (this.applied.has(entry.rev)) continue;
+        if (entry.turn > this.world.turn) break;
+        if (entry.turn < this.world.turn) {
+          this.applied.add(entry.rev);
+          continue;
+        }
         if (entry.kind === 'order') {
           results.set(entry.rev, executeInstantOrder(this.world, {
             colony: entry.seat, type: entry.type, payload: entry.payload ?? {},
           }));
         }
-        this.appliedRev = entry.rev;
+        this.applied.add(entry.rev);
         progressed = true;
       }
       const turn = this.world.turn;
@@ -325,6 +344,6 @@ export class FriendMatch {
       }
       if (!progressed) break;
     }
-    return { changed: this.appliedRev !== startRev || this.world.turn !== startTurn, results };
+    return { changed: this.applied.size !== before || this.world.turn !== startTurn, results };
   }
 }

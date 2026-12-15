@@ -38,6 +38,8 @@ export class GameController {
   lastReport: TurnReport | null = null;
   /** Solo matches autosave. A friend match must not overwrite that save. */
   private persist = true;
+  private friendUnsub: (() => void) | null = null;
+  private pullQueue: Promise<void> = Promise.resolve();
   private raf: number | null = null;
   private lastT = 0;
 
@@ -72,18 +74,28 @@ export class GameController {
 
   /** Play a friend. The match already has a world built from the shared seed. */
   attachFriend(match: FriendMatch): void {
+    this.friendUnsub?.();
     this.friend = match;
     this.localColonyId = match.seat;
     this.persist = false;
     this.start(match.world);
-    this.pullFriend();
+    this.friendUnsub = match.transport.listen?.(() => { void this.pullFriend(); }) ?? null;
+    void this.pullFriend();
   }
 
-  /** Pull the friend's orders. Resolves the turn when both seats have ended it. */
-  pullFriend(): void {
-    if (!this.friend) return;
-    const { changed } = this.friend.catchUp(() => this.resolveFriendTurn());
-    if (changed) this.bump();
+  /**
+   * Pull the friend's orders. Online transports refresh turn_actions first.
+   * Calls are chained so a realtime ping and a poll cannot resolve the same turn twice.
+   */
+  pullFriend(): Promise<void> {
+    const run = this.pullQueue.then(async () => {
+      if (!this.friend) return;
+      await this.friend.transport.refresh?.(this.friend.code);
+      const { changed } = this.friend.catchUp(() => this.resolveFriendTurn());
+      if (changed) this.bump();
+    });
+    this.pullQueue = run.catch(() => {});
+    return run;
   }
 
   get friendWaiting(): boolean {
@@ -130,10 +142,10 @@ export class GameController {
   }
 
   /** Run one order for the local colony right now (player's turn). */
-  order(type: string, payload: Record<string, unknown> = {}): OrderResult {
+  async order(type: string, payload: Record<string, unknown> = {}): Promise<OrderResult> {
     if (this.resolving) return { ok: false, error: 'turn resolving' };
     if (this.friend) {
-      const res = this.friend.order(type, payload, () => this.resolveFriendTurn());
+      const res = await this.friend.order(type, payload, () => this.resolveFriendTurn());
       if (res.ok) {
         if (type === 'attack') this.noteVictory();
         this.bump();
@@ -173,10 +185,10 @@ export class GameController {
     return resolveAttack(this.world, this.localColonyId, from, to, castes, true);
   }
 
-  endTurn(): void {
+  async endTurn(): Promise<void> {
     if (this.over) return;
     if (this.friend) {
-      this.friend.end(() => this.resolveFriendTurn());
+      await this.friend.end(() => this.resolveFriendTurn());
       this.bump();
       return;
     }
@@ -215,6 +227,8 @@ export class GameController {
   }
 
   stop() {
+    this.friendUnsub?.();
+    this.friendUnsub = null;
     this.stopLoop();
   }
 

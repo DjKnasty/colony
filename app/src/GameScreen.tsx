@@ -96,6 +96,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
 
   const onTapHex = useCallback(
     (h: Hex | null) => {
+      void (async () => {
       if (game.resolving) return;
       if (DEBUG_TAPS) console.log('tap', JSON.stringify(h), JSON.stringify(group), [...targetKeys].join('|'));
       if (!h) {
@@ -106,7 +107,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       const at: HexOnLayer = { ...h, layer };
       if (mode.kind === 'dig') {
         if (layer === Layer.UNDERGROUND && digSites.some((d) => d.q === h.q && d.r === h.r)) {
-          const r = game.order('dig', { at: { q: h.q, r: h.r } });
+          const r = await game.order('dig', { at: { q: h.q, r: h.r } });
           say(r.ok ? 'Tunnel dug (+1 material)' : String(r.error));
           if (digsLeft(me) <= 0 || !diggable(world, me).length) setMode({ kind: 'normal' });
           return;
@@ -114,7 +115,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         setMode({ kind: 'normal' });
       } else if (mode.kind === 'build') {
         if (layer === Layer.UNDERGROUND && buildSites.some((d) => d.q === h.q && d.r === h.r)) {
-          const r = game.order('build_chamber', { chamber: mode.chamber, at: { q: h.q, r: h.r } });
+          const r = await game.order('build_chamber', { chamber: mode.chamber, at: { q: h.q, r: h.r } });
           say(r.ok ? `${chambers[mode.chamber].name} built!` : String(r.error));
           setMode({ kind: 'normal' });
           setSelected(h);
@@ -131,7 +132,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         }
         const ownThere = !(at.q === group.q && at.r === group.r && at.layer === group.layer) && game.localGroupAt(at).length > 0;
         if (reachKeys.has(hkey(at)) && !ownThere) {
-          const r = game.order('move_group', { from: group, to: at, ...(castes ? { castes } : {}) });
+          const r = await game.order('move_group', { from: group, to: at, ...(castes ? { castes } : {}) });
           if (r.ok) {
             setSelected(h);
             setGroup(at);
@@ -144,6 +145,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       const mine = game.localGroupAt(at);
       setGroup(mine.length ? at : null);
       setCastes(null);
+      })();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [game, group, castes, reachKeys, targetKeys, layer, mode, digSites, buildSites],
@@ -195,13 +197,15 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
             colony={me} members={members} castes={castes} at={group}
             onToggleCaste={toggleCaste}
             onJob={(job) => {
-              const r = game.order('set_job', { at: group, job, ...(castes ? { castes } : {}) });
-              if (!r.ok) say(String(r.error));
+              void game.order('set_job', { at: group, job, ...(castes ? { castes } : {}) }).then((r) => {
+                if (!r.ok) say(String(r.error));
+              });
             }}
             onTrail={(on) => {
               if (!me.knows('pheromone_trails')) return say('Research Pheromone Trails (💡 Tech) to lay scent trails');
-              const r = game.order('set_trail', { at: group, on, ...(castes ? { castes } : {}) });
-              say(r.ok ? (on ? 'Laying a scent trail as they move' : 'Trail off') : String(r.error));
+              void game.order('set_trail', { at: group, on, ...(castes ? { castes } : {}) }).then((r) => {
+                say(r.ok ? (on ? 'Laying a scent trail as they move' : 'Trail off') : String(r.error));
+              });
             }}
             trailsKnown={me.knows('pheromone_trails')}
             mp={groupMP(movers, me)} nReach={reach.length} nTargets={targets.length}
@@ -221,7 +225,7 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
             }
             clearSel();
             setMode({ kind: 'normal' });
-            game.endTurn();
+            void game.endTurn();
           }}
         />
       </View>
@@ -230,10 +234,11 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
         <NestSheet
           world={world} colony={me} onClose={() => setPanel({ kind: 'none' })}
           onRaise={(c) => {
-            const r = game.order('queue_brood', { caste: c });
-            if (!r.ok) say(String(r.error));
+            void game.order('queue_brood', { caste: c }).then((r) => {
+              if (!r.ok) say(String(r.error));
+            });
           }}
-          onAutoBrood={(on) => game.order('set_auto_brood', { on })}
+          onAutoBrood={(on) => { void game.order('set_auto_brood', { on }); }}
           onBuild={(c) => {
             setPanel({ kind: 'none' });
             clearSel();
@@ -250,22 +255,28 @@ export default function GameScreen({ game, onExit, onNewGame }: { game: GameCont
       )}
       {panel.kind === 'tech' && (
         <TechSheet colony={me} onClose={() => setPanel({ kind: 'none' })} onPick={(id) => {
-          const r = game.order('set_research', { tech: id });
-          if (!r.ok) say(String(r.error));
+          void game.order('set_research', { tech: id }).then((r) => {
+            if (!r.ok) say(String(r.error));
+          });
           setPanel({ kind: 'none' });
         }} />
       )}
       {panel.kind === 'battle' && (
         <BattleSheet world={world} preview={panel.preview} onClose={() => setPanel({ kind: 'none' })} onAttack={() => {
-          const r = game.order('attack', { from: panel.from, to: panel.to, ...(panel.castes ? { castes: panel.castes } : {}) }) as BattleResult;
+          const from = panel.from;
+          const to = panel.to;
+          const castes = panel.castes;
           setPanel({ kind: 'none' });
-          if (!r.ok) return say(String(r.error));
-          say(`Killed ${r.defenderLosses.length}, lost ${r.attackerLosses.length}${r.advanced ? ' · hex taken' : ''}`);
-          if (r.advanced) {
-            setGroup(panel.to);
-            setSelected(panel.to);
-            if (panel.to.layer !== layer) setLayer(panel.to.layer);
-          }
+          void game.order('attack', { from, to, ...(castes ? { castes } : {}) }).then((r) => {
+            const result = r as BattleResult;
+            if (!result.ok) return say(String(result.error));
+            say(`Killed ${result.defenderLosses.length}, lost ${result.attackerLosses.length}${result.advanced ? ' · hex taken' : ''}`);
+            if (result.advanced) {
+              setGroup(to);
+              setSelected(to);
+              if (to.layer !== layer) setLayer(to.layer);
+            }
+          });
         }} />
       )}
       {panel.kind === 'report' && <TurnReportSheet world={world} report={panel.report} colonyId={game.localColonyId} onClose={() => setPanel({ kind: 'none' })} />}
