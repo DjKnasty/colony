@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Hex, KNOWLEDGE, Layer, PROTEIN, SUGAR, World, biomes, chambers, foodCap, knowledgePerTurn, techs } from '../sim';
 import { upkeepLabel, upkeepMultiplier } from '../sim/systems/upkeep';
 import { CASTE_LABEL, RESOURCE_ICONS } from '../render/art';
-import { CHAMBER_ICON } from './labels';
+import { CHAMBER_ICON, countNoun } from './labels';
 import { GOLD, INK, MUTED, PANEL, ui } from './theme';
 
 const BIOME_LABEL: Record<string, string> = {
@@ -33,7 +33,7 @@ export function TopBar({ world, colonyId, resolving, onMenu, onTech }: { world: 
     <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
       <View style={ui.row}>
         <Text style={styles.turn}>Turn {world.turn}</Text>
-        <Text style={styles.faction} numberOfLines={1}>{c.faction.name} · pop {c.living().length}{c.flags.nomadic ? ' · marching' : ''} · {world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length} rivals</Text>
+        <Text style={styles.faction} numberOfLines={1}>{c.faction.name} · pop {c.living().length}{c.flags.nomadic ? ' · marching' : ''} · {countNoun(world.colonyList().filter((o) => o.id !== c.id && !o.eliminated).length, 'rival')}</Text>
         <View style={{ flex: 1 }} />
         {resolving && <Text style={styles.phase}>Resolving…</Text>}
         <Pressable onPress={onMenu} hitSlop={12} style={styles.menuBtn} accessibilityLabel="Menu">
