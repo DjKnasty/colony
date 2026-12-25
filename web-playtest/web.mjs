@@ -105,6 +105,7 @@ if(!opts.prepare){
     run(root,process.execPath,path.join(here,'checks/group-lobby-client.mjs'));
     run(root,process.execPath,path.join(here,'checks/map-pan-intent.mjs'));
     run(root,process.execPath,path.join(here,'checks/scout-race-recovery.mjs'));
+    run(root,process.execPath,path.join(here,'checks/gatherer-danger.mjs'));
   }
   if(!opts.baseline){
     run(root,process.execPath,path.join(here,'checks/room-controller.mjs'));

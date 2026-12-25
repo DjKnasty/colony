@@ -16,7 +16,7 @@ const worker='dist/server/index.js',dir='dist/client/_expo/static/js/web',index=
 const shell=Object.keys(manifest).find(f=>f.startsWith(dir+'/AppShell-'));
 const entry=Object.keys(manifest).find(f=>f.startsWith(dir+'/index-'));
 const live=execFileSync('git',['rev-parse','HEAD'],{cwd:target,encoding:'utf8'}).trim();
-const supported=new Set(['8296e1bbfd2c44b69483f12ab85995084affc281','1d8118ae32dcc11357db3a163d9100f1e56ff8de','fea70cb6999af02aed251486d6fb5759d76c1fb3']);
+const supported=new Set(['8296e1bbfd2c44b69483f12ab85995084affc281','1d8118ae32dcc11357db3a163d9100f1e56ff8de','fea70cb6999af02aed251486d6fb5759d76c1fb3','89b5f5b0c376ca5acc47f29a474038c64611ecf6']);
 if(!supported.has(live))throw Error('Unrecognized live Sites source '+live);
 const changed=execFileSync('git',['status','--porcelain','--','dist','.openai/hosting.json'],{cwd:target,encoding:'utf8'}).trim();
 if(changed)throw Error('Target has pending release changes');

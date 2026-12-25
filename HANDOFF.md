@@ -51,3 +51,7 @@ The shipped reference is v31. The local default adds two browser edits on top of
 ## Handoff for the next agent
 
 When shipping tested Colony changes, put the changes where the next agent can find them in this repo and update this file in the same change. Record the revision/build, what changed, how to run it, exactly what passed, and what's next. Prefer small reversible commits merged to `main` for the normal tested work Karon requests. Don't leave the latest implementation only in a chat, ZIP attachment, or a branch no one knows to check. GitHub integration is separate from publishing the Safari site; record the actual live revision and don't claim a deployment unless verified.
+
+### Safari v35: gatherer danger warnings
+
+Published Sites source `ed5586ab5894da5ef4d5f0704487137f7eb1b311`. A read-only, fog-safe warning identifies endangered Foragers and Honeydew carriers near visible rival fighters. Tap to locate the stack; multiple warnings cycle from the header. Worker and saved data unchanged. Full web checks and disposable Chromium HUD/selection tested; physical Safari not yet tested.
