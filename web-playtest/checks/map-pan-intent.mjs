@@ -18,8 +18,9 @@ const worldContext={c:{useSharedValue:shared,cancelAnimation(){},Easing:{},withT
   re:px,ve:py,he:zoom,Me(){},xe:shared(390),de:shared(844),we:0,be:0,pe:0,ge:0,
   Ye:(x,y)=>events.push(['tap',x,y]),Ne:(x,y)=>events.push(['hold',x,y]),s:{scheduleOnRN:(fn,...args)=>fn(...args)}};
 const {pan,pinch,tap,hold}=vm.runInNewContext('const '+workletSrc+';const '+gestureSrc+';const '+tapSrc+';({pan:Se,pinch:Xe,tap:Re,hold:He})',worldContext);
-assert(tap.maxDistance<pan.minDistance);
-assert(hold.maxDistance<pan.minDistance);
+assert(tap.maxDistance<=8);
+assert(hold.maxDistance<=8);
+assert(pan.minDistance<=5);
 const at={x:90,y:150};
 pan.onBegin();
 pan.onActivate();

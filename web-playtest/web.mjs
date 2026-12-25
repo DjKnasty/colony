@@ -106,10 +106,11 @@ if(!opts.prepare){
     run(root,process.execPath,path.join(here,'checks/map-pan-intent.mjs'));
     run(root,process.execPath,path.join(here,'checks/scout-race-recovery.mjs'));
     run(root,process.execPath,path.join(here,'checks/gatherer-danger.mjs'));
+    run(root,process.execPath,path.join(here,'checks/playtest-fixes.mjs'));
   }
   if(!opts.baseline){
     run(root,process.execPath,path.join(here,'checks/room-controller.mjs'));
-    run(root,process.execPath,'release-next-move/verify.mjs');
+    run(root,process.execPath,path.join(here,'checks/next-move.mjs'));
   }
   run(root,process.execPath,'release-v16-draft/verify-friend-room.mjs');
   if(!opts.check){
