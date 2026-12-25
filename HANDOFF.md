@@ -17,6 +17,17 @@ This verifies the v31 archive, prepares the ignored web workspace, runs the Carp
 
 The workspace workflow was tested on the 77 verified inputs from `1442697aeb313466e9512b6c036baf4815a3a376`. With no edits, both dist trees compared byte-for-byte equal. Both original regressions and the new parity test passed. The public playtest was not updated.
 
+## December 25 playtest follow-up: stacking, forage, goals, and online recovery
+
+This candidate sits on the v33 group-match branch. It does not deploy the live Site.
+
+- Auto Forage re-evaluates each turn from stocks, dawn upkeep and storage caps, and prefers the current deficit (protein, honeydew, or materials).
+- Selecting ants and tapping a reachable friendly stack joins them, with stack size and HP feedback. Nearby stack taps snap to the stack instead of a neighboring patch. The map is inset above the bottom HUD.
+- A compact victory-goal tracker lets the player pick Domination, Trade, Evolution or Pheromone and shows the next concrete step.
+- End Turn refreshes a stale revision before sending, retries while the seat is still planning, and no longer tells the player to check a tile. Idle review is labeled before the first tap, with End now available immediately. Waiting status lists who is ready and who is still playing.
+- Round-summary Continue is tappable on the first press. Reload or in-app browser resume reopens the saved seat and shows a missed round report.
+- Verify with `node web-playtest/web.mjs --check`. New coverage is in `web-playtest/checks/playtest-fixes.mjs` and `web-playtest/checks/next-move.mjs`.
+
 ## December 24 follow-up: larger group matches and smoother input
 
 - Safari v33 is live at the same origin from Sites source `fea70cb6999af02aed251486d6fb5759d76c1fb3`. New matches support two to four real players and zero to four CPU colonies, capped at five total on Small and eight on Medium and Large. Random is the default for every CPU slot; use Choose CPU factions to set any individual slot. One invite fits all remaining seats. Only the host starts, once full. No 100-turn score cutoff in newly created group-format matches. Legacy rules, room IDs, database schema and existing saves are preserved.
