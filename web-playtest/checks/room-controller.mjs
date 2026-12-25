@@ -7,8 +7,17 @@ import vm from 'node:vm';
 const {messages,browser,web}=await import(pathToFileURL(process.cwd()+'/release-wide-maps/probe.mjs'));
 const controller=messages.get(1296);
 let timer;
+function eventTarget(){
+  const listeners=new Map();
+  return {listeners,hidden:false,
+    addEventListener:(event,callback)=>listeners.set(event,callback),
+    removeEventListener:(event,callback)=>{
+      if(listeners.get(event)===callback)listeners.delete(event);
+    }};
+}
+const fakeDocument=eventTarget(),fakeWindow=eventTarget();
 const make=vm.runInNewContext('('+controller.factory+')',{
-  AbortController,
+  AbortController,document:fakeDocument,window:fakeWindow,
   setTimeout(fn,ms){timer={fn,ms};return timer},
   clearTimeout(){timer=null}
 });
@@ -33,6 +42,8 @@ let release,posts=0;
 net.seatOrder=()=>{posts++;return new Promise(resolve=>{release=resolve})};
 const sending=order();
 assert.equal(game.onlineStatus,'Sending order…');
+fakeWindow.listeners.get('online')();
+assert.equal(timer,null);
 assert.equal(game.version,version);
 assert.equal((await order()).ok,false);
 assert.equal(posts,1);
@@ -46,7 +57,7 @@ assert.equal(posts,1);
 // A confirmed rejection may be retried. Never retry an ambiguous write on
 // the user's behalf, even if its immediate reconciliation read fails too.
 const lost=async()=>{throw Error('offline')};
-net.seatOrder=async()=>{posts++;throw Object.assign(Error('rejected'),{status:400})};
+net.seatOrder=async()=>{posts++;throw Object.assign(Error('rejected'),{status:400,roomApi:true})};
 net.seatView=async()=>view(2);
 assert.equal((await game.order('set_auto_brood',{on:false})).ok,false);
 assert.equal(game.resolving,false);
@@ -93,13 +104,32 @@ assert.equal(game.version,roundTwo);
 assert.equal(game.resolving,false);
 
 // Neither a stale response nor a retry of a rejected End may end turn 3.
-net.seatOrder=async()=>{posts++;throw Object.assign(Error('conflict'),{status:409})};
+net.seatOrder=async()=>{posts++;throw Object.assign(Error('conflict'),{status:409,roomApi:true})};
 net.seatView=async()=>view(5,false,3);
 await game.submitOnline('end');
 assert.equal(posts,4);
 assert.equal(game.world.turn,3);
 assert.equal(game.applyOnline(view(4,false,2)),false);
-net.seatView=async()=>{throw Object.assign(Error('expired'),{status:403})};
+net.seatView=async()=>{throw Object.assign(Error('edge blocked'),{status:403,roomApi:false})};
+await timer.fn();
+assert.equal(game.onlineExpired,false);
+assert.equal(game.onlineStatus,'Retry now');
+assert.equal(game.onlineRevision,5);
+fakeDocument.hidden=true;
+fakeDocument.listeners.get('visibilitychange')();
+assert.equal(timer,null);
+fakeWindow.listeners.get('online')();
+assert.equal(timer,null);
+fakeDocument.hidden=false;
+fakeWindow.listeners.get('pageshow')();
+assert.equal(timer.ms,0);
+net.seatView=async()=>null;
+await timer.fn();
+assert.equal(game.onlineStatus,undefined);
+assert.equal(game.onlineRevision,5);
+fakeWindow.listeners.get('online')();
+assert.equal(timer.ms,0);
+net.seatView=async()=>{throw Object.assign(Error('expired'),{status:403,roomApi:true,roomExpired:true})};
 await timer.fn();
 assert.equal(game.onlineStatus,'Room expired');
 assert.equal(timer,null);
@@ -108,7 +138,9 @@ await game.submitOnline('end');
 assert.equal(timer,null);
 assert.equal(posts,4);
 game.stop();
-console.log('Controller passed: pending, duplicate, rejection, lost response, retry, polling, stale End and expiry.');
+assert.equal(fakeWindow.listeners.size,0);
+assert.equal(fakeDocument.listeners.size,0);
+console.log('Controller passed: pending, duplicate, rejection, lost response, retry, polling, stale End, gateway 403 recovery, foreground and expiry.');
 
 // Measure the same bounds used to allocate the temporary terrain image.
 // No CanvasKit surface is needed to check the geometry.
@@ -130,3 +162,22 @@ for(const layer of [browser.Layer.SURFACE,browser.Layer.UNDERGROUND]){
 }
 assert.deepEqual(terrain.mapBounds(board,layout,2.2,[]),full);
 console.log('Both online preview regions contain all known hexes and shrink the opening image.');
+
+// Exercise the emitted network decoder with the service's actual error formats.
+const networkFactory=messages.get(1297),network={};
+let response;
+const makeNetwork=vm.runInNewContext('('+networkFactory.factory+')',{
+  AbortController,setTimeout,clearTimeout,fetch:async()=>response
+});
+const networkDep=()=>({expandSeatView:value=>value});
+makeNetwork({},networkDep,networkDep,networkDep,{exports:network},network,networkFactory.deps);
+const seat={roomId:'disposable',seatToken:'test'};
+response=new Response('error code: 1010',{status:403,headers:{'Content-Type':'text/plain'}});
+await assert.rejects(network.seatView(seat,5),error=>error.status===403&&!error.roomApi&&!error.roomExpired);
+response=new Response('{"error":"Seat or room expired"}',{status:403,headers:{'Content-Type':'application/json; charset=utf-8'}});
+await assert.rejects(network.seatView(seat),error=>error.status===403&&error.roomApi&&error.roomExpired);
+response=new Response('<html>Try again</html>',{status:409,headers:{'Content-Type':'text/html'}});
+await assert.rejects(network.seatView(seat),error=>error.status===409&&!error.roomApi&&!error.roomExpired);
+response=new Response(null,{status:204});
+assert.equal(await network.seatView(seat,5),null);
+console.log('Room HTTP distinguished edge responses, authenticated expiry and unchanged polls.');

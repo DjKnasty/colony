@@ -17,6 +17,16 @@ This verifies the v31 archive, prepares the ignored web workspace, runs the Carp
 
 The workspace workflow was tested on the 77 verified inputs from `1442697aeb313466e9512b6c036baf4815a3a376`. With no edits, both dist trees compared byte-for-byte equal. Both original regressions and the new parity test passed. The public playtest was not updated.
 
+## December 24 browser candidate: friend lobby, reconnect, and production queues
+
+This set builds on the original v31 Timber archive; the Godot root and Expo build are unchanged.
+
+- A new invite lets the host choose the victory mode and Small, Medium or Large. Both seats see the shared settings while they wait. Only the host can start, after the guest has joined. The last surviving colony and turn-limit scoring still apply. Existing rooms and old invites use their original flow; no room data migration.
+- Temporary gateway rejection no longer expires the seat. Foreground and online events retry reads without replaying a move. The reported five-minute interruption was not reproduced on an iPhone.
+- Nest/Brood shows a readable production queue above Fred. Chambers shows its own building queue first, then one optional recommendation with the normal placement action.
+- Local regression covered all five modes, three increasing map footprints, two seats, host start authorization, old invite compatibility, the 100-turn room test, reconnect, and both production panel components. Browser preview verified a Trade/Medium host and guest reached the map. Physical iPhone verification remains outstanding.
+- Rebuild with `node web-playtest/web.mjs --check`. To package for the existing Site, `node web-playtest/site-release.mjs <absolute-v31-sites-checkout>` stages cache-busted assets and the Worker while keeping the original v31 assets and database binding.
+
 ## Latest tested local candidate · v31 friend turns
 
 The shipped reference is v31. The local default adds two browser edits on top of the workspace at `c65ca27ae763a012626a31c109332615d9e4b432`. Find the exact revision with `git log -1 --format=%H -- web-playtest/edits/friend-turns.mjs`. No update to the live site, Godot, rules, room Worker or player data was made.

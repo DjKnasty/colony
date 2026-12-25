@@ -99,6 +99,10 @@ if(!opts.prepare){
   run(root,process.execPath,'release-timber-worker/verify.mjs');
   run(root,process.execPath,path.join(here,'checks/parity.mjs'));
   if(!opts.baseline){
+    run(root,process.execPath,path.join(here,'checks/friend-lobby.mjs'));
+    run(root,process.execPath,path.join(here,'checks/nursery-queue.mjs'));
+  }
+  if(!opts.baseline){
     run(root,process.execPath,path.join(here,'checks/room-controller.mjs'));
     run(root,process.execPath,'release-next-move/verify.mjs');
   }
