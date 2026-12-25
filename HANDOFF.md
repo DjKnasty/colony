@@ -17,6 +17,23 @@ This verifies the v31 archive, prepares the ignored web workspace, runs the Carp
 
 The workspace workflow was tested on the 77 verified inputs from `1442697aeb313466e9512b6c036baf4815a3a376`. With no edits, both dist trees compared byte-for-byte equal. Both original regressions and the new parity test passed. The public playtest was not updated.
 
+## December 24 follow-up: larger group matches and smoother input
+
+- Safari v33 is live at the same origin from Sites source `fea70cb6999af02aed251486d6fb5759d76c1fb3`. New matches support two to four real players and zero to four CPU colonies, capped at five total on Small and eight on Medium and Large. Random is the default for every CPU slot; use Choose CPU factions to set any individual slot. One invite fits all remaining seats. Only the host starts, once full. No 100-turn score cutoff in newly created group-format matches. Legacy rules, room IDs, database schema and existing saves are preserved.
+- The group Worker regression covers concurrent and idempotent joins, move/ready authorization and per-seat fog, actual CPU slots, advancing past 100, eliminated-seat quorum, and Domination. A Chromium browser run showed three filled seats and Start; the board snapshot timed out after starting with three rendering tabs, so physical phone and three-board rendering remain unverified.
+- Input follow-up separates a rejected stale scout move from an unconfirmed one: refresh and retry at most once only for a verified rejection, same room and turn, eligible original units. Timeouts never replay. Map pan activation suppresses accidental tile taps or holds; the next deliberate tap is still processed.
+- Pass all checks with `node web-playtest/web.mjs --check` before releasing. The release helper keeps older hashed entries and uses the existing D1 binding. Do not roll back to a Worker without group room support while group room data is active.
+
+## December 24 browser candidate: friend lobby, reconnect, and production queues
+
+This set builds on the original v31 Timber archive; the Godot root and Expo build are unchanged.
+
+- A new invite lets the host choose the victory mode and Small, Medium or Large. Both seats see the shared settings while they wait. Only the host can start, after the guest has joined. The last surviving colony and turn-limit scoring still apply. Existing rooms and old invites use their original flow; no room data migration.
+- Temporary gateway rejection no longer expires the seat. Foreground and online events retry reads without replaying a move. The reported five-minute interruption was not reproduced on an iPhone.
+- Nest/Brood shows a readable production queue above Fred. Chambers shows its own building queue first, then one optional recommendation with the normal placement action.
+- Local regression covered all five modes, three increasing map footprints, two seats, host start authorization, old invite compatibility, the 100-turn room test, reconnect, and both production panel components. Browser preview verified a Trade/Medium host and guest reached the map. Physical iPhone verification remains outstanding.
+- Rebuild with `node web-playtest/web.mjs --check`. To package for the existing Site, `node web-playtest/site-release.mjs <absolute-v31-sites-checkout>` stages cache-busted assets and the Worker while keeping the original v31 assets and database binding.
+
 ## Latest tested local candidate · v31 friend turns
 
 The shipped reference is v31. The local default adds two browser edits on top of the workspace at `c65ca27ae763a012626a31c109332615d9e4b432`. Find the exact revision with `git log -1 --format=%H -- web-playtest/edits/friend-turns.mjs`. No update to the live site, Godot, rules, room Worker or player data was made.
@@ -34,3 +51,7 @@ The shipped reference is v31. The local default adds two browser edits on top of
 ## Handoff for the next agent
 
 When shipping tested Colony changes, put the changes where the next agent can find them in this repo and update this file in the same change. Record the revision/build, what changed, how to run it, exactly what passed, and what's next. Prefer small reversible commits merged to `main` for the normal tested work Karon requests. Don't leave the latest implementation only in a chat, ZIP attachment, or a branch no one knows to check. GitHub integration is separate from publishing the Safari site; record the actual live revision and don't claim a deployment unless verified.
+
+### Safari v35: gatherer danger warnings
+
+Published Sites source `ed5586ab5894da5ef4d5f0704487137f7eb1b311`. A read-only, fog-safe warning identifies endangered Foragers and Honeydew carriers near visible rival fighters. Tap to locate the stack; multiple warnings cycle from the header. Worker and saved data unchanged. Full web checks and disposable Chromium HUD/selection tested; physical Safari not yet tested.
