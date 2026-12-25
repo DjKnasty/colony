@@ -101,6 +101,10 @@ if(!opts.prepare){
   if(!opts.baseline){
     run(root,process.execPath,path.join(here,'checks/friend-lobby.mjs'));
     run(root,process.execPath,path.join(here,'checks/nursery-queue.mjs'));
+    run(root,process.execPath,path.join(here,'checks/group-lobby-server.mjs'));
+    run(root,process.execPath,path.join(here,'checks/group-lobby-client.mjs'));
+    run(root,process.execPath,path.join(here,'checks/map-pan-intent.mjs'));
+    run(root,process.execPath,path.join(here,'checks/scout-race-recovery.mjs'));
   }
   if(!opts.baseline){
     run(root,process.execPath,path.join(here,'checks/room-controller.mjs'));

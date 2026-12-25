@@ -17,6 +17,13 @@ This verifies the v31 archive, prepares the ignored web workspace, runs the Carp
 
 The workspace workflow was tested on the 77 verified inputs from `1442697aeb313466e9512b6c036baf4815a3a376`. With no edits, both dist trees compared byte-for-byte equal. Both original regressions and the new parity test passed. The public playtest was not updated.
 
+## December 24 follow-up: larger group matches and smoother input
+
+- Safari v33 is live at the same origin from Sites source `fea70cb6999af02aed251486d6fb5759d76c1fb3`. New matches support two to four real players and zero to four CPU colonies, capped at five total on Small and eight on Medium and Large. Random is the default for every CPU slot; use Choose CPU factions to set any individual slot. One invite fits all remaining seats. Only the host starts, once full. No 100-turn score cutoff in newly created group-format matches. Legacy rules, room IDs, database schema and existing saves are preserved.
+- The group Worker regression covers concurrent and idempotent joins, move/ready authorization and per-seat fog, actual CPU slots, advancing past 100, eliminated-seat quorum, and Domination. A Chromium browser run showed three filled seats and Start; the board snapshot timed out after starting with three rendering tabs, so physical phone and three-board rendering remain unverified.
+- Input follow-up separates a rejected stale scout move from an unconfirmed one: refresh and retry at most once only for a verified rejection, same room and turn, eligible original units. Timeouts never replay. Map pan activation suppresses accidental tile taps or holds; the next deliberate tap is still processed.
+- Pass all checks with `node web-playtest/web.mjs --check` before releasing. The release helper keeps older hashed entries and uses the existing D1 binding. Do not roll back to a Worker without group room support while group room data is active.
+
 ## December 24 browser candidate: friend lobby, reconnect, and production queues
 
 This set builds on the original v31 Timber archive; the Godot root and Expo build are unchanged.

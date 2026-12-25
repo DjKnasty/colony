@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const repo=fileURLToPath(new URL('runtime/work/',import.meta.url));
 const base=fileURLToPath(new URL('runtime/colony-v31-web/',import.meta.url));
@@ -14,8 +15,13 @@ const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
 const worker='dist/server/index.js',dir='dist/client/_expo/static/js/web',index='dist/client/index.html';
 const shell=Object.keys(manifest).find(f=>f.startsWith(dir+'/AppShell-'));
 const entry=Object.keys(manifest).find(f=>f.startsWith(dir+'/index-'));
-for(const f of [worker,shell,entry,index]){
- if(digest(fs.readFileSync(path.join(target,f)))!==manifest[f])throw Error('Not the exact live v31 file: '+f);
+const live=execFileSync('git',['rev-parse','HEAD'],{cwd:target,encoding:'utf8'}).trim();
+const supported=new Set(['8296e1bbfd2c44b69483f12ab85995084affc281','1d8118ae32dcc11357db3a163d9100f1e56ff8de','fea70cb6999af02aed251486d6fb5759d76c1fb3']);
+if(!supported.has(live))throw Error('Unrecognized live Sites source '+live);
+const changed=execFileSync('git',['status','--porcelain','--','dist','.openai/hosting.json'],{cwd:target,encoding:'utf8'}).trim();
+if(changed)throw Error('Target has pending release changes');
+for(const f of [shell,entry]){
+ if(digest(fs.readFileSync(path.join(target,f)))!==manifest[f])throw Error('Not the original cached asset: '+f);
 }
 const candidate=fs.readFileSync(path.join(repo,shell));
 const renamed='AppShell-'+digest(candidate).slice(0,32)+'.js';
